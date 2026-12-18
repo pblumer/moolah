@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="application-name" content="{{.Name}}" />
+    <title>{{.Name}}</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/js/main.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>{{.Name}}</strong>
+      <label>
+        <span data-i18n="language.label">Language</span>
+        <select id="language">
+          <option value="en" lang="en">English</option>
+          <option value="de" lang="de">Deutsch</option>
+        </select>
+      </label>
+    </header>
+    <main>
+      <h1 data-i18n="home.title">Your money. Your data. Your freedom.</h1>
+      <p data-i18n="home.status">{{.Name}} is running on this computer.</p>
+      <p class="notice" data-i18n="home.notice">Early development version. Do not enter real financial data.</p>
+    </main>
+  </body>
+</html>

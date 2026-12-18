@@ -9,11 +9,12 @@ A user can download one packaged binary, initialize their private finance space,
 ## Work packages and gates
 
 ### M0 — Technical foundation and engineering guardrails (V0.1)
-- [ ] Bootstrap Go module, CLI and modular packages, embedded web UI, localization resources (EN/DE), version/build metadata and centrally configured working name.
+- [x] Bootstrap Go module, CLI and modular packages, embedded web UI, localization resources (EN/DE), version/build metadata and centrally configured working name.
 - [ ] Spike pure-Go SQLite driver, exact money approach, native build matrix, migration transaction/backup API; evaluate licenses. Document choices as ADRs and limitations.
 - [ ] First-run wizard, data directory/loopback binding, authenticated bootstrap baseline, session security, no external dependency at runtime. No default credential.
-- [ ] CI format/test/static checks, frontend lint/build/test, embedded assets smoke, native release checks; synthetic fixtures policy. Provide build/run instructions.
+- [x] CI format/test/static checks, frontend lint/build/test, embedded assets smoke, native release checks; synthetic fixtures policy. Provide build/run instructions.
 - [ ] Threat model design and test structure; resolve data-at-rest and key management proposal before any personal beta data.
+- Evidence for checked items: PR #3, CI run 50308412562 (checks, six builds, binaries launched on linux/amd64, darwin/arm64 and windows/amd64).
 - **Exit gate**: native local binary can initialize a fresh data directory and serve original UI without Node, Docker or DB service; restart preserves data; tests and release build verified. No real financial import before appropriate privacy protections.
 
 ### M1 — Financial spaces and ledger (V0.2)

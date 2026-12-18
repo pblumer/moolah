@@ -1,0 +1,20 @@
+{
+  "name": "web",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "biome ci . && tsc -p tsconfig.test.json",
+    "format": "biome check --write .",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

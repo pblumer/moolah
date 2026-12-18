@@ -1,0 +1,62 @@
+# The executable name; keep in step with internal/branding.
+NAME      := moolah
+PKG       := github.com/pblumer/moolah
+VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+COMMIT    ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
+# The commit date rather than the build time, so builds are repeatable.
+DATE      ?= $(shell git log -1 --format=%cI 2>/dev/null || echo unknown)
+INFO      := $(PKG)/internal/buildinfo
+LDFLAGS   := -s -w -X $(INFO).Version=$(VERSION) -X $(INFO).Commit=$(COMMIT) -X $(INFO).Date=$(DATE)
+GOBUILD   := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
+PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
+
+STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
+GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+.PHONY: build web release smoke check fmt vet staticcheck vuln test web-check clean
+
+build: web
+	$(GOBUILD) -o bin/$(NAME) ./cmd/moolah
+
+web: web/node_modules
+	npm --prefix web run build
+
+web/node_modules: web/package.json web/package-lock.json
+	npm --prefix web ci
+	touch $@
+
+release: web
+	@set -e; for p in $(PLATFORMS); do \
+		os=$${p%/*}; arch=$${p#*/}; ext=; [ $$os != windows ] || ext=.exe; \
+		echo "build $$p"; \
+		GOOS=$$os GOARCH=$$arch $(GOBUILD) -o bin/release/$(NAME)-$$os-$$arch$$ext ./cmd/moolah; \
+	done
+
+smoke: build
+	SMOKE_BINARY=$(CURDIR)/bin/$(NAME) go test -count=1 -v ./test/smoke
+
+check: fmt vet staticcheck vuln test web-check smoke
+
+fmt:
+	@out=$$(gofmt -l cmd internal test web/*.go); [ -z "$$out" ] || { echo "gofmt needed:"; echo "$$out"; exit 1; }
+
+vet:
+	go vet ./...
+
+staticcheck:
+	go run $(STATICCHECK) ./...
+
+vuln:
+	go run $(GOVULNCHECK) ./...
+
+# The race detector needs CGO and a C compiler; the product does not.
+test:
+	CGO_ENABLED=1 go test -race ./...
+
+web-check: web/node_modules
+	npm --prefix web run check
+	npm --prefix web test
+	npm --prefix web audit
+
+clean:
+	rm -rf bin
