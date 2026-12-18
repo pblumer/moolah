@@ -18,7 +18,7 @@ A user can download one packaged binary, initialize their private finance space,
 - **Exit gate**: native local binary can initialize a fresh data directory and serve original UI without Node, Docker or DB service; restart preserves data; tests and release build verified. No real financial import before appropriate privacy protections.
 
 ### M1 — Financial spaces and ledger (V0.2)
-Plan: [M1 plan](m1-plan.md), proposed.
+Plan: [M1 plan](m1-plan.md), approved on 2026-12-18.
 - [ ] Financial spaces, membership policy, personal/shared visibility and account lifecycle.
 - [ ] Account types, exact amount currency/scale, chart of accounts and journal/postings storage, typed domain commands.
 - [ ] Resolve FX/valuation convention via ADR; implement multi-currency bookkeeping and reporting with explicit missing-rate handling (initially manual rates if needed).

@@ -1,7 +1,7 @@
 # ADR-0009 — Movements between financial spaces
 
 Date: 2026-12-18
-Status: Proposed. The product owner agreed to the direction (paired entries through a clearing account) on 2026-12-18; the details below await acceptance.
+Status: Accepted by the product owner on 2026-12-18. Not implemented yet (M1.5).
 
 ## Context
 

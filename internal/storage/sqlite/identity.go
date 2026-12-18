@@ -9,6 +9,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/settings"
+	"github.com/pblumer/moolah/internal/space"
 )
 
 var _ identity.Store = (*Store)(nil)
@@ -17,8 +18,20 @@ const timeFormat = "2006-01-02T15:04:05.000000Z" // fixed width: text order is t
 
 func stamp(t time.Time) string { return t.UTC().Format(timeFormat) }
 
-// change runs f in a transaction and records one audit event with it.
+// event describes a change for the audit trail. Without a person, the program
+// itself is the actor.
+type event struct {
+	person, action string
+	outcome        string // "success" if empty
+	space, subject string // IDs, if any
+}
+
 func (s *Store) change(ctx context.Context, personID, action, outcome string, f func(tx *sql.Tx) error) error {
+	return s.record(ctx, event{person: personID, action: action, outcome: outcome}, f)
+}
+
+// record runs f in a transaction and adds the audit event to it.
+func (s *Store) record(ctx context.Context, e event, f func(tx *sql.Tx) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -27,12 +40,17 @@ func (s *Store) change(ctx context.Context, personID, action, outcome string, f 
 	if err := f(tx); err != nil {
 		return err
 	}
-	kind, actor := "system", sql.NullString{}
-	if personID != "" {
-		kind, actor = "person", sql.NullString{String: personID, Valid: true}
+	kind := "system"
+	if e.person != "" {
+		kind = "person"
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_event (id, occurred_at, actor_kind, actor_id, action, outcome)
-		VALUES (?, ?, ?, ?, ?, ?)`, uuid.NewV7().String(), stamp(time.Now()), kind, actor, action, outcome); err != nil {
+	if e.outcome == "" {
+		e.outcome = "success"
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_event
+		(id, occurred_at, actor_kind, actor_id, action, outcome, space_id, subject_id)
+		VALUES (?, ?, ?, nullif(?, ''), ?, ?, nullif(?, ''), nullif(?, ''))`,
+		uuid.NewV7().String(), stamp(time.Now()), kind, e.person, e.action, e.outcome, e.space, e.subject); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -43,8 +61,8 @@ func (s *Store) HasPerson(ctx context.Context) (exists bool, err error) {
 	return exists, err
 }
 
-func (s *Store) CreateFirstPerson(ctx context.Context, p identity.Person, session identity.Session, chosen settings.Settings) error {
-	return s.change(ctx, p.ID, "person.owner_created", "success", func(tx *sql.Tx) error {
+func (s *Store) CreateFirstPerson(ctx context.Context, p identity.Person, session identity.Session, chosen settings.Settings, first space.Space) error {
+	return s.record(ctx, event{person: p.ID, action: "person.owner_created", space: first.ID}, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT INTO person (id, login_name, password_hash, created_at, locale, time_zone)
 			SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM person)`,
 			p.ID, p.LoginName, p.PasswordHash, stamp(session.Created), p.Locale, p.TimeZone)
@@ -59,7 +77,22 @@ func (s *Store) CreateFirstPerson(ctx context.Context, p identity.Person, sessio
 		if err := saveDefaults(ctx, tx, chosen); err != nil {
 			return err
 		}
+		if err := insertSpace(ctx, tx, p.ID, first); err != nil {
+			return err
+		}
 		return insertSession(ctx, tx, session)
+	})
+}
+
+func (s *Store) CreatePerson(ctx context.Context, by string, p identity.Person, first space.Space) error {
+	return s.record(ctx, event{person: by, action: "person.created", subject: p.ID}, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `INSERT INTO person (id, login_name, password_hash, created_at, locale, time_zone)
+			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (login_name) DO NOTHING`,
+			p.ID, p.LoginName, p.PasswordHash, stamp(time.Now()), p.Locale, p.TimeZone)
+		if err := expectOne(res, err, identity.ErrNameTaken); err != nil {
+			return err
+		}
+		return insertSpace(ctx, tx, p.ID, first)
 	})
 }
 

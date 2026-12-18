@@ -17,6 +17,7 @@ import (
 	"uuid"
 
 	"github.com/pblumer/moolah/internal/settings"
+	"github.com/pblumer/moolah/internal/space"
 )
 
 const (
@@ -35,6 +36,7 @@ var (
 	ErrCredentials    = errors.New("wrong name or password")
 	ErrSetupToken     = errors.New("the setup link is wrong, used or expired")
 	ErrOwnerExists    = errors.New("an owner already exists")
+	ErrNameTaken      = errors.New("the name is already used")
 	ErrNoSession      = errors.New("not signed in")
 	// ErrNotFound is returned by a Store.
 	ErrNotFound = errors.New("not found")
@@ -65,8 +67,11 @@ type Session struct {
 // event in the same transaction.
 type Store interface {
 	HasPerson(ctx context.Context) (bool, error)
-	// CreateFirstPerson fails with ErrOwnerExists if anybody exists.
-	CreateFirstPerson(ctx context.Context, p Person, s Session, chosen settings.Settings) error
+	// CreateFirstPerson also creates the first private space. It fails with
+	// ErrOwnerExists if anybody exists.
+	CreateFirstPerson(ctx context.Context, p Person, s Session, chosen settings.Settings, first space.Space) error
+	// CreatePerson fails with ErrNameTaken if the login name exists.
+	CreatePerson(ctx context.Context, by string, p Person, first space.Space) error
 	PersonByLogin(ctx context.Context, loginName string) (Person, error)
 	// CreateSession also removes the replaced and all expired sessions.
 	CreateSession(ctx context.Context, s Session, replaced TokenHash, idleSince time.Time) error
@@ -117,7 +122,7 @@ func (s *Service) NeedsOwner(ctx context.Context) (bool, error) {
 	return !exists, err
 }
 
-// Owner is the input for creating the first person.
+// Owner is the input for creating a person, usually the first one.
 type Owner struct {
 	LoginName, Password string
 	Settings            settings.Settings
@@ -156,22 +161,48 @@ func (s *Service) CreateOwner(ctx context.Context, setupToken string, o Owner) (
 // AddOwner creates the first person without a setup token. The caller must
 // have authorized it.
 func (s *Service) AddOwner(ctx context.Context, o Owner) (token string, p Person, err error) {
-	if err := o.Validate(); err != nil {
-		return "", Person{}, err
-	}
-	name, err := normalize(o.LoginName)
+	p, first, err := o.prepare()
 	if err != nil {
 		return "", Person{}, err
 	}
-	p = Person{
-		ID: uuid.NewV7().String(), LoginName: name, PasswordHash: hashPassword(o.Password),
-		Locale: o.Settings.Locale, TimeZone: o.Settings.TimeZone,
-	}
 	token, session := s.newSession(p.ID)
-	if err := s.store.CreateFirstPerson(ctx, p, session, o.Settings); err != nil {
+	if err := s.store.CreateFirstPerson(ctx, p, session, o.Settings, first); err != nil {
 		return "", Person{}, err
 	}
 	return token, p, nil
+}
+
+// AddPerson creates another person with a private space of their own. Nothing
+// calls it outside of tests yet; invitations follow in M6.
+func (s *Service) AddPerson(ctx context.Context, by Person, o Owner) (Person, error) {
+	p, first, err := o.prepare()
+	if err != nil {
+		return Person{}, err
+	}
+	return p, s.store.CreatePerson(ctx, by.ID, p, first)
+}
+
+// firstSpace names the first private space; it can be renamed.
+var firstSpace = map[string]string{"en": "Personal", "de": "Privat"}
+
+func (o Owner) prepare() (Person, space.Space, error) {
+	if err := o.Validate(); err != nil {
+		return Person{}, space.Space{}, err
+	}
+	name, err := normalize(o.LoginName)
+	if err != nil {
+		return Person{}, space.Space{}, err
+	}
+	first, err := space.New(space.Private, space.Details{
+		Name: firstSpace[o.Settings.Locale], Currency: o.Settings.Currency, FiscalYearStartMonth: o.Settings.FiscalYearStartMonth,
+	})
+	if err != nil {
+		return Person{}, space.Space{}, err
+	}
+	return Person{
+		ID: uuid.NewV7().String(), LoginName: name, PasswordHash: hashPassword(o.Password),
+		Locale: o.Settings.Locale, TimeZone: o.Settings.TimeZone,
+	}, first, nil
 }
 
 // Settings returns the choices of a person and the instance defaults.
@@ -180,7 +211,7 @@ func (s *Service) Settings(ctx context.Context, p Person) (settings.Settings, er
 }
 
 // SaveSettings replaces them. Only owners exist so far, so everybody may
-// change the instance defaults; roles follow in M1.
+// change the instance defaults. This must change with invitations (M6).
 func (s *Service) SaveSettings(ctx context.Context, p Person, chosen settings.Settings) error {
 	if err := chosen.Validate(); err != nil {
 		return err

@@ -1,7 +1,7 @@
 # ADR-0010 — Several currencies and conversion
 
 Date: 2026-12-18
-Status: Proposed. Required by ADR-0002 before multi-currency posting. Changes the wording of invariant 1 in the [domain model](../architecture/domain-model.md).
+Status: Accepted by the product owner on 2026-12-18. Not implemented yet (M1.6).
 
 ## Context
 

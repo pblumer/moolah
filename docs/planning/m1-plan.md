@@ -1,6 +1,6 @@
 # M1 implementation plan
 
-Status: proposed, awaiting approval by the product owner. Scope is work package M1 of the [beta program](beta-program.md). ADR-0009 and ADR-0010 are proposed with it.
+Status: approved by the product owner on 2026-12-18, together with ADR-0009 and ADR-0010. Scope is work package M1 of the [beta program](beta-program.md).
 
 ## Outcome
 
@@ -28,7 +28,7 @@ Seven narrow PRs. Each leaves `main` usable.
 
 ### M1.1 - Spaces, memberships, access policy
 
-- A space is private or shared and has a name, reporting currency and fiscal-year start, initially from the defaults of M0.5. Setup creates one private space; existing installations get it when the owner next signs in.
+- A space is private or shared and has a name, reporting currency and fiscal-year start, initially from the defaults of M0.5. Setup creates one private space. Existing installations offer to create one after the next sign-in.
 - Roles: owner, editor, viewer. Each is a fixed set of capabilities. The reviewer role follows with imports in M2.
 - One place decides access. Storage functions for space data accept only the scope that this decision returns, not a plain space ID, so a forgotten check does not compile.
 - An unknown space and a forbidden space give the same answer.
@@ -109,9 +109,9 @@ Acceptance: property tests for rounding and overflow; a report without a rate is
 - **Many entries from corrections.** Reversals triple the entries of a corrected transaction. The measurements in M1.7 include them.
 - **Trigger migrations.** Later schema changes to ledger tables must recreate the triggers. A test compares the expected triggers with the database after every migration.
 
-## Decisions needed from the product owner
+## Further decisions on 2026-12-18
 
-| Decision | Recommendation |
+| Decision | Result |
 | --- | --- |
 | ADR-0009: show contributions to other spaces as their own line, not as expenses | Yes |
 | ADR-0010: balance per currency, convert only in reports | Yes |

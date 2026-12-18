@@ -14,6 +14,7 @@ import (
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/money"
 	"github.com/pblumer/moolah/internal/settings"
+	"github.com/pblumer/moolah/internal/space"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
 	"github.com/pblumer/moolah/internal/vault"
 )
@@ -30,6 +31,7 @@ type api struct {
 	origins map[string]bool
 	// All routes by access, for the test that compares them with a fixed list.
 	publicRoutes, privateRoutes []string
+	spaceRoutes                 map[string]space.Capability
 }
 
 type caller struct {
@@ -37,10 +39,11 @@ type caller struct {
 	token  string
 	// identity is the service that authenticated the person.
 	identity *identity.Service
+	spaces   *space.Service
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
-	a := &api{mux: http.NewServeMux(), app: application, origins: map[string]bool{}}
+	a := &api{mux: http.NewServeMux(), app: application, origins: map[string]bool{}, spaceRoutes: map[string]space.Capability{}}
 	for host := range hosts {
 		a.origins["http://"+host] = true
 	}
@@ -53,6 +56,10 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.public("POST /api/v1/owner", a.createOwner)
 	a.private("GET /api/v1/settings", a.settings)
 	a.private("PUT /api/v1/settings", a.saveSettings)
+	a.private("GET /api/v1/spaces", a.listSpaces)
+	a.private("POST /api/v1/spaces", a.createSpace)
+	a.space("GET /api/v1/spaces/{space}", space.View, a.getSpace)
+	a.space("PUT /api/v1/spaces/{space}", space.Manage, a.updateSpace)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -69,6 +76,10 @@ func (a *api) public(pattern string, h http.HandlerFunc) {
 
 func (a *api) private(pattern string, h func(http.ResponseWriter, *http.Request, caller)) {
 	a.privateRoutes = append(a.privateRoutes, pattern)
+	a.signedIn(pattern, h)
+}
+
+func (a *api) signedIn(pattern string, h func(http.ResponseWriter, *http.Request, caller)) {
 	a.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		c, err := a.caller(r)
 		if err != nil {
@@ -76,6 +87,20 @@ func (a *api) private(pattern string, h func(http.ResponseWriter, *http.Request,
 			return
 		}
 		h(w, r, c)
+	})
+}
+
+// space registers a route below /api/v1/spaces/{space}. The handler runs only
+// if the person has the capability there, and gets the proof of it.
+func (a *api) space(pattern string, needs space.Capability, h func(http.ResponseWriter, *http.Request, caller, space.Scope)) {
+	a.spaceRoutes[pattern] = needs
+	a.signedIn(pattern, func(w http.ResponseWriter, r *http.Request, c caller) {
+		scope, err := c.spaces.Authorize(r.Context(), c.person.ID, r.PathValue("space"), needs)
+		if err != nil {
+			a.fail(w, err)
+			return
+		}
+		h(w, r, c, scope)
 	})
 }
 
@@ -98,7 +123,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service}, err
+	return caller{p, token, service, a.app.Spaces()}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -121,7 +146,7 @@ type stateView struct {
 	SetupToken string `json:"setup_token,omitempty"`
 }
 
-func signedIn(p identity.Person) stateView {
+func signedInView(p identity.Person) stateView {
 	return stateView{State: "signed_in", Person: &personView{p.ID, p.LoginName, p.Locale}}
 }
 
@@ -141,7 +166,7 @@ func (a *api) state(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := a.caller(r)
 	if err == nil {
-		reply(w, http.StatusOK, signedIn(c.person))
+		reply(w, http.StatusOK, signedInView(c.person))
 		return
 	}
 	if !errors.Is(err, identity.ErrNoSession) {
@@ -178,7 +203,7 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setCookie(w, token)
-	reply(w, http.StatusOK, signedIn(p))
+	reply(w, http.StatusOK, signedInView(p))
 }
 
 // ownerInput is shared by the two ways to create the owner.
@@ -236,7 +261,7 @@ func (a *api) welcome(w http.ResponseWriter, token string, p identity.Person, er
 		return
 	}
 	setCookie(w, token)
-	reply(w, http.StatusCreated, signedIn(p))
+	reply(w, http.StatusCreated, signedInView(p))
 }
 
 func (a *api) unlock(w http.ResponseWriter, r *http.Request) {
@@ -352,6 +377,14 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnauthorized, "wrong_passphrase")
 	case errors.Is(err, app.ErrWrongState), errors.Is(err, app.ErrNoPreparation):
 		fail(w, http.StatusConflict, "wrong_state")
+	case errors.Is(err, space.ErrNotFound):
+		fail(w, http.StatusNotFound, "space_not_found")
+	case errors.Is(err, space.ErrForbidden):
+		fail(w, http.StatusForbidden, "role_insufficient")
+	case errors.Is(err, space.ErrInvalid):
+		fail(w, http.StatusUnprocessableEntity, "space_invalid")
+	case errors.Is(err, space.ErrConflict):
+		fail(w, http.StatusConflict, "changed_meanwhile")
 	case errors.Is(err, sqlite.ErrNewerSchema):
 		fail(w, http.StatusConflict, "newer_data")
 	default:

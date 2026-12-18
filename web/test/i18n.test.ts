@@ -20,7 +20,9 @@ test("all catalogs have the same keys and placeholders", () => {
 });
 
 test("every key used in the page exists", () => {
-  const used = [...read("../static/index.html").matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1] ?? "");
+  const used = [...read("../static/index.html").matchAll(/data-i18n(?:-label)?="([^"]+)"/g)].map(
+    (m) => m[1] ?? "",
+  );
   assert.ok(used.length > 0);
   for (const key of used) assert.ok(key in catalog("en"), key);
 });
