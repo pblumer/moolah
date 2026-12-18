@@ -12,5 +12,7 @@ Records capture accepted design directions from the product discussion (accepted
 | [ADR-0006](0006-license-and-branding.md) | AGPL 3.0 + provisional branding | Accepted |
 | [ADR-0007](0007-sqlite-driver-and-encryption.md) | SQLite driver, encryption at rest, key recovery | Accepted |
 | [ADR-0008](0008-authentication.md) | Password sign-in, sessions, first owner | Accepted |
+| [ADR-0009](0009-movements-between-spaces.md) | Paired entries for movements between spaces | Proposed |
+| [ADR-0010](0010-currencies-and-conversion.md) | Balance per currency, conversion only in reports | Proposed |
 
-Next proposed decisions (before relevant implementation): decimal/FX convention, document parser and PDF/OCR capability, REST/MCP implementation and version, forecast/statistical algorithm, backup format, synchronized operation/conflict model (post-beta), dependency/license scans, locale and accessibility test approach. These are not implicitly approved by this document.
+Next proposed decisions (before relevant implementation): document parser and PDF/OCR capability, REST/MCP implementation and version, forecast/statistical algorithm, backup format, synchronized operation/conflict model (post-beta), dependency/license scans, locale and accessibility test approach. These are not implicitly approved by this document.
