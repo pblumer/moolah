@@ -9,6 +9,6 @@ Records capture accepted design directions from the product discussion (accepted
 | [ADR-0003](0003-staged-local-first.md) | Local-first architecture variant C | Accepted baseline |
 | [ADR-0004](0004-spaces-and-agent-access.md) | Private/shared spaces, permissioned MCP and optional AI | Accepted baseline |
 | [ADR-0005](0005-annual-budget-and-import.md) | Historical import, annual budget, transparent proposals | Accepted baseline |
-| [ADR-0006](0006-license-and-branding.md) | AGPL 3.0 + provisional branding | Accepted direction; SPDX variant proposed |
+| [ADR-0006](0006-license-and-branding.md) | AGPL 3.0 + provisional branding | Accepted |
 
 Next proposed decisions (before relevant implementation): concrete SQLite driver and at-rest encryption/key recovery, authentication model, decimal/FX convention, document parser and PDF/OCR capability, REST/MCP implementation and version, forecast/statistical algorithm, backup format, synchronized operation/conflict model (post-beta), dependency/license scans, locale and accessibility test approach. These are not implicitly approved by this document.

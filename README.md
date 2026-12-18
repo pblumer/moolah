@@ -28,6 +28,7 @@ Moolah is a planned open-source, local-first personal finance application for in
 - [Security, privacy and MCP](docs/architecture/security-privacy-mcp.md)
 - [Architecture decision records](docs/adr/README.md)
 - [Beta delivery program](docs/planning/beta-program.md)
+- [M0 implementation plan](docs/planning/m0-plan.md)
 - [Implementation prompt](docs/planning/implementation-prompt.md)
 
 ## Intended technology
@@ -36,6 +37,6 @@ Go, embedded SQLite (pure-Go driver candidate), HTML/CSS/TypeScript, REST and MC
 
 ## License
 
-GNU Affero General Public License v3.0 only (AGPL-3.0-only), subject to confirmation of the selected SPDX variant. See [LICENSE](LICENSE).
+GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE).
 
 No personal or real financial data may be included in this repository. Use generated or irreversibly anonymized test fixtures.

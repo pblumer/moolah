@@ -1,0 +1,117 @@
+# M0 implementation plan
+
+Status: approved by the product owner on 2026-12-18. ADR-0007 and ADR-0008 still need their own decisions. Scope is work package M0 of the [beta program](beta-program.md); accepted ADRs remain binding.
+
+## Outcome
+
+One native binary initializes a fresh data directory, serves the embedded UI on loopback, requires an authenticated owner, and preserves its data across restarts. It contains no finance features and must not be used with real financial data.
+
+## Delivery order
+
+Six narrow PRs. Each one leaves `main` buildable and is reviewed before the next is merged.
+
+| PR | Content | Depends on |
+| --- | --- | --- |
+| M0.1 | Skeleton, embedded UI, CI | - |
+| M0.2 | Storage and encryption spike, ADR-0007 | M0.1 |
+| M0.3 | Data directory, migrations, snapshot | ADR-0007 accepted |
+| M0.4 | Authentication ADR-0008, bootstrap and sessions | M0.3, ADR-0008 accepted |
+| M0.5 | First-run wizard (EN/DE) | M0.4 |
+| M0.6 | Exact money spike, threat model, gate evidence | M0.5 for the gate; money spike can start after M0.1 |
+
+### M0.1 - Skeleton, embedded UI, CI
+
+- Go module, `cmd/moolah` with `serve` and `version`; build metadata injected at link time.
+- Product name defined once in a branding package and not used in persisted identifiers.
+- Minimal TypeScript page built at development time and embedded with `go:embed`. EN/DE message catalogs with a test that both have the same keys.
+- HTTP server on `127.0.0.1` with timeouts, body limits, Host validation, security headers, CSP without inline script, and graceful shutdown.
+- CI: formatting, `go vet`, static analysis, vulnerability scan, race tests, frontend type check/lint/test, and `CGO_ENABLED=0` builds for Linux, macOS and Windows on amd64 and arm64.
+- Build and run instructions, synthetic-fixture policy, `.gitignore` covering databases and statement files.
+
+Acceptance: the built binary, started from an empty directory on a machine path without Node, serves the page and a health endpoint. A non-loopback Host header is rejected. Cross-compiled targets are reported as "builds", not "supported", unless they were also launched.
+
+### M0.2 - Storage and encryption spike
+
+Driver and encryption are decided together because the choice of one restricts the other.
+
+| Candidate | Known on 2026-12-18 | To establish |
+| --- | --- | --- |
+| `github.com/ncruces/go-sqlite3` (v0.39.0) | MIT, no CGO, online backup, and documented encryption-at-rest VFSs (Adiantum, AES-XTS) | WAL and crash behavior, memory, binary size, maturity before v1, platform matrix |
+| `modernc.org/sqlite` (v1.64.0) | No CGO | License, backup API, whether any maintained at-rest encryption option exists |
+
+The ncruces documentation states two limits that the ADR must address: its encryption is deterministic, so someone holding several snapshots can see which blocks changed; and it gives no protection against tampering or forgery. Backups therefore need their own authenticated encryption. `filippo.io/age` (v1.4.0) is the candidate to evaluate.
+
+Spike tests, run against both candidates where applicable:
+
+1. Transaction rollback, foreign keys, concurrent readers with one writer, busy handling.
+2. Process killed during a write and during a migration; database opens consistently afterwards.
+3. Consistent snapshot while writes continue; the copy passes an integrity check.
+4. Known marker text is absent from the database, WAL, journal and temporary files when encryption is on.
+5. A wrong key fails cleanly and leaves the file unchanged.
+6. Binary size and start time, dependency and license list.
+
+ADR-0007 covers driver, encryption, key storage, recovery and backup protection. Key options to compare: passphrase-derived key wrapping, OS credential store, and both with a recovery key. A headless server has no dependable OS credential store, so that cannot be the only option.
+
+Acceptance: reproducible results recorded in the ADR, and an owner decision. Spike code is not merged as production code.
+
+### M0.3 - Data directory, migrations, snapshot
+
+- OS-specific default directory, `--data-dir` override, owner-only permissions, and a lock that prevents a second process from using it.
+- Initialization never overwrites an existing database or a non-empty unknown directory.
+- Embedded, ordered, checksummed migrations, each in a transaction. A snapshot is taken before migrating existing data. A newer, unknown schema is refused.
+- Initial schema only: instance metadata, migration history, identity, sessions, audit event. No ledger tables.
+
+Acceptance: fresh start, restart, interrupted migration, changed checksum, newer schema, second process and unwritable directory are tested.
+
+### M0.4 - Authentication and bootstrap
+
+ADR-0008 compares password hashing (Argon2id) with passkeys. Recommendation to review: password first, passkeys later, because passkeys depend on a stable secure origin, which self-hosted access by IP address does not provide.
+
+- Single-use, expiring bootstrap token shown only to the launching user and never written to logs.
+- Server-side sessions with hashed tokens, `HttpOnly` and `SameSite` cookies, idle and absolute expiry, rotation at login, and revocation.
+- CSRF and Origin checks on mutations, login rate limiting, deny-by-default routing, audit events.
+- Non-loopback binding is refused in M0. Remote mode comes with its own HTTPS work.
+
+Acceptance: negative tests for reused or expired token, missing session, foreign Origin, rate limit, and a second bootstrap attempt. Every route except an explicit allowlist rejects anonymous requests.
+
+### M0.5 - First-run wizard
+
+- Language, time zone, reporting currency, fiscal-year start, owner credentials and recovery-key confirmation.
+- The data directory is chosen before the database opens, through the flag or default. The wizard displays it; it does not move it.
+- Creating a financial space and first account remains M1. The wizard says so rather than storing placeholders.
+- Keyboard operable, labeled controls, usable at mobile width.
+
+Acceptance: an automated browser test completes setup in English and German, restarts the binary, signs in and finds the same settings.
+
+### M0.6 - Money spike, threat model, exit gate
+
+- Money prototype: checked `int64` minor units with currency and scale, parsing without floats, and property tests for overflow, scale mismatch and exact allocation. FX remains a separate ADR in M1.
+- Threat model based on what M0 actually built, with residual risks.
+- Third-party license inventory.
+- Gate evidence recorded and program checkboxes updated only where evidence exists.
+
+## Exit gate evidence
+
+| Gate requirement | Evidence |
+| --- | --- |
+| Initializes a fresh directory and serves the UI without Node, Docker or DB service | Binary smoke test in a clean environment |
+| Restart preserves data | M0.5 browser test |
+| Tests and release build verified | CI run, plus a list of targets launched versus only built |
+| No real financial import before privacy protections | No import code; visible pre-release notice; ADR-0007 accepted |
+
+## Decisions needed from the product owner
+
+| When | Decision | Recommendation |
+| --- | --- | --- |
+| Decided 2026-12-18 | License variant | `AGPL-3.0-only` |
+| ADR-0007 | Must the owner enter a passphrase at every start? | Passphrase by default, OS credential store as opt-in convenience |
+| ADR-0007 | What happens if passphrase and recovery key are both lost? | Data is unrecoverable, stated clearly during setup |
+| ADR-0008 | Password or passkey first | Password first |
+
+## Concept questions to settle before M1
+
+These do not block M0.
+
+1. **Movements between private and shared spaces.** Cross-space postings are forbidden, yet paying into a household account is routine. Proposal: an ADR for paired entries, one per space, each balanced against a clearing account and linked without revealing the other side's details.
+2. **Recategorization.** Changing a category on a posted entry requires reversal and rebooking. Proposal: review categories in import staging before posting, and group corrections in the user-facing history.
+3. **Optional AI appears in M2 and M5.** Proposal: deliver it only in M5.
