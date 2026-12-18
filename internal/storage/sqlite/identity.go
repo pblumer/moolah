@@ -40,6 +40,13 @@ func (s *Store) record(ctx context.Context, e event, f func(tx *sql.Tx) error) e
 	if err := f(tx); err != nil {
 		return err
 	}
+	if err := insertEvent(ctx, tx, e); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertEvent(ctx context.Context, tx *sql.Tx, e event) error {
 	kind := "system"
 	if e.person != "" {
 		kind = "person"
@@ -47,13 +54,11 @@ func (s *Store) record(ctx context.Context, e event, f func(tx *sql.Tx) error) e
 	if e.outcome == "" {
 		e.outcome = "success"
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_event
+	_, err := tx.ExecContext(ctx, `INSERT INTO audit_event
 		(id, occurred_at, actor_kind, actor_id, action, outcome, space_id, subject_id)
 		VALUES (?, ?, ?, nullif(?, ''), ?, ?, nullif(?, ''), nullif(?, ''))`,
-		uuid.NewV7().String(), stamp(time.Now()), kind, e.person, e.action, e.outcome, e.space, e.subject); err != nil {
-		return err
-	}
-	return tx.Commit()
+		uuid.NewV7().String(), stamp(time.Now()), kind, e.person, e.action, e.outcome, e.space, e.subject)
+	return err
 }
 
 func (s *Store) HasPerson(ctx context.Context) (exists bool, err error) {

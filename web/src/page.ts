@@ -93,6 +93,13 @@ export async function run(action: () => Promise<void>): Promise<void> {
   const buttons = [...document.querySelectorAll("button")].filter((button) => !button.disabled);
   for (const button of buttons) button.disabled = true;
   clearStatus();
+  await attempt(action);
+  busy = false;
+  for (const button of buttons) button.disabled = false;
+}
+
+/** Shows the error of an action that may run beside others. */
+export async function attempt(action: () => Promise<void>): Promise<void> {
   try {
     await action();
   } catch (error) {
@@ -100,14 +107,15 @@ export async function run(action: () => Promise<void>): Promise<void> {
     if (!(error instanceof ApiError)) console.error(error);
     if (code === "not_signed_in") await reload().catch(console.error);
     showError(code);
-  } finally {
-    busy = false;
-    for (const button of buttons) button.disabled = false;
   }
 }
 
 export function value(form: HTMLFormElement, name: string): string {
   return String(new FormData(form).get(name) ?? "");
+}
+
+export function onClick(selector: string, action: () => Promise<void>): void {
+  find<HTMLButtonElement>(selector).addEventListener("click", () => void run(action));
 }
 
 export function onSubmit(form: HTMLFormElement, action: () => Promise<void>): void {

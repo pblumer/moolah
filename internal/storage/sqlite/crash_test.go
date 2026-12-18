@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,6 +63,7 @@ func postUntilKilled(t *testing.T, b book) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	accounts = slices.DeleteFunc(accounts, func(a ledger.Account) bool { return a.Name != "test" })
 	for i := 0; ; i++ {
 		d := ledger.Draft{Date: "2026-01-01", Postings: []ledger.Posting{
 			posting(t, accounts[0].ID, -1, "CHF"), posting(t, accounts[1].ID, 1, "CHF")}}

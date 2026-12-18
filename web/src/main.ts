@@ -1,3 +1,4 @@
+import { describeAccounts } from "./accounts.ts";
 import { ApiError, api, type Owner, type State } from "./api.ts";
 import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts";
 import { isLocale, type Locale, type Messages, negotiate } from "./i18n.ts";
@@ -47,6 +48,7 @@ async function useLocale(locale: Locale): Promise<void> {
   remember("locale", locale);
   for (const form of [ownerForm, settingsForm]) describeChoices(form, locale, currencies);
   describeSpaces(locale, currencies);
+  describeAccounts(locale, currencies);
   render();
 }
 

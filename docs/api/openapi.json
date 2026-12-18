@@ -568,6 +568,398 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/accounts": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Bank, cash and card accounts with the balance of today",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Account"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create an account with its opening balance",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "kind",
+                  "currency",
+                  "name",
+                  "institution",
+                  "reference",
+                  "opening_balance",
+                  "opening_date"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "kind": {
+                    "$ref": "#/components/schemas/AccountKind"
+                  },
+                  "currency": {
+                    "$ref": "#/components/schemas/Currency"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "institution": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[0-9A-Za-z]{0,4}$",
+                    "description": "At most the last four characters of the number."
+                  },
+                  "opening_balance": {
+                    "$ref": "#/components/schemas/Decimal"
+                  },
+                  "opening_date": {
+                    "$ref": "#/components/schemas/Date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/accounts/{account}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Account"
+        }
+      ],
+      "put": {
+        "summary": "Change the details of an account or category",
+        "description": "Categories have neither institution nor reference.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version",
+                  "name",
+                  "institution",
+                  "reference"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "institution": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[0-9A-Za-z]{0,4}$",
+                    "description": "At most the last four characters of the number."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Account"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Category"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/accounts/{account}/state": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Account"
+        }
+      ],
+      "put": {
+        "summary": "Close or reopen an account or category",
+        "description": "Closing an account with a balance fails with account_not_empty unless confirmed. Subcategories are closed with their parent; reopening one reopens the parent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version",
+                  "closed",
+                  "confirmed"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  },
+                  "confirmed": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Account"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Category"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/categories": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Categories",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Category"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a category",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "type",
+                  "name",
+                  "parent_id"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "type": {
+                    "$ref": "#/components/schemas/CategoryType"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "parent_id": {
+                    "type": "string",
+                    "description": "Empty for a main category."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/categories/starter": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "post": {
+        "summary": "Add missing starter categories in the language of the person",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Category"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -587,6 +979,15 @@
           "type": "string"
         },
         "description": "Unknown spaces and those of other people give the same error."
+      },
+      "Account": {
+        "name": "account",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "ID of an account or category."
       }
     },
     "responses": {
@@ -748,6 +1149,113 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "Decimal": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+        "description": "Exact amount, never a JSON number. Debts are negative."
+      },
+      "Date": {
+        "type": "string",
+        "format": "date"
+      },
+      "Operation": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Chosen by the client in lower case. Repeating a request with the same ID has no further effect."
+      },
+      "AccountKind": {
+        "type": "string",
+        "enum": [
+          "bank",
+          "cash",
+          "card"
+        ]
+      },
+      "Account": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "currency",
+          "name",
+          "institution",
+          "reference",
+          "closed",
+          "version",
+          "balance"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AccountKind"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "institution": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "reference": {
+            "type": "string",
+            "pattern": "^[0-9A-Za-z]{0,4}$",
+            "description": "At most the last four characters of the number."
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/Decimal"
+          }
+        }
+      },
+      "CategoryType": {
+        "type": "string",
+        "enum": [
+          "income",
+          "expense"
+        ]
+      },
+      "Category": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "closed",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/CategoryType"
+          },
+          "name": {
+            "type": "string"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "parent_id": {
+            "type": "string"
           }
         }
       }

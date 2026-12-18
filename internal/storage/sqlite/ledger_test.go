@@ -21,6 +21,7 @@ import (
 // book is a space with its ledger.
 type book struct {
 	*ledger.Service
+	store *Store
 	scope space.Scope
 }
 
@@ -42,13 +43,16 @@ func openBook(t *testing.T, s *Store, person, spaceID string) book {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return book{ledger.NewService(s), scope}
+	return book{ledger.NewService(s), s, scope}
 }
 
+// account adds one directly to the store, with the kind that fits the type.
 func (b book) account(t *testing.T, kind ledger.Type, currency string) string {
 	t.Helper()
-	a, err := b.CreateAccount(t.Context(), b.scope, uuid.New().String(), kind, currency)
-	if err != nil {
+	a := ledger.Account{ID: uuid.NewV7().String(), Type: kind, Currency: currency, Details: ledger.Details{Name: "test"}, Version: 1,
+		Kind: map[ledger.Type]ledger.Kind{ledger.Asset: ledger.Bank, ledger.Liability: ledger.Card, ledger.Equity: ledger.Opening,
+			ledger.Income: ledger.Category, ledger.Expense: ledger.Category}[kind]}
+	if _, err := b.store.CreateAccount(t.Context(), b.scope, ledger.Operation{ID: a.ID}, a, nil); err != nil {
 		t.Fatal(err)
 	}
 	return a.ID
@@ -168,7 +172,7 @@ func TestRefusedEntries(t *testing.T) {
 	if got, err := other.Balances(t.Context(), other.scope, "2030-01-01"); err != nil || len(got) != 0 {
 		t.Error("balances of another space:", got, err)
 	}
-	if got, err := other.Accounts(t.Context(), other.scope); err != nil || len(got) != 1 {
+	if got, err := other.Accounts(t.Context(), other.scope); err != nil || slices.ContainsFunc(got, func(a ledger.Account) bool { return a.ID == bank }) {
 		t.Error("accounts of another space:", got, err)
 	}
 
@@ -184,8 +188,12 @@ func TestRefusedEntries(t *testing.T) {
 	}
 	_, post := b.Post(t.Context(), viewer, uuid.New().String(), good)
 	_, reverse := b.Reverse(t.Context(), viewer, uuid.New().String(), e.ID, e.Date)
-	_, create := b.CreateAccount(t.Context(), viewer, uuid.New().String(), ledger.Asset, "CHF")
-	for _, err := range []error{post, reverse, create} {
+	_, create := b.CreateAccount(t.Context(), viewer, uuid.New().String(), ledger.NewAccount{})
+	_, category := b.CreateCategory(t.Context(), viewer, uuid.New().String(), ledger.Expense, "X", "")
+	_, update := b.UpdateAccount(t.Context(), viewer, bank, 1, ledger.Details{Name: "X"})
+	_, closing := b.SetClosed(t.Context(), viewer, bank, 1, true, true)
+	starter := b.AddStarterCategories(t.Context(), viewer, "en")
+	for _, err := range []error{post, reverse, create, category, update, closing, starter} {
 		if !errors.Is(err, space.ErrForbidden) {
 			t.Errorf("a viewer changed the ledger: %v", err)
 		}
@@ -462,7 +470,7 @@ func TestTriggersExist(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"account_fixed", "audit_event_no_delete", "audit_event_no_update", "entry_no_delete", "entry_seal",
+	want := []string{"account_fixed", "account_insert", "audit_event_no_delete", "audit_event_no_update", "entry_no_delete", "entry_seal",
 		"entry_starts_open", "membership_fixed", "membership_private", "posting_insert", "posting_no_delete",
 		"posting_no_update", "space_kind_fixed"}
 	if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {

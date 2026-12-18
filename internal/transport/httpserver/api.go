@@ -12,6 +12,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/identity"
+	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/money"
 	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/space"
@@ -40,6 +41,7 @@ type caller struct {
 	// identity is the service that authenticated the person.
 	identity *identity.Service
 	spaces   *space.Service
+	ledger   *ledger.Service
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
@@ -60,6 +62,14 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.private("POST /api/v1/spaces", a.createSpace)
 	a.space("GET /api/v1/spaces/{space}", space.View, a.getSpace)
 	a.space("PUT /api/v1/spaces/{space}", space.Manage, a.updateSpace)
+	a.space("GET /api/v1/spaces/{space}/accounts", space.View, a.listAccounts)
+	a.space("POST /api/v1/spaces/{space}/accounts", space.Post, a.createAccount)
+	// These two also serve categories.
+	a.space("PUT /api/v1/spaces/{space}/accounts/{account}", space.Post, a.updateAccount)
+	a.space("PUT /api/v1/spaces/{space}/accounts/{account}/state", space.Post, a.setAccountState)
+	a.space("GET /api/v1/spaces/{space}/categories", space.View, a.listCategories)
+	a.space("POST /api/v1/spaces/{space}/categories", space.Post, a.createCategory)
+	a.space("POST /api/v1/spaces/{space}/categories/starter", space.Post, a.addStarterCategories)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -123,7 +133,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service, a.app.Spaces()}, err
+	return caller{p, token, service, a.app.Spaces(), a.app.Ledger()}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -383,7 +393,22 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusForbidden, "role_insufficient")
 	case errors.Is(err, space.ErrInvalid):
 		fail(w, http.StatusUnprocessableEntity, "space_invalid")
-	case errors.Is(err, space.ErrConflict):
+	case errors.Is(err, ledger.ErrAccount), errors.Is(err, ledger.ErrNotFound):
+		fail(w, http.StatusNotFound, "account_not_found")
+	case errors.Is(err, ledger.ErrDetails), errors.Is(err, ledger.ErrParent):
+		fail(w, http.StatusUnprocessableEntity, "account_invalid")
+	case errors.Is(err, ledger.ErrDate):
+		fail(w, http.StatusUnprocessableEntity, "date_invalid")
+	case errors.Is(err, money.ErrCurrency), errors.Is(err, money.ErrFormat), errors.Is(err, money.ErrPrecision),
+		errors.Is(err, money.ErrOverflow), errors.Is(err, ledger.ErrPostings):
+		fail(w, http.StatusUnprocessableEntity, "amount_invalid")
+	case errors.Is(err, ledger.ErrClosed):
+		fail(w, http.StatusConflict, "account_closed")
+	case errors.Is(err, ledger.ErrNotEmpty):
+		fail(w, http.StatusConflict, "account_not_empty")
+	case errors.Is(err, ledger.ErrOperation):
+		fail(w, http.StatusConflict, "operation_invalid")
+	case errors.Is(err, space.ErrConflict), errors.Is(err, ledger.ErrConflict):
 		fail(w, http.StatusConflict, "changed_meanwhile")
 	case errors.Is(err, sqlite.ErrNewerSchema):
 		fail(w, http.StatusConflict, "newer_data")

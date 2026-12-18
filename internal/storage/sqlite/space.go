@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/space"
 )
 
@@ -61,7 +62,14 @@ func insertSpace(ctx context.Context, tx *sql.Tx, personID string, created space
 	}
 	_, err := tx.ExecContext(ctx, "INSERT INTO membership (space_id, person_id, role, created_at) VALUES (?, ?, ?, ?)",
 		created.ID, personID, space.Owner, at)
-	return err
+	if err != nil {
+		return err
+	}
+	var locale string
+	if err := tx.QueryRowContext(ctx, "SELECT locale FROM person WHERE id = ?", personID).Scan(&locale); err != nil {
+		return err
+	}
+	return insertCategories(ctx, tx, created.ID, ledger.StarterCategories(locale))
 }
 
 func (s *Store) UpdateSpace(ctx context.Context, scope space.Scope, version int64, d space.Details) error {

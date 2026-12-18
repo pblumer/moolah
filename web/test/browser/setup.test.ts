@@ -64,6 +64,75 @@ async function openPage(page: Page, name: string): Promise<void> {
 const spaceTitle = "document.querySelector('#overview-title').textContent";
 const focused = "document.activeElement.name";
 
+const balances = (page: Page) =>
+  page.evaluate<string[]>(
+    `[...document.querySelectorAll("#accounts .amount")].map((e) => e.innerText.replace(/\\s/g, " ").replaceAll("’", "'"))`,
+  );
+
+/** Fills fields by name and sends the form with the keyboard. */
+async function fill(page: Page, form: string, fields: Record<string, string>): Promise<void> {
+  for (const [name, text] of Object.entries(fields)) {
+    const isSelect = await page.evaluate<boolean>(`(() => {
+      const field = document.querySelector('${form} [name=${name}]');
+      field.focus();
+      if (field.tagName !== "SELECT") return field.select(), false;
+      field.value = ${JSON.stringify(text)};
+      field.dispatchEvent(new Event("change"));
+      return true;
+    })()`);
+    if (!isSelect) await page.type(text);
+  }
+  await page.evaluate(`document.querySelector('${form} button[type=submit]').focus()`);
+  await page.press("Enter");
+}
+
+const isOpen = (name: string) => `document.querySelector('[data-page="${name}"]:not([hidden])')`;
+const hasError = "!document.querySelector('#message').hidden";
+
+/** Creates a bank account, a card, and a category with a subcategory. */
+async function createAccounts(
+  page: Page,
+  expectedBalances: readonly string[],
+  groceries: string,
+): Promise<void> {
+  await openPage(page, "new-account");
+  await fill(page, "#new-account", { name: "Main account", opening: "1.234", institution: "Test bank" });
+  await page.waitFor(hasError); // could be 1 or 1234
+  await fill(page, "#new-account", { opening: "1'234.50", reference: "4242" });
+  await page.waitFor(`document.querySelectorAll("#accounts li").length === 1`);
+  await openPage(page, "new-account");
+  await fill(page, "#new-account", { kind: "card", name: "Card", opening: "250,40" });
+  await page.waitFor(`document.querySelectorAll("#accounts li").length === 2`);
+  assert.deepEqual(await balances(page), expectedBalances);
+
+  // A balance needs a confirmation before closing.
+  await page.evaluate(`document.querySelector("#accounts a").click()`);
+  await page.waitFor(isOpen("account"));
+  await page.waitFor(`document.querySelector("#account-title").innerText === "Main account"`);
+  await arrive(page, "signed_in");
+  await page.evaluate(`document.querySelector("#toggle-account").click()`);
+  await page.waitFor(`document.querySelector("#confirm-close").checkVisibility()`);
+  await page.waitFor(`!document.querySelector("#confirm-close").disabled`);
+  await page.evaluate(`document.querySelector("#confirm-close").click()`);
+  await page.waitFor(`document.querySelector("#account-closed").checkVisibility()`);
+  await page.waitFor(`!document.querySelector("#toggle-account").disabled`);
+  await page.evaluate(`document.querySelector("#toggle-account").click()`);
+  await page.waitFor(`!document.querySelector("#account-closed").checkVisibility()`);
+
+  await openPage(page, "categories");
+  const names = `[...document.querySelectorAll("#expense-categories a")].map((a) => a.innerText)`;
+  await page.waitFor(`${names}.includes("${groceries}")`);
+  assert.equal(await page.evaluate(`document.querySelectorAll('[data-page="categories"] li').length`), 20);
+  await openPage(page, "new-category");
+  await page.waitFor(`document.querySelector("#new-category [name=parent_id]").options.length === 16`);
+  const parent = await page.evaluate<string>(
+    `[...document.querySelectorAll("#new-category option")].find((o) => o.text === "${groceries}").value`,
+  );
+  await fill(page, "#new-category", { parent_id: parent, name: "Market" });
+  await page.waitFor(`document.querySelector("#expense-categories li ul a")?.innerText === "Market"`);
+  await arrive(page, "signed_in");
+}
+
 // Each test has its own program, data directory and browser.
 describe("setup", { concurrency: true }, () => {
   for (const [language, expected] of [
@@ -74,6 +143,8 @@ describe("setup", { concurrency: true }, () => {
         space: "Privat",
         currency: "CHF",
         month: "April",
+        balances: ["CHF 1'234.50", "CHF-250.40"],
+        groceries: "Lebensmittel",
         title: "Schritt 1 von 3: Daten schützen",
         saved: "Gespeichert.",
       },
@@ -85,6 +156,8 @@ describe("setup", { concurrency: true }, () => {
         space: "Personal",
         currency: "GBP",
         month: "April",
+        balances: ["£1,234.50", "-£250.40"],
+        groceries: "Groceries",
         title: "Step 1 of 3: Protect your data",
         saved: "Saved.",
       },
@@ -151,13 +224,16 @@ describe("setup", { concurrency: true }, () => {
 
       await arrive(page, "signed_in");
       assert.equal(
-        await page.evaluate("[...document.querySelectorAll('input:not([name=name])')].some((i) => i.value)"),
+        await page.evaluate(
+          "[...document.querySelectorAll('input:not([name=name]):not([type=date])')].some((i) => i.value)",
+        ),
         false,
         "secrets must not stay in the page",
       );
       assert.equal(await page.evaluate("document.querySelector('#recovery-key').textContent"), "");
       assert.equal(await page.evaluate("document.cookie"), "", "scripts must not see the session");
       assert.equal(await page.evaluate(spaceTitle), expected.space);
+      await createAccounts(page, expected.balances, expected.groceries);
       await openPage(page, "space");
       assert.equal(await choice("#edit-space", "currency"), expected.currency);
       assert.equal(await choice("#edit-space", "fiscal_year_start_month"), "4");
@@ -212,6 +288,8 @@ describe("setup", { concurrency: true }, () => {
       select.dispatchEvent(new Event("change"));
     })()`);
       assert.equal(await page.evaluate(spaceTitle), expected.space);
+      await page.waitFor(`document.querySelectorAll("#accounts li").length === 2`);
+      assert.deepEqual(await balances(page), expected.balances, "balances after a restart");
       await openPage(page, "settings");
       assert.equal(await choice("#settings", "currency"), "SEK");
       assert.equal(await choice("#settings", "time_zone"), "Europe/Zurich");

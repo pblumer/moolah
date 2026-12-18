@@ -1,6 +1,6 @@
 # Development
 
-Status: M1.2. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, and a ledger without user interface. Do not enter or import real financial data.
+Status: M1.3. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts with opening balances, and categories. Transactions cannot be entered yet. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -97,6 +97,10 @@ See the [test data policy](../testdata/README.md).
 ## Ledger rules
 
 The application checks every entry, and database triggers check it again when it is sealed. Every command carries an operation ID (a UUID from the client); repeating it returns the first result. A migration that rebuilds a ledger table must create its triggers again; `TestTriggersExist` notices if one is missing.
+
+People see accounts (bank, cash, card) and categories; both are rows in `account`, and `kind` tells them apart. The type and currency follow from the kind and never change. An opening balance is an ordinary entry against the opening account of the space, committed together with the new account. Names and the closed state carry a version; a change with an old version is refused. Closed accounts take no entries.
+
+Amounts travel as decimal strings. The browser reads several notations (`web/src/amount.ts`) and refuses an amount with more decimals than its currency has, such as 1.234 in CHF, because it could mean thousands.
 
 ## Adding a route
 

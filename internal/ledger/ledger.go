@@ -28,7 +28,11 @@ var (
 	ErrPostings   = errors.New("an entry needs 2 to 500 postings with amounts that are not zero or too large")
 	ErrUnbalanced = errors.New("the postings do not add up to zero in every currency")
 	ErrAccount    = errors.New("no such account, or it has another currency")
-	ErrType       = errors.New("not a valid account type or currency")
+	ErrClosed     = errors.New("the account or category is closed")
+	ErrNotEmpty   = errors.New("the account still has a balance")
+	ErrDetails    = errors.New("the account needs a valid kind, name and reference")
+	ErrParent     = errors.New("this category cannot have such a subcategory")
+	ErrConflict   = errors.New("the account was changed meanwhile")
 	ErrReversed   = errors.New("the entry is already reversed or is itself a reversal")
 )
 
@@ -42,13 +46,6 @@ const (
 	Expense   Type = "expense"
 	Equity    Type = "equity"
 )
-
-// Account collects postings. Without a currency it accepts all of them.
-type Account struct {
-	ID       string
-	Type     Type
-	Currency string
-}
 
 // Date is a calendar day without time or zone, for example "2026-12-31".
 type Date string
@@ -137,10 +134,18 @@ func newOperation(scope space.Scope, id, kind string, input any) (Operation, err
 // same transaction. If the operation was already done, it changes nothing and
 // returns the ID of the first result; with another hash it is ErrOperation.
 type Store interface {
-	CreateAccount(ctx context.Context, scope space.Scope, op Operation, a Account) (id string, err error)
+	// CreateAccount also records the opening balance, if there is one.
+	CreateAccount(ctx context.Context, scope space.Scope, op Operation, a Account, opening *OpeningEntry) (id string, err error)
 	Accounts(ctx context.Context, scope space.Scope) ([]Account, error)
-	// Post checks the accounts. It returns ErrAccount, or ErrReversed if
-	// e.Reverses cannot be reversed.
+	// Account returns ErrAccount for accounts of other spaces, too.
+	Account(ctx context.Context, scope space.Scope, id string) (Account, error)
+	// AddCategories skips names that exist.
+	AddCategories(ctx context.Context, scope space.Scope, categories []Account) error
+	// UpdateAccount and SetClosed return ErrConflict for an old version.
+	UpdateAccount(ctx context.Context, scope space.Scope, id string, version int64, d Details) error
+	SetClosed(ctx context.Context, scope space.Scope, id string, version int64, closed, mustBeEmpty bool) error
+	// Post checks the accounts. It returns ErrAccount, ErrClosed, or
+	// ErrReversed if e.Reverses cannot be reversed.
 	Post(ctx context.Context, scope space.Scope, op Operation, e Entry) (id string, err error)
 	// Entry returns ErrNotFound for entries of other spaces, too.
 	Entry(ctx context.Context, scope space.Scope, id string) (Entry, error)
@@ -156,33 +161,6 @@ type Service struct {
 
 // NewService returns a service on a store.
 func NewService(store Store) *Service { return &Service{store, time.Now} }
-
-// CreateAccount adds an account.
-func (s *Service) CreateAccount(ctx context.Context, scope space.Scope, operation string, t Type, currency string) (Account, error) {
-	if !scope.Can(space.Post) {
-		return Account{}, space.ErrForbidden
-	}
-	switch t {
-	case Asset, Liability, Income, Expense, Equity:
-	default:
-		return Account{}, ErrType
-	}
-	if currency != "" && !money.Supported(currency) {
-		return Account{}, ErrType
-	}
-	op, err := newOperation(scope, operation, "account.create", []string{string(t), currency})
-	if err != nil {
-		return Account{}, err
-	}
-	a := Account{uuid.NewV7().String(), t, currency}
-	a.ID, err = s.store.CreateAccount(ctx, scope, op, a)
-	return a, err
-}
-
-// Accounts returns all accounts of the space.
-func (s *Service) Accounts(ctx context.Context, scope space.Scope) ([]Account, error) {
-	return s.store.Accounts(ctx, scope)
-}
 
 // Post records an entry.
 func (s *Service) Post(ctx context.Context, scope space.Scope, operation string, d Draft) (Entry, error) {
