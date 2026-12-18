@@ -54,6 +54,7 @@ async function arrive(page: Page, view: string): Promise<void> {
 
 /** Follows a link of the page and checks the result. */
 async function openPage(page: Page, name: string): Promise<void> {
+  await page.idle(); // an action may open another page when it ends
   await page.evaluate(
     `[...document.querySelectorAll('a[href="#/${name}"]')].find((a) => a.checkVisibility()).click()`,
   );
@@ -177,7 +178,9 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
   await openMain();
   await page.waitFor(count("#transactions li", 1)); // the opening balance
   await click(page, "#account-record");
-  await page.waitFor(`${isOpen("entry")} && ${firstCategory}.includes("${groceries}")`);
+  await page.waitFor(
+    `${isOpen("entry")} && ${form}.checkVisibility() && ${firstCategory}.includes("${groceries}")`,
+  );
   await fillPart(page, 0, groceries, "60");
   await click(page, "#add-part");
   await page.waitFor(count("#parts .part", 2));
@@ -199,7 +202,7 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
     })`),
     false,
   );
-  await page.waitFor(`${isOpen("entry")} && ${count("#parts .part", 2)}`);
+  await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility() && ${count("#parts .part", 2)}`);
   await fillPart(page, 0, groceries, "50");
   await click(page, save);
   await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 2)}`);
@@ -207,7 +210,7 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
   await arrive(page, "signed_in");
 
   await click(page, "#refund");
-  await page.waitFor(`${isOpen("entry")} && ${count("#parts option", 3)}`); // empty and the two of the expense
+  await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility() && ${count("#parts option", 3)}`); // empty and the two of the expense
   await fillPart(page, 0, groceries, "50.01");
   await click(page, save);
   await page.waitFor(hasError);
@@ -217,7 +220,7 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
 
   // Paying the card is not an expense.
   await click(page, "#account-record");
-  await page.waitFor(`${isOpen("entry")} && ${form}.account_id.value`);
+  await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility() && ${form}.account_id.value`);
   const card = await page.evaluate<string>(
     `[...${form}.account_id.options].find((o) => o.text === "Card").value`,
   );
@@ -526,7 +529,7 @@ describe("setup", { concurrency: true }, () => {
       );
       assert.equal(await page.evaluate("document.querySelector('#recovery-key').textContent"), "");
       assert.equal(await page.evaluate("document.cookie"), "", "scripts must not see the session");
-      assert.equal(await page.evaluate(spaceTitle), expected.space);
+      await page.waitFor(`${spaceTitle} === "${expected.space}"`);
       await createAccounts(page, expected.balances, expected.groceries);
       await recordTransactions(page, expected.groceries, expected.months);
       await openPage(page, "space");
@@ -549,8 +552,10 @@ describe("setup", { concurrency: true }, () => {
       await useCurrencies(page, expected.currency, expected.groceries);
       await openPage(page, "settings");
       await page.evaluate("document.querySelector('#settings [name=currency]').value = 'SEK'");
+      await page.idle();
       await page.evaluate("document.querySelector('#settings').requestSubmit()");
       await page.waitFor(`document.querySelector('#saved').innerText === "${expected.saved}"`);
+      await page.idle();
       await page.evaluate("document.querySelector('#sign-out').click()");
       await arrive(page, "signed_out");
       assert.equal(
@@ -577,6 +582,7 @@ describe("setup", { concurrency: true }, () => {
       await page.type(password);
       await page.press("Enter");
       await arrive(page, "signed_in");
+      await page.idle();
       assert.equal(await page.evaluate("document.documentElement.lang"), expected.lang);
       assert.equal(await page.evaluate(spaceTitle), "Home", "the chosen space is remembered");
       await page.waitFor(count("#accounts li", 2));

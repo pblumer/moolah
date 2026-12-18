@@ -90,11 +90,13 @@ let busy = false;
 export async function run(action: () => Promise<void>): Promise<void> {
   if (busy) return;
   busy = true;
+  document.body.ariaBusy = "true";
   const buttons = [...document.querySelectorAll("button")].filter((button) => !button.disabled);
   for (const button of buttons) button.disabled = true;
   clearStatus();
   await attempt(action);
   busy = false;
+  document.body.ariaBusy = null;
   for (const button of buttons) button.disabled = false;
 }
 
