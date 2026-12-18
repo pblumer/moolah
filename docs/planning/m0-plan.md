@@ -37,9 +37,11 @@ Driver and encryption are decided together because the choice of one restricts t
 | Candidate | Known on 2026-12-18 | To establish |
 | --- | --- | --- |
 | `github.com/ncruces/go-sqlite3` (v0.39.0) | MIT, no CGO, online backup, and documented encryption-at-rest VFSs (Adiantum, AES-XTS) | WAL and crash behavior, memory, binary size, maturity before v1, platform matrix |
-| `modernc.org/sqlite` (v1.64.0) | No CGO | License, backup API, whether any maintained at-rest encryption option exists |
+| `modernc.org/sqlite` (v1.64.0) | No CGO, online backup, and an AES-XTS VFS added in this release (1 December 2026) without WAL support | Behavior under concurrent use, maturity |
 
 The ncruces documentation states two limits that the ADR must address: its encryption is deterministic, so someone holding several snapshots can see which blocks changed; and it gives no protection against tampering or forgery. Backups therefore need their own authenticated encryption. `filippo.io/age` (v1.4.0) is the candidate to evaluate.
+
+Result: [ADR-0007](../adr/0007-sqlite-driver-and-encryption.md), proposed.
 
 Spike tests, run against both candidates where applicable:
 
