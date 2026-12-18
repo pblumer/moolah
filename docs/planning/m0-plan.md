@@ -99,10 +99,10 @@ Acceptance: an automated browser test completes setup in English and German, res
 
 | Gate requirement | Evidence |
 | --- | --- |
-| Initializes a fresh directory and serves the UI without Node, Docker or DB service | Binary smoke test in a clean environment |
-| Restart preserves data | M0.5 browser test |
-| Tests and release build verified | CI run, plus a list of targets launched versus only built |
-| No real financial import before privacy protections | No import code; visible pre-release notice; ADR-0007 accepted |
+| Initializes a fresh directory and serves the UI without Node, Docker or DB service | Smoke test of the finished binary without `PATH` and `HOME`, in CI on linux/amd64, darwin/arm64 and windows/amd64 (run 50341355362) |
+| Restart preserves data | Browser test in English and German on Linux; smoke test on all three systems (same run) |
+| Tests and release build verified | Same run. Launched: the three targets above. Built but never launched: linux/arm64, darwin/amd64, windows/arm64 |
+| No real financial import before privacy protections | No import code; visible pre-release notice; ADR-0007 implemented; [threat model](../architecture/threat-model.md) lists what is still missing before real data |
 
 ## Decisions needed from the product owner
 

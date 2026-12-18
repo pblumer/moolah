@@ -1,0 +1,59 @@
+# Threat model
+
+Status: describes the program as of M0.6 (2026-12-18). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+
+## What is protected
+
+Financial data, the passphrase and recovery key, passwords and sessions, backups, and the correctness of the records. No financial data exists before M1; the design must already fit it.
+
+## Assumptions
+
+- The operating system, the browser and the person's user account are not compromised. Malware running as the same user can read the passphrase while it is typed and the data while it is unlocked. Nothing here prevents that.
+- The program listens on 127.0.0.1 only. There is no option for another address.
+- The owner keeps the recovery key away from the computer.
+
+## Boundaries
+
+1. Browser to program: HTTP on loopback. Other users, programs and websites can try to reach the port.
+2. Program to disk: data directory and backups.
+3. Person to data: the passphrase unlocks all data; a password identifies one person.
+4. Source code to executable: dependencies and build.
+
+## Threats
+
+| Threat | Protection today | Evidence | Remaining risk |
+| --- | --- | --- | --- |
+| Stolen disk, copied data directory or backup | Encryption at rest, keys protected by passphrase and recovery key (ADR-0007) | Tests in `internal/vault`, `internal/instance`, `internal/storage/sqlite` | A weak passphrase can be guessed offline. The length is checked, not the quality |
+| Another user of the computer reads files | Private file modes; secret files with wider access are refused | Instance and command tests on Linux and macOS | Access rights are not checked on Windows |
+| Another local user or program calls the port | Session required on every route not on the public list; setup needs the one-time link; attempts are limited | API tests compare the public routes with a fixed list | Can see whether the instance is set up and locked, and can delay sign-in or unlocking by guessing |
+| Another program takes the port first and imitates the page | None. The program fails to start if its port is taken | - | Check that the program started before typing the passphrase |
+| Website attacks the port (CSRF, DNS rebinding) | Exact `Origin` and `Host`, JSON only, `SameSite=Strict` cookie | API and server tests | Browser defects |
+| Injected script (XSS) | Strict content security policy, no inline code, texts set as text, cookie hidden from scripts | Server tests, browser test | Names are the only foreign text so far; imports in M2 need new tests |
+| Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
+| Setup link leaks | Fragment is not sent to servers, removed from the address bar, 30 minutes, one use, private file without a terminal | Browser, API and smoke tests | Visible in the terminal and possibly to the browser's extensions |
+| Interrupted setup, write or migration | Setup appears in one step; transactions; backup before each migration | Crash tests with killed processes on three systems | Power failure is untested |
+| Changed database or backup file | Encrypted backup detects changes; integrity check for the database | Vault and spike tests | Someone with write access can restore an older state unnoticed |
+| Lost passphrase or device | Recovery key, backup and restore on another computer | Smoke test | If both secrets are lost, so is the data. Backups are started by hand |
+| Excessive requests | Body and header limits, timeouts, at most two password calculations at once | API and server tests | No limit for connections |
+| Malicious or vulnerable dependency | Few and pinned dependencies, govulncheck and npm audit in CI, actions pinned by hash, license test | CI | Executables are not signed. The encryption module has no known independent audit |
+| Data leaves the computer | The code opens no outgoing connection; no telemetry | Code review for M0.6 | Not enforced by a test |
+
+## Test structure
+
+Each later area starts with tests for what must be refused, next to the feature:
+
+| From | Refusals to test |
+| --- | --- |
+| M1 | Access to another space by identifier, sum, search and error message; changes to posted entries; overflow and mixed currencies |
+| M2 | Oversized, malformed and malicious files; texts in statements used as markup or instructions; repeated imports |
+| M3 | Formulas in exported spreadsheets; exports across spaces |
+| M5 | Expired, revoked, replayed and altered approvals; prompt injection; bulk reading by agents |
+| M6 | Remote access without HTTPS or sign-in; invitations used twice |
+
+## Required before real financial data
+
+- Space isolation and its tests (M1).
+- A way to report vulnerabilities, and signed or otherwise verifiable downloads.
+- Access rights of the data directory on Windows.
+- Regular backups that do not depend on memory, and a tested restore by a user.
+- An independent review of the encryption and sign-in code, or a clear notice that there was none.

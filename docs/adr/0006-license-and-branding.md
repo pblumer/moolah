@@ -9,7 +9,7 @@ The user chose AGPL 3.0 and may publish the project internationally. Moolah is a
 
 ## Decision
 
-Include the full AGPL v3 license text from the SPDX License List Data's AGPL-3.0-only text. The SPDX identifier is AGPL-3.0-only. Verify all third-party component and asset licenses before integrating them. Maintain license inventory and notices. Centralize branding in configuration/assets; do not hard-code product name into persisted domain data formats, authorization scope or import provenance. Keep stable IDs and migration strategy if repository, executable, application install path or public distribution name changes.
+Include the full AGPL v3 license text from the SPDX License List Data's AGPL-3.0-only text. The SPDX identifier is AGPL-3.0-only. Verify all third-party component and asset licenses before integrating them. Maintain license inventory and notices (`internal/notices`; shown by the `licenses` command). Centralize branding in configuration/assets; do not hard-code product name into persisted domain data formats, authorization scope or import provenance. Keep stable IDs and migration strategy if repository, executable, application install path or public distribution name changes.
 
 ## Consequences
 
