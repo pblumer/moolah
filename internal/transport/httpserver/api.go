@@ -80,6 +80,7 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/transactions/{transaction}/unlinking", space.Post, a.unlinkMovement)
 	a.space("GET /api/v1/spaces/{space}/months/{month}", space.View, a.getMonth)
 	a.space("GET /api/v1/spaces/{space}/worth", space.View, a.getWorth)
+	a.space("GET /api/v1/spaces/{space}/worth/history", space.View, a.getWorthHistory)
 	a.space("GET /api/v1/spaces/{space}/rates", space.View, a.listRates)
 	a.space("POST /api/v1/spaces/{space}/rates", space.Post, a.addRate)
 	a.space("PUT /api/v1/spaces/{space}/rates/{rate}", space.Post, a.correctRate)

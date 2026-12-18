@@ -1,13 +1,11 @@
-// Pages to record, show, correct and delete transactions, and the monthly summary.
+// Pages to record, show, correct and delete transactions.
 
-import { addAmounts, decimals, negate, parseAmount } from "./amount.ts";
+import { addAmounts, decimals, formatDecimal, negate, parseAmount } from "./amount.ts";
 import {
   type Account,
   ApiError,
   api,
   type Candidate,
-  type Category,
-  type MonthTotals,
   type Transaction,
   type TransactionHistory,
   type TransactionKind,
@@ -20,18 +18,20 @@ import {
   field,
   item,
   load,
+  locale,
   moment,
   money,
-  month,
   setText,
+  signed,
   spaceId,
+  text,
   today,
   translated,
 } from "./content.ts";
+import { accountName, categoryName, loadNames, type Names, noNames } from "./names.ts";
 import { attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage, visit } from "./pages.ts";
-import { describeUse } from "./rates.ts";
-import { onForget, openInSpace, otherSpaces, spaceName } from "./spaces.ts";
+import { currentSpace, onForget, openInSpace, otherSpaces, spaceName } from "./spaces.ts";
 
 const form = find<HTMLFormElement>("#transaction-form");
 
@@ -46,38 +46,10 @@ const more = find<HTMLButtonElement>("#more-transactions");
 const deletedArea = find<HTMLDetailsElement>("#deleted");
 const deletedList = find<HTMLElement>("#deleted-transactions");
 
-/** What transactions refer to, by ID. */
-interface Names {
-  accounts: Map<string, Account>;
-  categories: Map<string, Category>;
-}
-
-function loadNames(): Promise<Names | undefined> {
-  return load(async (space) => {
-    const [accounts, categories] = await Promise.all([api.accounts(space), api.categories(space)]);
-    const byId = <T extends { id: string }>(all: T[]) => new Map(all.map((one) => [one.id, one]));
-    return { accounts: byId(accounts), categories: byId(categories) };
-  });
-}
-
-function categoryName(names: Names, id: string): string {
-  const one = names.categories.get(id);
-  const parent = one?.parent_id ? `${categoryName(names, one.parent_id)} › ` : "";
-  return parent + (one?.name ?? "");
-}
-
-const accountName = (names: Names, id: string) => names.accounts.get(id)?.name ?? "";
-
-function text(tag: string, content: string, className = ""): HTMLElement {
-  const element = document.createElement(tag);
-  element.textContent = content;
-  if (className) element.className = className;
-  return element;
-}
-
 // Lists of an account
 
 let shownAccount = "";
+let shownCurrency = "";
 let next = "";
 
 /** A title for the list: the categories, or where a transfer goes. */
@@ -102,6 +74,7 @@ async function addTransactions(target: HTMLElement, deleted: boolean): Promise<v
   const page = await load((space) => api.transactions(space, account, after, deleted));
   if (!names || !page || account !== shownAccount) return;
   if (!after) target.replaceChildren();
+  if (!deleted) fillQuick(names);
   for (const one of page.transactions) {
     const entry = item(`transaction/${one.id}`, "");
     entry.querySelector("a")?.append(...title(names, one, account));
@@ -109,11 +82,13 @@ async function addTransactions(target: HTMLElement, deleted: boolean): Promise<v
     if (one.corrected) about.append(" · ", translated("span", "transaction.corrected"));
     if (one.link && one.link !== "linked")
       about.append(" · ", translated("span", `movement.mark_${one.link}`));
-    entry.append(text("span", money(one.change, one.currency), "amount"), about);
+    const amount = text("span", signed(one.change), "amount");
+    if (!one.change.startsWith("-")) amount.classList.add("arriving");
+    entry.append(amount, about);
     if (one.balance !== undefined) {
       const balance = document.createElement("span");
-      balance.className = "amount hint";
-      balance.append(translated("span", "transaction.balance"), ` ${money(one.balance, one.currency)}`);
+      balance.className = "balance hint";
+      balance.append(translated("span", "transaction.balance"), ` ${formatDecimal(one.balance, locale())}`);
       entry.append(balance);
     }
     target.append(entry);
@@ -129,8 +104,13 @@ async function addTransactions(target: HTMLElement, deleted: boolean): Promise<v
 }
 
 /** Shows the transactions on the page of an account. */
-export async function showTransactions(accountId: string): Promise<void> {
+export async function showTransactions({ id: accountId, currency, closed }: Account): Promise<void> {
   shownAccount = accountId;
+  shownCurrency = currency;
+  quick.hidden = closed || currentSpace()?.role === "viewer";
+  quick.reset();
+  field<HTMLInputElement>(quick, "date").value = today();
+  quickOperation = crypto.randomUUID();
   next = "";
   deletedArea.open = false;
   list.replaceChildren();
@@ -145,9 +125,67 @@ deletedArea.addEventListener("toggle", () => {
   if (deletedArea.open) void attempt(() => addTransactions(deletedList, true));
 });
 
+// One line to record something with a category, above the list
+
+const quick = find<HTMLFormElement>("#quick");
+let quickOperation = "";
+let recorded: () => Promise<void> = async () => {};
+
+/** Sets what else to show again after recording in the list. */
+export function whenRecorded(action: () => Promise<void>): void {
+  recorded = action;
+}
+
+const byText = (a: HTMLOptionElement, b: HTMLOptionElement) =>
+  a.text.localeCompare(b.text, document.documentElement.lang);
+
+function fillQuick(names: Names): void {
+  const select = field(quick, "category");
+  const selected = select.value;
+  const groups = (["expense", "income"] as const).map((type) => {
+    const group = document.createElement("optgroup");
+    group.dataset["i18nLabel"] = `category.${type}`;
+    group.append(
+      ...[...names.categories.values()]
+        .filter((one) => one.type === type && !one.closed)
+        .map((one) => new Option(categoryName(names, one.id), `${type} ${one.id}`))
+        .toSorted(byText),
+    );
+    return group;
+  });
+  select.replaceChildren(new Option("", ""), ...groups);
+  select.value = [...select.options].some(({ value }) => value === selected) ? selected : "";
+}
+
+onSubmit(quick, async () => {
+  // The category says whether it is an expense or an income.
+  const [type = "", category_id = ""] = value(quick, "category").split(" ");
+  const amount = parseAmount(value(quick, "quick_amount"), decimals(shownCurrency));
+  if (amount === undefined) throw new ApiError("amount_unclear");
+  await api.record(spaceId(), {
+    operation: quickOperation,
+    kind: type as TransactionKind,
+    date: value(quick, "date"),
+    account_id: shownAccount,
+    to_account_id: "",
+    amount: "",
+    parts: [{ category_id, amount }],
+    refunds: "",
+  });
+  quickOperation = crypto.randomUUID();
+  const amountField = field<HTMLInputElement>(quick, "quick_amount");
+  amountField.value = "";
+  next = "";
+  await Promise.all([addTransactions(list, false), recorded()]);
+  showSaved("settings.saved");
+  amountField.focus();
+});
+
 // The form
 
-let names: Names = { accounts: new Map(), categories: new Map() };
+let names: Names = noNames();
+/** How often each category was used lately. */
+let used = new Map<string, number>();
 let kind: TransactionKind = "expense";
 let editing: TransactionHistory | undefined;
 let refunded: Transaction | undefined;
@@ -173,16 +211,49 @@ function fillAccounts(name: string, fits: (account: Account) => boolean): void {
 function fillCategories(select: HTMLSelectElement): void {
   const selected = select.value;
   const type = kind === "income" ? "income" : "expense";
-  const used = (refunded ?? editing)?.parts.map((part) => part.category_id) ?? [];
+  const own = (refunded ?? editing)?.parts.map((part) => part.category_id) ?? [];
   const options = [...names.categories.values()]
     .filter(
-      (one) => one.type === type && (refunded ? used.includes(one.id) : !one.closed || used.includes(one.id)),
+      (one) => one.type === type && (refunded ? own.includes(one.id) : !one.closed || own.includes(one.id)),
     )
     .map((one) => new Option(categoryName(names, one.id), one.id))
-    .toSorted((a, b) => a.text.localeCompare(b.text, document.documentElement.lang));
+    .toSorted(byText);
   select.replaceChildren(new Option("", ""), ...options);
   select.value = options.some((option) => option.value === selected) ? selected : "";
+  offerFrequent(select, options);
 }
+
+const offered = 7;
+
+/** Buttons for the categories used most; the list below has all of them. */
+function offerFrequent(select: HTMLSelectElement, options: readonly HTMLOptionElement[]): void {
+  const buttons = options
+    .toSorted((a, b) => (used.get(b.value) ?? 0) - (used.get(a.value) ?? 0))
+    .slice(0, offered)
+    .map((option) => {
+      const button = text("button", option.text) as HTMLButtonElement;
+      button.type = "button";
+      button.value = option.value;
+      button.addEventListener("click", () => {
+        select.value = option.value;
+        markChosen(select);
+      });
+      return button;
+    });
+  select
+    .closest(".part")
+    ?.querySelector(".quick span")
+    ?.replaceChildren(...buttons);
+  markChosen(select);
+}
+
+function markChosen(select: HTMLSelectElement): void {
+  for (const button of select.closest(".part")?.querySelectorAll<HTMLButtonElement>(".quick button") ?? [])
+    button.ariaPressed = String(button.value === select.value);
+}
+parts.addEventListener("change", (event) => {
+  if (event.target instanceof HTMLSelectElement) markChosen(event.target);
+});
 
 const rows = () => [...parts.querySelectorAll<HTMLElement>(".part")];
 
@@ -193,9 +264,10 @@ function addPart(category = "", amount = ""): void {
   if (select && amountField) {
     fillCategories(select);
     select.value = category;
+    markChosen(select);
     amountField.value = amount;
   }
-  row.querySelector("button")?.addEventListener("click", (event) => {
+  row.querySelector(".remove")?.addEventListener("click", (event) => {
     (event.currentTarget as HTMLElement).closest(".part")?.remove();
     describeParts();
     parts.querySelector("select")?.focus();
@@ -210,7 +282,7 @@ function currency(): string {
 /** Updates what depends on the number of parts and their amounts. */
 function describeParts(): void {
   const several = rows().length > 1;
-  for (const button of parts.querySelectorAll("button")) button.hidden = !several;
+  for (const button of parts.querySelectorAll<HTMLElement>(".remove")) button.hidden = !several;
   const total = find<HTMLElement>("#total");
   const code = currency();
   const amounts = code
@@ -219,9 +291,33 @@ function describeParts(): void {
   const known = amounts.every((amount) => amount !== undefined);
   total.hidden = !several || !code;
   setText("#total-amount", known && code ? money(addAmounts(amounts, decimals(code)), code) : "–");
+  for (const element of form.querySelectorAll(".code")) element.textContent = code && `(${code})`;
+  const arriving = names.accounts.get(field(form, "to_account_id").value)?.currency;
+  setText("#to-code", arriving ? `(${arriving})` : "");
+  describeAfter();
   render();
 }
 parts.addEventListener("input", describeParts);
+form.addEventListener("input", describeAfter);
+
+/** Says what the account will have after saving something new. */
+function describeAfter(): void {
+  const account = names.accounts.get(field(form, "account_id").value);
+  const area = find<HTMLElement>("#after");
+  area.hidden = true;
+  if (!account || editing || kind === "opening") return;
+  const places = decimals(account.currency);
+  const typed = withoutParts()
+    ? [input("amount").value]
+    : rows().map((row) => row.querySelector("input")?.value ?? "");
+  const amounts = typed.map((content) => parseAmount(content, places));
+  if (!amounts.every((amount) => amount !== undefined)) return;
+  const amount = addAmounts(amounts, places);
+  const arrives = kind === "income" || kind === "refund" || kind === "received";
+  const after = addAmounts([account.balance, arrives ? amount : negate(amount)], places);
+  setText("#after-amount", `${account.name}, ${money(after, account.currency)}`);
+  area.hidden = false;
+}
 
 /** Kinds with one amount instead of categories. */
 const withoutParts = () => ["transfer", "exchange", "opening", "sent", "received"].includes(kind);
@@ -266,6 +362,7 @@ function describeForm(): void {
   note.hidden = !movement || editing?.link !== "linked";
   note.dataset["i18n"] = editing?.other?.can_change ? "movement.both_sides" : "movement.one_side";
   show("#parts-area", !simple);
+  show("#original", !simple);
   const action = editing ? "correct" : "record";
   const what = isOpening || kind === "refund" ? `${action}_${kind}` : action;
   find<HTMLElement>("#entry-title").dataset["i18n"] = `transaction.${what}`;
@@ -292,11 +389,13 @@ field(form, "account_id").addEventListener("change", () => {
   describeForm();
   void attempt(describeOther);
 });
-field(form, "kind").addEventListener("change", () => {
-  kind = field(form, "kind").value as TransactionKind;
+const kinds = [...form.querySelectorAll<HTMLInputElement>("[name=kind]")];
+find<HTMLElement>("#kind-field").addEventListener("change", () => {
+  kind = value(form, "kind") as TransactionKind;
   describeForm();
   void attempt(describeOther);
 });
+field(form, "to_account_id").addEventListener("change", describeParts);
 field(form, "other_space_id").addEventListener("change", () => void attempt(describeOther));
 onClick("#add-part", async () => {
   addPart();
@@ -315,9 +414,18 @@ async function openForm(path: string): Promise<void> {
   const started = visit();
   const get = (wanted: string) => load((space) => api.transaction(space, wanted));
   const other = mode === "edit" || mode === "refund" ? await get(id) : undefined;
+  // Any account tells which categories are common.
+  const usual = other?.account_id ?? (id || [...loaded.accounts.values()].find((one) => !one.closed)?.id);
+  const recent = usual
+    ? await load((space) => api.transactions(space, usual, "", false))
+    : await go("new-account"); // nothing can be recorded without an account
+  if (!recent) return;
   const expense = mode === "refund" ? other : other?.refunds ? await get(other.refunds) : undefined;
   if (visit() !== started) return;
   names = loaded;
+  used = new Map();
+  for (const { category_id } of recent.transactions.flatMap((one) => one.parts))
+    used.set(category_id, (used.get(category_id) ?? 0) + 1);
   editing = mode === "edit" ? other : undefined;
   refunded = expense;
   operation = crypto.randomUUID();
@@ -335,9 +443,10 @@ async function openForm(path: string): Promise<void> {
   const currencies = new Set(
     [...names.accounts.values()].filter((one) => !one.closed).map((one) => one.currency),
   );
-  for (const option of field(form, "kind").options) {
-    option.hidden = option.value === "exchange" && currencies.size < 2;
-    option.disabled = option.hidden;
+  for (const one of kinds) {
+    const impossible = one.value === "exchange" && currencies.size < 2;
+    if (impossible) one.disabled = true;
+    one.closest("label")?.toggleAttribute("hidden", impossible);
   }
   const account = editing?.account_id ?? (mode === "refund" ? other?.account_id : id);
   const only = [...names.accounts.values()].filter((one) => !one.closed);
@@ -454,6 +563,9 @@ async function showTransaction(id: string): Promise<void> {
   refund.href = `#/entry/refund-${id}`;
   refund.hidden = one.kind !== "expense";
   confirmDelete.hidden = true;
+  const back = find<HTMLAnchorElement>('[data-page="transaction"] .back');
+  back.href = `#/account/${one.account_id}`;
+  setText("#transaction-account", accountName(all, one.account_id));
 
   const links = find<HTMLElement>("#transaction-links");
   links.replaceChildren();
@@ -583,101 +695,24 @@ onClick("#find-other", async () => {
   render();
 });
 
-// Monthly summary
-
-function neighbour(current: string, step: number): string {
-  const [year = 0, number = 1] = current.split("-").map(Number);
-  return new Date(Date.UTC(year, number - 1 + step, 1)).toISOString().slice(0, 7);
-}
-
-/** The sums and categories of one currency. */
-function describeTotals(all: Names, total: MonthTotals): HTMLElement[] {
-  const summary = document.createElement("dl");
-  for (const [key, amount] of [
-    ["category.income", total.income],
-    ["category.expense", total.expenses],
-    ["month.net", total.net],
-    ["month.sent", total.sent],
-    ["month.received", total.received],
-  ] as const) {
-    // Most months have no movements between spaces.
-    if ((key === "month.sent" || key === "month.received") && isZero(amount)) continue;
-    summary.append(translated("dt", key), text("dd", money(amount, total.currency)));
-  }
-  const out: HTMLElement[] = [summary];
-  for (const type of ["expense", "income"] as const) {
-    const ofType = total.categories.filter((part) => all.categories.get(part.category_id)?.type === type);
-    if (ofType.length === 0) continue;
-    const entries = document.createElement("ul");
-    entries.className = "list";
-    for (const part of ofType.toSorted((a, b) => Number(b.amount) - Number(a.amount))) {
-      const entry = text("li", categoryName(all, part.category_id));
-      entry.append(text("span", money(part.amount, total.currency), "amount"));
-      entries.append(entry);
-    }
-    out.push(translated("h3", `category.${type}`), entries);
-  }
-  return out;
-}
-
-const isZero = (amount: string) => /^-?[0.]+$/.test(amount);
-
-onPage("month", async (wanted) => {
-  const current = /^\d{4}-\d{2}$/.test(wanted) ? wanted : today().slice(0, 7);
-  const content = find<HTMLElement>("#month");
-  content.replaceChildren();
-  const all = await loadNames();
-  const report = await load((space) => api.month(space, current));
-  if (!all || !report) return;
-  setText("#month-title", month(current));
-  find<HTMLAnchorElement>("#previous-month").href = `#/month/${neighbour(current, -1)}`;
-  find<HTMLAnchorElement>("#next-month").href = `#/month/${neighbour(current, 1)}`;
-  const { unconverted, difference } = report;
-  const empty =
-    report.categories.length === 0 &&
-    unconverted.length === 0 &&
-    [report.sent, report.received, difference ?? "0"].every(isZero);
-  find<HTMLElement>("#empty-month").hidden = !empty;
-  if (!empty) {
-    const [summary, ...categories] = describeTotals(all, report);
-    if (report.foreign) {
-      summary?.append(
-        translated("dt", "month.difference"),
-        difference === undefined
-          ? translated("dd", "month.unknown")
-          : text("dd", money(difference, report.currency)),
-      );
-    }
-    if (summary) content.append(summary);
-    if (report.foreign) {
-      const uses = document.createElement("div");
-      describeUse(uses, report.rates, unconverted.length > 0);
-      content.append(uses);
-    }
-    content.append(...categories);
-    for (const total of unconverted) {
-      const heading = translated("span", "month.unconverted");
-      const title = document.createElement("h2");
-      title.append(heading, ` ${total.currency}`);
-      content.append(title, ...describeTotals(all, total));
-    }
-  }
-  render();
-});
-
 onForget(() => {
   shown = undefined;
   editing = undefined;
   refunded = undefined;
   shownAccount = "";
-  names = { accounts: new Map(), categories: new Map() };
+  names = noNames();
+  used = new Map();
   form.reset();
   for (const name of ["account_id", "to_account_id", "other_space_id", "other_account_id"])
     field(form, name).replaceChildren();
-  for (const id of ["parts", "month", "versions", "transaction-details", "transaction-links", "candidates"]) {
+  for (const id of ["parts", "versions", "transaction-details", "transaction-links", "candidates"]) {
     find<HTMLElement>(`#${id}`).replaceChildren();
   }
-  for (const id of ["total-amount", "month-title", "other-space"]) setText(`#${id}`, "");
+  for (const id of ["total-amount", "after-amount", "other-space", "transaction-account"])
+    setText(`#${id}`, "");
   list.replaceChildren();
   deletedList.replaceChildren();
+  quick.reset();
+  field(quick, "category").replaceChildren();
+  shownCurrency = "";
 });

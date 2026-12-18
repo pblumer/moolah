@@ -168,6 +168,13 @@ export interface Worth {
   rates: UsedRate[];
 }
 
+export interface WorthAt {
+  date: string;
+  currency: string;
+  total: string;
+  complete: boolean;
+}
+
 export interface NewRate {
   operation: string;
   date: string;
@@ -293,6 +300,8 @@ export const api = {
     }) as Promise<TransactionHistory>,
   month: (space: string, month: string) => call("GET", `spaces/${space}/months/${month}`) as Promise<Month>,
   worth: (space: string) => call("GET", `spaces/${space}/worth`) as Promise<Worth>,
+  /** At the end of the last months, oldest first; the last one is today. */
+  worthHistory: (space: string) => call("GET", `spaces/${space}/worth/history`) as Promise<WorthAt[]>,
   rates: (space: string) => call("GET", `spaces/${space}/rates`) as Promise<Rate[]>,
   addRate: (space: string, rate: NewRate) => call("POST", `spaces/${space}/rates`, rate) as Promise<Rate>,
   correctRate: (space: string, { id }: Rate, input: { operation: string; value: string; source: string }) =>

@@ -93,6 +93,7 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/transactions/{transaction}/deletion":  `{"operation":"{operation}","version":"{transaction}"}`,
 	"GET /api/v1/spaces/{space}/months/{month}":                        "",
 	"GET /api/v1/spaces/{space}/worth":                                 "",
+	"GET /api/v1/spaces/{space}/worth/history":                         "",
 	"GET /api/v1/spaces/{space}/rates":                                 "",
 	"POST /api/v1/spaces/{space}/rates":                                `{"operation":"{operation}","date":"{day}","base":"EUR","quote":"CHF","value":"0.95","source":"Bank"}`,
 	"PUT /api/v1/spaces/{space}/rates/{rate}":                          `{"operation":"{operation}","value":"0.96","source":"Bank"}`,

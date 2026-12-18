@@ -457,3 +457,49 @@ func TestRandomCurrencies(t *testing.T) {
 	}
 
 }
+
+func TestWorthHistory(t *testing.T) {
+	s, _, _ := newStore(t)
+	b := newBook(t, s, "anna")
+	franc, euro, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "EUR"), b.account(t, ledger.Expense, "")
+	history := func(today string) (out []string) {
+		t.Helper()
+		points, err := b.WorthHistory(t.Context(), b.scope, ledger.Date(today), 4)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range points {
+			out = append(out, fmt.Sprint(p.Date, " ", p.Total.Decimal(), " ", p.Complete))
+			if w := b.worth(t, string(p.Date)); w.Total != p.Total || (len(w.Unconverted) == 0) != p.Complete {
+				t.Errorf("%s differs from the worth on that day: %v", p.Date, w)
+			}
+		}
+		return out
+	}
+	if got := history("2026-03-31"); len(got) != 0 {
+		t.Errorf("without money: %q", got)
+	}
+	// Money recorded and deleted again does not start the history.
+	gone := b.record(t, spend(franc, "2025-12-01", food, "5"))
+	if _, err := b.Delete(t.Context(), b.scope, uuid.New().String(), gone.ID, gone.Version); err != nil {
+		t.Fatal(err)
+	}
+	b.record(t, opening(franc, "2026-01-31", "100"))
+	b.record(t, spend(franc, "2026-02-28", food, "10.05"))
+	b.record(t, opening(euro, "2026-03-01", "50"))
+	b.record(t, spend(franc, "2026-04-01", food, "1")) // after today
+	// The month has 31 days; the one before has no 31st.
+	if got, want := history("2026-03-31"), []string{"2026-01-31 100.00 true", "2026-02-28 89.95 true", "2026-03-31 89.95 false"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	b.rate(t, "2026-03-15", "EUR", "0.90", "CHF")
+	if got, want := history("2026-03-31"), []string{"2026-01-31 100.00 true", "2026-02-28 89.95 true", "2026-03-31 134.95 true"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got, want := history("2026-01-05"), []string(nil); !slices.Equal(got, want) {
+		t.Errorf("before the first money: %q", got)
+	}
+	if got := history("2026-12-18"); len(got) != 4 || got[0] != "2026-09-30 133.95 true" || got[3] != "2026-12-18 133.95 true" {
+		t.Errorf("at the end of a year: %q", got)
+	}
+}

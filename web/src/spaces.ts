@@ -75,10 +75,11 @@ function readForm(form: HTMLFormElement): SpaceDetails {
 function fillPages(): void {
   const space = currentSpace();
   find<HTMLElement>("#space-choice").hidden = !space;
+  find<HTMLElement>("#record").hidden = !space || space.role === "viewer";
   fillForm(newForm, { name: "", ...defaults });
   if (!space) return;
   find<HTMLElement>("#overview-title").textContent = space.name;
-  find<HTMLElement>("#overview-kind").dataset["i18n"] = `kind.${space.kind}`;
+  find<HTMLElement>("#space-kind").dataset["i18n"] = `kind.${space.kind}`;
   find<HTMLElement>("#space-role").dataset["i18n"] = `role.${space.role}`;
   const { name, currency, fiscal_year_start_month } = space;
   fillForm(editForm, { name, currency, fiscal_year_start_month });

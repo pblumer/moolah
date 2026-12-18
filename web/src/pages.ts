@@ -8,6 +8,8 @@ const pages = [...document.querySelectorAll<HTMLElement>("[data-page]")];
 const loaders = new Map<string, Loader>();
 let redirect: ((page: string) => string) | undefined;
 
+const always: (() => Promise<void>)[] = [];
+
 let visits = 0;
 
 /** Changes with every page shown, so that late answers can be recognized. */
@@ -18,6 +20,11 @@ export function visit(): number {
 /** Sets what to load when a page is shown. */
 export function onPage(name: string, loader: Loader): void {
   loaders.set(name, loader);
+}
+
+/** Sets what to load beside every page. */
+export function onEveryPage(loader: () => Promise<void>): void {
+  always.push(loader);
 }
 
 /** Enables the pages. The function may send a person to another page. */
@@ -41,9 +48,15 @@ export async function showPage(focus = true): Promise<void> {
   const shown = page?.dataset["page"] ?? "";
   for (const candidate of pages) candidate.hidden = candidate !== page;
   for (const link of navigation.querySelectorAll("a")) {
-    link.ariaCurrent = link.hash === `#/${page?.dataset["section"] ?? shown}` ? "page" : null;
+    const section = page?.dataset["section"] ?? shown;
+    const current = link.hash === `#/${section}` || link.dataset["for"]?.split(" ").includes(section);
+    link.ariaCurrent = current ? "page" : null;
   }
-  if (focus) page?.querySelector("h1")?.focus();
+  if (focus) {
+    scrollTo(0, 0);
+    page?.querySelector("h1")?.focus();
+  }
+  for (const loader of always) void attempt(loader);
   await loaders.get(shown)?.(id);
 }
 

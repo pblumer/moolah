@@ -40,12 +40,13 @@ export const parameters: Record<string, string> = {
 };
 
 export function render(): void {
-  const text = (key: string | undefined) => translate(messages, key ?? "", parameters);
+  const text = (key: string | undefined, values = "{}") =>
+    translate(messages, key ?? "", { ...parameters, ...JSON.parse(values) });
   for (const element of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
-    element.textContent = text(element.dataset["i18n"]);
+    element.textContent = text(element.dataset["i18n"], element.dataset["i18nValues"]);
   }
   for (const element of document.querySelectorAll<HTMLElement>("[data-i18n-label]")) {
-    element.ariaLabel = text(element.dataset["i18nLabel"]);
+    element.ariaLabel = text(element.dataset["i18nLabel"], element.dataset["i18nValues"]);
   }
 }
 
