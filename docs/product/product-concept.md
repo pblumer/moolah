@@ -65,4 +65,4 @@ Use a distinct, original design: calm, information-rich, accessible, simple onbo
 - Permissioned MCP with scoped writes, approval rules, audit and clear distinction between planned and committed operations.
 - Packaging, reproducible fixture dataset, security and correctness test gates, setup and maintenance documentation.
 
-Exact device support, dependency choices, statistical method, UI design and additional import profiles are implementation proposals and may be refined by ADR. The AGPL license variant proposed is AGPL-3.0-only; the user chose AGPL 3.0.
+Exact device support, dependency choices, statistical method, UI design and additional import profiles are implementation proposals and may be refined by ADR. The license is AGPL-3.0-only (see ADR-0006).
