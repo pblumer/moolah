@@ -1,9 +1,41 @@
-# Moolah (working title)
+# Moolah — working title
 
-Moolah is a planned open-source, local-first personal finance application focused on building realistic annual budgets from actual bank and credit-card statements.
+**Your money. Your data. Your freedom.**
 
-The project is in the concept and architecture phase. No application or beta release exists yet.
+Moolah is a planned open-source, local-first personal finance application for individuals and households. Its primary goal is to generate a credible annual budget from actual account statements, explain how that budget was calculated, and show the expected financial outcome for the rest of the year.
 
-The product name is provisional; it must be reviewed before any public product launch.
+> **Project status:** concept and architecture. The software is not implemented. The product name, artwork, and public-facing branding are provisional. Do not publish or market under this name before completing a name review.
 
-Planned distribution: one executable per supported operating system and CPU architecture. The intended license is GNU AGPL v3.0.
+## Product principles
+
+- Import bank and credit-card statements without requiring a bank connection.
+- Organize financial accounts and transactions, without exposing double-entry complexity in the normal UI.
+- Generate explainable annual budgets with individually configurable monthly allocations.
+- Analyze income, spending, recurring commitments, cash flow and forecast uncertainty.
+- Separate personal and shared financial spaces with explicit authorization.
+- Run from a single native executable per operating system and CPU architecture, with a responsive embedded Web UI.
+- Keep financial data on a user-controlled instance; no required hosted account, external AI, or sync service.
+- Provide a permissioned MCP interface for read and bookkeeping operations, not real-world payment initiation.
+- Support internationalization and multiple currencies from the start.
+- Preserve a path toward optional encrypted synchronization and full per-device offline operation after beta.
+
+## Documentation
+
+- [Product concept](docs/product/product-concept.md)
+- [Architecture](docs/architecture/architecture.md)
+- [Domain model](docs/architecture/domain-model.md)
+- [Bank statement import](docs/architecture/statement-import.md)
+- [Security, privacy and MCP](docs/architecture/security-privacy-mcp.md)
+- [Architecture decision records](docs/adr/README.md)
+- [Beta delivery program](docs/planning/beta-program.md)
+- [Implementation prompt](docs/planning/implementation-prompt.md)
+
+## Intended technology
+
+Go, embedded SQLite (pure-Go driver candidate), HTML/CSS/TypeScript, REST and MCP. No separate database service, container runtime or frontend development toolchain is required at runtime. Desktop, tablet and mobile share a responsive web application. Mobile clients initially require connectivity to their chosen instance; fully offline mobile operation is later work.
+
+## License
+
+GNU Affero General Public License v3.0 only (AGPL-3.0-only), subject to confirmation of the selected SPDX variant. See [LICENSE](LICENSE).
+
+No personal or real financial data may be included in this repository. Use generated or irreversibly anonymized test fixtures.
