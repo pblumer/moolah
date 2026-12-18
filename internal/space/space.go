@@ -46,12 +46,13 @@ type Capability int
 
 const (
 	View Capability = iota + 1
+	Post            // record and reverse entries
 	Manage
 )
 
 var capabilities = map[Role][]Capability{
-	Owner:  {View, Manage},
-	Editor: {View}, // recording transactions follows with the ledger
+	Owner:  {View, Post, Manage},
+	Editor: {View, Post},
 	Viewer: {View},
 }
 
@@ -75,6 +76,10 @@ type Scope struct {
 func (s Scope) SpaceID() string  { return s.spaceID }
 func (s Scope) PersonID() string { return s.personID }
 func (s Scope) Role() Role       { return s.role }
+
+// Can reports whether the role includes a capability. Use cases check it again,
+// because a Scope may have been granted for something else.
+func (s Scope) Can(c Capability) bool { return s.role.can(c) }
 
 // Details are what the owner may change.
 type Details struct {
@@ -168,7 +173,7 @@ func (s *Service) Get(ctx context.Context, scope Scope) (Space, error) {
 
 // Update changes the details if version is still current.
 func (s *Service) Update(ctx context.Context, scope Scope, version int64, d Details) (Space, error) {
-	if !scope.role.can(Manage) {
+	if !scope.Can(Manage) {
 		return Space{}, ErrForbidden
 	}
 	d, err := d.normalize()
@@ -184,7 +189,7 @@ func (s *Service) Update(ctx context.Context, scope Scope, version int64, d Deta
 // AddMember lets another person into a shared space. Nothing calls it outside
 // of tests yet; invitations follow in M6.
 func (s *Service) AddMember(ctx context.Context, scope Scope, personID string, role Role) error {
-	if !scope.role.can(Manage) {
+	if !scope.Can(Manage) {
 		return ErrForbidden
 	}
 	if capabilities[role] == nil {

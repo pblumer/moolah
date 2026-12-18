@@ -86,6 +86,7 @@ func TestSpaceRoutes(t *testing.T) {
 	}
 	mayUse := map[space.Capability][]string{
 		space.View:   {"viewer", "editor", "owner"},
+		space.Post:   {"editor", "owner"},
 		space.Manage: {"owner"},
 	}
 	for pattern, needs := range routes {
