@@ -1,6 +1,6 @@
 # Security, privacy and MCP design
 
-Status: proposed security baseline. This is not a security audit or assurance claim.
+Status: proposed security baseline. This is not a security audit or assurance claim. The [threat model](threat-model.md) describes what is implemented.
 
 ## Threats and deployment
 

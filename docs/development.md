@@ -1,6 +1,6 @@
 # Development
 
-Status: M0.5. The program has a setup assistant, an encrypted data directory with backup and restore, and password sign-in, but no finance features. Do not enter or import real financial data.
+Status: M0.6. The program has a setup assistant, an encrypted data directory with backup and restore, and password sign-in, but no finance features. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -17,6 +17,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `./bin/moolah version` | Show version, commit and platform |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
 | `make browser` | Test setup and sign-in in Chrome or Chromium; set `BROWSER` if it is not found |
+| `make notices` | Update the license notices after reviewing a changed dependency |
 | `make smoke` | Launch the built executable without PATH in an empty directory |
 | `make release` | Cross-compile all targets into `bin/release/` |
 | `npm --prefix web run format` | Format the frontend |
@@ -27,6 +28,8 @@ The server accepts loopback connections only, and there is no option to change t
 
 - `cmd/moolah`: command line.
 - `internal/app`: from no data or locked to open.
+- `internal/money`: exact amounts; a prototype until the ledger uses it in M1.
+- `internal/notices`: licenses of all components in the executable. Its test fails for components nobody reviewed.
 - `internal/settings`: supported languages, time zones and currencies.
 - `internal/identity`: people, passwords, sessions and limits on guessing.
 - `internal/vault`: passphrase, recovery key and encryption of keys and backups.

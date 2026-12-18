@@ -15,6 +15,7 @@ import (
 	"github.com/pblumer/moolah/internal/branding"
 	"github.com/pblumer/moolah/internal/buildinfo"
 	"github.com/pblumer/moolah/internal/instance"
+	"github.com/pblumer/moolah/internal/notices"
 )
 
 const usage = `Usage: %s [command] [options]
@@ -27,6 +28,7 @@ Commands:
   passphrase  change the passphrase, or reset it with the recovery key
   password    set a new sign-in password for a person
   version     show the version
+  licenses    show the licenses of this program and its components
 
 Use "%[1]s COMMAND -h" for the options of a command.
 `
@@ -76,6 +78,9 @@ func (a app) run(ctx context.Context, args []string) error {
 		return a.password(ctx, args)
 	case "version":
 		a.printf("%s %s\n", branding.Name, buildinfo.String())
+		return nil
+	case "licenses":
+		a.printf("%s", notices.Text)
 		return nil
 	case "help":
 		a.printf(usage, branding.Command)

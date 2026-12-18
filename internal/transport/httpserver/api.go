@@ -12,6 +12,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/identity"
+	"github.com/pblumer/moolah/internal/money"
 	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
 	"github.com/pblumer/moolah/internal/vault"
@@ -258,7 +259,7 @@ func (a *api) unlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) currencies(w http.ResponseWriter, _ *http.Request) {
-	reply(w, http.StatusOK, settings.Currencies())
+	reply(w, http.StatusOK, money.Currencies())
 }
 
 func (a *api) settings(w http.ResponseWriter, r *http.Request, c caller) {

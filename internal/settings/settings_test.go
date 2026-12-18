@@ -2,7 +2,6 @@ package settings
 
 import (
 	"os"
-	"slices"
 	"testing"
 )
 
@@ -27,18 +26,6 @@ func TestValidate(t *testing.T) {
 		change(&s)
 		if s.Validate() == nil {
 			t.Errorf("%s accepted", name)
-		}
-	}
-}
-
-func TestCurrencies(t *testing.T) {
-	list := Currencies()
-	if !slices.IsSorted(list) || len(slices.Compact(slices.Clone(list))) != len(list) {
-		t.Error("not sorted or not unique")
-	}
-	for _, c := range list {
-		if len(c) != 3 {
-			t.Errorf("%q", c)
 		}
 	}
 }
