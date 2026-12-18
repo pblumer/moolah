@@ -65,6 +65,62 @@ export interface NewCategory {
   parent_id: string;
 }
 
+export type TransactionKind = "expense" | "income" | "transfer" | "refund" | "opening" | "journal";
+
+export interface Part {
+  category_id: string;
+  amount: string;
+}
+
+export interface TransactionInput {
+  operation: string;
+  kind: TransactionKind;
+  date: string;
+  account_id: string;
+  to_account_id: string;
+  amount: string;
+  parts: Part[];
+  refunds: string;
+}
+
+export interface Transaction {
+  id: string;
+  version: string;
+  kind: TransactionKind;
+  date: string;
+  account_id: string;
+  to_account_id?: string;
+  currency: string;
+  amount: string;
+  parts: Part[];
+  refunds?: string;
+  corrected: boolean;
+  deleted: boolean;
+}
+
+export interface TransactionPage {
+  transactions: (Transaction & { change: string; balance?: string })[];
+  next?: string;
+}
+
+export interface TransactionHistory extends Transaction {
+  versions: (Transaction & {
+    created_by: string;
+    created_at: string;
+    ended_by?: string;
+    ended_at?: string;
+  })[];
+  refunded_by: Transaction[];
+}
+
+export interface MonthTotals {
+  currency: string;
+  income: string;
+  expenses: string;
+  net: string;
+  categories: Part[];
+}
+
 type Versioned = { id: string; version: number };
 
 export interface Owner {
@@ -134,5 +190,23 @@ export const api = {
   /** Also for categories. */
   setState: <T extends Versioned>(space: string, { id, version }: T, closed: boolean, confirmed: boolean) =>
     call("PUT", `spaces/${space}/accounts/${id}/state`, { version, closed, confirmed }) as Promise<T>,
+  transactions: (space: string, account: string, after: string, deleted: boolean) =>
+    call(
+      "GET",
+      `spaces/${space}/accounts/${account}/transactions?${new URLSearchParams({ after, deleted: String(deleted) })}`,
+    ) as Promise<TransactionPage>,
+  transaction: (space: string, id: string) =>
+    call("GET", `spaces/${space}/transactions/${encodeURIComponent(id)}`) as Promise<TransactionHistory>,
+  record: (space: string, input: TransactionInput) =>
+    call("POST", `spaces/${space}/transactions`, input) as Promise<TransactionHistory>,
+  correct: (space: string, { id, version }: Transaction, input: TransactionInput) =>
+    call("PUT", `spaces/${space}/transactions/${id}`, { version, ...input }) as Promise<TransactionHistory>,
+  deleteTransaction: (space: string, { id, version }: Transaction, operation: string) =>
+    call("POST", `spaces/${space}/transactions/${id}/deletion`, {
+      operation,
+      version,
+    }) as Promise<TransactionHistory>,
+  month: (space: string, month: string) =>
+    call("GET", `spaces/${space}/months/${month}`) as Promise<MonthTotals[]>,
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
 };

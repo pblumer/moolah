@@ -3,8 +3,8 @@ package ledger
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 	"uuid"
@@ -47,6 +47,8 @@ type Account struct {
 	Version  int64
 }
 
+func (a Account) holdsMoney() bool { return a.Kind == Bank || a.Kind == Cash || a.Kind == Card }
+
 var reference = regexp.MustCompile(`^[0-9A-Za-z]{0,4}$`)
 
 func (d Details) normalize(category bool) (Details, error) {
@@ -71,14 +73,6 @@ type NewAccount struct {
 	// Opening is the balance at the end of OpeningDate; debts are negative.
 	Opening     money.Amount
 	OpeningDate Date
-}
-
-// OpeningEntry is recorded together with its account.
-type OpeningEntry struct {
-	EntryID string
-	Date    Date
-	Amount  money.Amount
-	At      time.Time
 }
 
 // CreateAccount adds an account and records its opening balance.
@@ -113,9 +107,19 @@ func (s *Service) CreateAccount(ctx context.Context, scope space.Scope, operatio
 	if err != nil {
 		return Account{}, err
 	}
-	var opening *OpeningEntry
+	var opening *Entry
 	if in.Opening.Sign() != 0 {
-		opening = &OpeningEntry{uuid.NewV7().String(), in.OpeningDate, in.Opening, s.now()}
+		accounts, err := s.store.Accounts(ctx, scope)
+		if err != nil {
+			return Account{}, err
+		}
+		i := slices.IndexFunc(accounts, func(a Account) bool { return a.Kind == Opening })
+		if i < 0 {
+			return Account{}, ErrAccount
+		}
+		e := s.stamp(scope, Entry{Kind: OpeningBalance, Draft: Draft{Date: in.OpeningDate, Postings: []Posting{
+			{a.ID, in.Opening}, {accounts[i].ID, in.Opening.Neg()}}}})
+		opening = &e
 	}
 	return s.created(ctx, scope, op, a, opening)
 }
@@ -141,7 +145,7 @@ func (s *Service) CreateCategory(ctx context.Context, scope space.Scope, operati
 		ID: uuid.NewV7().String(), Kind: Category, Type: t, Details: d, ParentID: parentID, Version: 1}, nil)
 }
 
-func (s *Service) created(ctx context.Context, scope space.Scope, op Operation, a Account, opening *OpeningEntry) (Account, error) {
+func (s *Service) created(ctx context.Context, scope space.Scope, op Operation, a Account, opening *Entry) (Account, error) {
 	id, err := s.store.CreateAccount(ctx, scope, op, a, opening)
 	if err != nil {
 		return Account{}, err

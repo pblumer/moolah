@@ -8,6 +8,13 @@ const pages = [...document.querySelectorAll<HTMLElement>("[data-page]")];
 const loaders = new Map<string, Loader>();
 let redirect: ((page: string) => string) | undefined;
 
+let visits = 0;
+
+/** Changes with every page shown, so that late answers can be recognized. */
+export function visit(): number {
+  return visits;
+}
+
 /** Sets what to load when a page is shown. */
 export function onPage(name: string, loader: Loader): void {
   loaders.set(name, loader);
@@ -27,6 +34,7 @@ export function disablePages(): void {
 
 export async function showPage(focus = true): Promise<void> {
   if (!redirect) return;
+  visits++;
   const [wanted = "", id = ""] = location.hash.startsWith("#/") ? location.hash.slice(2).split("/") : [];
   const name = redirect(wanted);
   const page = pages.find((candidate) => candidate.dataset["page"] === name) ?? pages[0];

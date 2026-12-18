@@ -1,11 +1,24 @@
 // Pages for accounts and categories of the current space.
 
-import { decimals, formatAmount, negate, parseAmount, regional } from "./amount.ts";
+import { decimals, negate, parseAmount } from "./amount.ts";
 import { type Account, ApiError, api, type Category } from "./api.ts";
 import { describeCurrencies } from "./choices.ts";
+import {
+  allowChanges,
+  change,
+  field,
+  item,
+  load,
+  money,
+  setText,
+  spaceId,
+  today,
+  translated,
+} from "./content.ts";
 import { find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { currentSpace, onForget } from "./spaces.ts";
+import { showTransactions } from "./transactions.ts";
 
 const newAccount = find<HTMLFormElement>("#new-account");
 const editAccount = find<HTMLFormElement>("#edit-account");
@@ -20,53 +33,6 @@ let operation = crypto.randomUUID();
 
 export function describeAccounts(locale: string, currencies: readonly string[]): void {
   describeCurrencies(field(newAccount, "currency"), locale, currencies);
-}
-
-function field<T extends HTMLElement = HTMLSelectElement>(form: HTMLFormElement, name: string): T {
-  return form.elements.namedItem(name) as unknown as T;
-}
-
-function setText(selector: string, text: string): void {
-  find<HTMLElement>(selector).textContent = text;
-}
-
-function translated(tag: string, key: string): HTMLElement {
-  const element = document.createElement(tag);
-  element.dataset["i18n"] = key;
-  return element;
-}
-
-function money(amount: string, currency: string): string {
-  return formatAmount(amount, currency, regional(document.documentElement.lang, navigator.languages));
-}
-
-/** Loads something of the current space; nothing if the space has changed meanwhile. */
-async function load<T>(request: (spaceId: string) => Promise<T>): Promise<T | undefined> {
-  const id = currentSpace()?.id;
-  if (!id) return undefined;
-  const result = await request(id);
-  return currentSpace()?.id === id ? result : undefined;
-}
-
-function spaceId(): string {
-  const space = currentSpace();
-  if (!space) throw new ApiError("space_not_found");
-  return space.id;
-}
-
-/** Only owners and editors can change something. */
-function allowChanges(): void {
-  const allowed = currentSpace()?.role !== "viewer";
-  for (const element of document.querySelectorAll<HTMLElement>("[data-change]")) element.hidden = !allowed;
-}
-
-function item(path: string, name: string): HTMLLIElement {
-  const entry = document.createElement("li");
-  const link = document.createElement("a");
-  link.href = `#/${path}`;
-  link.textContent = name;
-  entry.append(link);
-  return entry;
 }
 
 // Accounts
@@ -88,6 +54,7 @@ onPage("overview", async () => {
     (one.closed ? closed : open).append(entry);
   }
   find<HTMLElement>("#no-accounts").hidden = open.childElementCount > 0;
+  find<HTMLElement>("#record").hidden = open.childElementCount === 0;
   find<HTMLElement>("#closed").hidden = closed.childElementCount === 0;
   allowChanges();
   render();
@@ -105,11 +72,7 @@ onPage("new-account", () => {
   newAccount.reset();
   operation = crypto.randomUUID();
   field(newAccount, "currency").value = currentSpace()?.currency ?? "";
-  const now = new Date();
-  const local = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
-  field<HTMLInputElement>(newAccount, "opening_date").value = local
-    .map((part) => String(part).padStart(2, "0"))
-    .join("-");
+  field<HTMLInputElement>(newAccount, "opening_date").value = today();
   describeOpening();
 });
 
@@ -142,6 +105,7 @@ function showAccount(shown: Account): void {
     field<HTMLInputElement>(editAccount, name).value = shown[name];
   }
   find<HTMLElement>("#account-closed").hidden = !shown.closed;
+  find<HTMLElement>("#account-record").hidden = shown.closed;
   find<HTMLElement>("#toggle-account").dataset["i18n"] = shown.closed ? "action.reopen" : "action.close";
   find<HTMLElement>("#confirm-close").hidden = true;
   allowChanges();
@@ -159,17 +123,14 @@ async function loadAccount(id: string): Promise<void> {
   }
   showAccount(found);
 }
-onPage("account", loadAccount);
-
-/** Runs a change. If somebody else was faster, shows the current values. */
-async function change<T>(request: () => Promise<T>, reload: () => Promise<void>): Promise<T> {
-  try {
-    return await request();
-  } catch (error) {
-    if (error instanceof ApiError && error.code === "changed_meanwhile") await reload();
-    throw error;
-  }
-}
+onPage("account", async (id) => {
+  find<HTMLDetailsElement>("#account-settings").open = false;
+  const body = find<HTMLElement>("#account-body");
+  body.hidden = true;
+  await loadAccount(id);
+  body.hidden = !account;
+  if (account) await showTransactions(account.id);
+});
 
 onSubmit(editAccount, async () => {
   const shown = account;

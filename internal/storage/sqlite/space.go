@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+	"uuid"
 
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/space"
@@ -67,6 +68,10 @@ func insertSpace(ctx context.Context, tx *sql.Tx, personID string, created space
 	}
 	var locale string
 	if err := tx.QueryRowContext(ctx, "SELECT locale FROM person WHERE id = ?", personID).Scan(&locale); err != nil {
+		return err
+	}
+	opening := ledger.Account{ID: uuid.NewV7().String(), Kind: ledger.Opening, Type: ledger.Equity}
+	if err := insertAccount(ctx, tx, created.ID, opening); err != nil {
 		return err
 	}
 	return insertCategories(ctx, tx, created.ID, ledger.StarterCategories(locale))

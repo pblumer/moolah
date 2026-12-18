@@ -49,8 +49,11 @@ func openBook(t *testing.T, s *Store, person, spaceID string) book {
 // account adds one directly to the store, with the kind that fits the type.
 func (b book) account(t *testing.T, kind ledger.Type, currency string) string {
 	t.Helper()
+	if kind == ledger.Equity { // every space already has the only one
+		return find(t, b, func(a ledger.Account) bool { return a.Type == kind }).ID
+	}
 	a := ledger.Account{ID: uuid.NewV7().String(), Type: kind, Currency: currency, Details: ledger.Details{Name: "test"}, Version: 1,
-		Kind: map[ledger.Type]ledger.Kind{ledger.Asset: ledger.Bank, ledger.Liability: ledger.Card, ledger.Equity: ledger.Opening,
+		Kind: map[ledger.Type]ledger.Kind{ledger.Asset: ledger.Bank, ledger.Liability: ledger.Card,
 			ledger.Income: ledger.Category, ledger.Expense: ledger.Category}[kind]}
 	if _, err := b.store.CreateAccount(t.Context(), b.scope, ledger.Operation{ID: a.ID}, a, nil); err != nil {
 		t.Fatal(err)
@@ -166,7 +169,7 @@ func TestRefusedEntries(t *testing.T) {
 	if _, err := other.Entry(t.Context(), other.scope, e.ID); !errors.Is(err, ledger.ErrNotFound) {
 		t.Error("read from another space:", err)
 	}
-	if _, err := other.Reverse(t.Context(), other.scope, uuid.New().String(), e.ID, e.Date); !errors.Is(err, ledger.ErrNotFound) {
+	if _, err := other.Reverse(t.Context(), other.scope, uuid.New().String(), e.ID); !errors.Is(err, ledger.ErrNotFound) {
 		t.Error("reversed from another space:", err)
 	}
 	if got, err := other.Balances(t.Context(), other.scope, "2030-01-01"); err != nil || len(got) != 0 {
@@ -187,7 +190,7 @@ func TestRefusedEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, post := b.Post(t.Context(), viewer, uuid.New().String(), good)
-	_, reverse := b.Reverse(t.Context(), viewer, uuid.New().String(), e.ID, e.Date)
+	_, reverse := b.Reverse(t.Context(), viewer, uuid.New().String(), e.ID)
 	_, create := b.CreateAccount(t.Context(), viewer, uuid.New().String(), ledger.NewAccount{})
 	_, category := b.CreateCategory(t.Context(), viewer, uuid.New().String(), ledger.Expense, "X", "")
 	_, update := b.UpdateAccount(t.Context(), viewer, bank, 1, ledger.Details{Name: "X"})
@@ -217,7 +220,7 @@ func TestRepeatedOperations(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			r, err := b.Reverse(t.Context(), b.scope, reverse, e.ID, "2026-01-02")
+			r, err := b.Reverse(t.Context(), b.scope, reverse, e.ID)
 			if err != nil {
 				t.Error(err)
 				return
@@ -243,7 +246,7 @@ func TestRepeatedOperations(t *testing.T) {
 		t.Fatal(e, err)
 	}
 	for _, id := range []string{e.ID, e.ReversedBy} {
-		if _, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), id, "2026-01-03"); !errors.Is(err, ledger.ErrReversed) {
+		if _, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), id); !errors.Is(err, ledger.ErrReversed) {
 			t.Errorf("second reversal: %v", err)
 		}
 	}
@@ -256,7 +259,7 @@ func TestRepeatedOperations(t *testing.T) {
 	won := make(chan bool, 8)
 	for range cap(won) {
 		wg.Go(func() {
-			_, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), e.ID, "2026-01-03")
+			_, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), e.ID)
 			if err != nil && !errors.Is(err, ledger.ErrReversed) {
 				t.Error(err)
 			}
@@ -303,7 +306,7 @@ func TestRandomEntries(t *testing.T) {
 		date := ledger.Date(fmt.Sprintf("2026-%02d-%02d", 1+r.IntN(12), 1+r.IntN(28)))
 		if len(entries) > 0 && r.IntN(4) == 0 {
 			i := r.IntN(len(entries))
-			e, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), entries[i].ID, date)
+			e, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), entries[i].ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -393,7 +396,7 @@ func TestTriggers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reversal, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), old.ID, "2026-01-01")
+	reversal, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), old.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +406,17 @@ func TestTriggers(t *testing.T) {
 	}
 	mine := b.scope.SpaceID()
 	entry := func(date, reverses string) string {
-		return fmt.Sprintf("INSERT INTO entry (id, space_id, date, reverses_id, created_by, created_at) VALUES ('new', '%s', '%s', nullif('%s', ''), 'anna', '')", mine, date, reverses)
+		return fmt.Sprintf(`INSERT INTO entry (id, space_id, date, reverses_id, created_by, created_at, transaction_id)
+			VALUES ('new', '%s', '%s', nullif('%s', ''), 'anna', '', coalesce(nullif('%s', ''), 'new'))`, mine, date, reverses, reverses)
+	}
+	version := func(kind, transaction, refunds string) string {
+		return fmt.Sprintf(`INSERT INTO entry (id, space_id, date, created_by, created_at, kind, transaction_id, refunds_id)
+			VALUES ('new', '%s', '2026-01-01', 'anna', '', '%s', '%s', %s)`, mine, kind, transaction, refunds)
+	}
+	foreignEntry, err := other.Post(t.Context(), other.scope, uuid.New().String(), draft(t, "2026-01-01",
+		[3]string{foreign, "-1", "CHF"}, [3]string{other.account(t, ledger.Expense, ""), "1", "CHF"}))
+	if err != nil {
+		t.Fatal(err)
 	}
 	line := func(id string, position int, account string, minor int, currency string, scale int) string {
 		return fmt.Sprintf("INSERT INTO posting VALUES ('%s', %d, '%s', '%s', %d, '%s', %d)", id, position, mine, account, minor, currency, scale)
@@ -423,9 +436,15 @@ func TestTriggers(t *testing.T) {
 		{"account of another space", "FOREIGN KEY", []string{entry("2026-01-01", ""), line("new", 0, foreign, -100, "CHF", 2)}},
 		{"too large", "CHECK", []string{entry("2026-01-01", ""), line("new", 0, bank, ledger.MaxMinor+1, "CHF", 2)}},
 		{"wrong reversal", "exact opposite", []string{entry("2026-01-01", second.ID), line("new", 0, bank, 50, "CHF", 2), line("new", 1, food, -50, "CHF", 2), seal}},
-		{"reversal of a reversal", "exact opposite", []string{entry("2026-01-01", reversal.ID), line("new", 0, bank, -100, "CHF", 2), line("new", 1, food, 100, "CHF", 2), seal}},
+		{"reversal of a reversal", "exact opposite", []string{strings.Replace(entry("2026-01-01", reversal.ID), "coalesce(nullif('"+reversal.ID+"', ''), 'new')", "'"+old.ID+"'", 1), line("new", 0, bank, -100, "CHF", 2), line("new", 1, food, 100, "CHF", 2), seal}},
 		{"second reversal", "UNIQUE", []string{entry("2026-01-01", old.ID)}},
-		{"sealed from the start", "sealed after", []string{"INSERT INTO entry (id, space_id, date, created_by, created_at, sealed) VALUES ('new', '" + mine + "', '2026-01-01', 'anna', '', 1)"}},
+		{"reversal on another day", "same transaction and day", []string{entry("2026-01-02", second.ID)}},
+		{"second current version", "one current version", []string{version("journal", second.ID, "NULL"), line("new", 0, bank, -100, "CHF", 2), line("new", 1, food, 100, "CHF", 2), seal}},
+		{"unknown transaction", "no such transaction", []string{version("journal", "?", "NULL")}},
+		{"transaction of another space", "no such transaction", []string{version("journal", foreignEntry.ID, "NULL")}},
+		{"refund of a non-expense", "only expenses", []string{version("refund", "new", "'"+second.ID+"'")}},
+		{"refund without expense", "CHECK", []string{version("refund", "new", "NULL")}},
+		{"sealed from the start", "sealed after", []string{"INSERT INTO entry (id, space_id, date, created_by, created_at, transaction_id, sealed) VALUES ('new', '" + mine + "', '2026-01-01', 'anna', '', 'new', 1)"}},
 		{"change entry", "cannot be changed", []string{"UPDATE entry SET date = '2026-01-02' WHERE id = '" + old.ID + "'"}},
 		{"open entry", "cannot be changed", []string{"UPDATE entry SET sealed = 0 WHERE id = '" + old.ID + "'"}},
 		{"delete entry", "cannot be deleted", []string{"DELETE FROM entry WHERE id = '" + old.ID + "'"}},
@@ -470,7 +489,7 @@ func TestTriggersExist(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"account_fixed", "account_insert", "audit_event_no_delete", "audit_event_no_update", "entry_no_delete", "entry_seal",
+	want := []string{"account_fixed", "account_insert", "audit_event_no_delete", "audit_event_no_update", "entry_insert", "entry_no_delete", "entry_seal",
 		"entry_starts_open", "membership_fixed", "membership_private", "posting_insert", "posting_no_delete",
 		"posting_no_update", "space_kind_fixed"}
 	if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {

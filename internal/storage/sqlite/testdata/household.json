@@ -1,0 +1,396 @@
+{
+ "steps": [
+  {
+   "name": "o1",
+   "kind": "opening",
+   "date": "2025-11-30",
+   "account": "Bank",
+   "amount": "5000.00"
+  },
+  {
+   "name": "o2",
+   "kind": "opening",
+   "date": "2025-11-30",
+   "account": "Card",
+   "amount": "-320.45"
+  },
+  {
+   "name": "o3",
+   "kind": "opening",
+   "date": "2025-11-30",
+   "account": "Cash",
+   "amount": "80.00"
+  },
+  {
+   "name": "s1",
+   "kind": "income",
+   "date": "2025-12-23",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Salary",
+     "amount": "6123.45"
+    }
+   ]
+  },
+  {
+   "name": "e1",
+   "kind": "expense",
+   "date": "2025-12-01",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Housing",
+     "amount": "1850.00"
+    }
+   ]
+  },
+  {
+   "name": "e2",
+   "kind": "expense",
+   "date": "2025-12-05",
+   "account": "Card",
+   "parts": [
+    {
+     "category": "Groceries",
+     "amount": "87.35"
+    },
+    {
+     "category": "Household",
+     "amount": "24.90"
+    }
+   ]
+  },
+  {
+   "name": "e3",
+   "kind": "expense",
+   "date": "2025-12-06",
+   "account": "Cash",
+   "parts": [
+    {
+     "category": "Leisure",
+     "amount": "23.50"
+    }
+   ]
+  },
+  {
+   "name": "t1",
+   "kind": "transfer",
+   "date": "2025-12-07",
+   "account": "Bank",
+   "to": "Cash",
+   "amount": "200.00"
+  },
+  {
+   "name": "p1",
+   "kind": "transfer",
+   "date": "2025-12-10",
+   "account": "Bank",
+   "to": "Card",
+   "amount": "320.45"
+  },
+  {
+   "name": "e4",
+   "kind": "expense",
+   "date": "2025-12-13",
+   "account": "Card",
+   "parts": [
+    {
+     "category": "Gifts and donations",
+     "amount": "159.90"
+    },
+    {
+     "category": "Clothing",
+     "amount": "79.95"
+    },
+    {
+     "category": "Groceries",
+     "amount": "0.05"
+    }
+   ]
+  },
+  {
+   "name": "e5",
+   "kind": "expense",
+   "date": "2025-12-31",
+   "account": "Cash",
+   "parts": [
+    {
+     "category": "Leisure",
+     "amount": "44.00"
+    },
+    {
+     "category": "Transport",
+     "amount": "11.20"
+    }
+   ]
+  },
+  {
+   "name": "r1",
+   "kind": "refund",
+   "date": "2026-01-03",
+   "account": "Card",
+   "parts": [
+    {
+     "category": "Clothing",
+     "amount": "79.95"
+    }
+   ],
+   "refunds": "e4"
+  },
+  {
+   "name": "e6",
+   "kind": "expense",
+   "date": "2026-01-02",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Housing",
+     "amount": "1850.00"
+    }
+   ]
+  },
+  {
+   "name": "e7",
+   "kind": "expense",
+   "date": "2026-01-02",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Insurance",
+     "amount": "432.60"
+    },
+    {
+     "category": "Health",
+     "amount": "388.70"
+    }
+   ]
+  },
+  {
+   "name": "p2",
+   "kind": "transfer",
+   "date": "2026-01-10",
+   "account": "Bank",
+   "to": "Card",
+   "amount": "352.15"
+  },
+  {
+   "name": "e8",
+   "kind": "expense",
+   "date": "2026-01-15",
+   "account": "Card",
+   "parts": [
+    {
+     "category": "Groceries",
+     "amount": "111.11"
+    }
+   ]
+  },
+  {
+   "name": "s2",
+   "kind": "income",
+   "date": "2026-01-23",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Salary",
+     "amount": "6123.45"
+    },
+    {
+     "category": "Other",
+     "amount": "50.00"
+    }
+   ]
+  },
+  {
+   "name": "i1",
+   "kind": "income",
+   "date": "2026-01-31",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Interest and dividends",
+     "amount": "0.01"
+    }
+   ]
+  },
+  {
+   "name": "e9",
+   "kind": "expense",
+   "date": "2026-01-31",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Fees",
+     "amount": "5.00"
+    }
+   ]
+  },
+  {
+   "name": "e5",
+   "kind": "expense",
+   "date": "2026-01-01",
+   "account": "Cash",
+   "parts": [
+    {
+     "category": "Leisure",
+     "amount": "44.00"
+    },
+    {
+     "category": "Transport",
+     "amount": "11.20"
+    }
+   ]
+  },
+  {
+   "name": "e8",
+   "kind": "expense",
+   "date": "2026-01-15",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Groceries",
+     "amount": "111.11"
+    }
+   ]
+  },
+  {
+   "name": "s2",
+   "kind": "income",
+   "date": "2026-01-23",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Salary",
+     "amount": "6173.45"
+    }
+   ]
+  },
+  {
+   "name": "e7",
+   "kind": "expense",
+   "date": "2026-01-02",
+   "account": "Bank",
+   "parts": [
+    {
+     "category": "Insurance",
+     "amount": "432.60"
+    },
+    {
+     "category": "Health",
+     "amount": "300.00"
+    },
+    {
+     "category": "Other",
+     "amount": "88.70"
+    }
+   ]
+  },
+  {
+   "name": "o3",
+   "kind": "opening",
+   "date": "2025-11-30",
+   "account": "Cash",
+   "amount": "95.50"
+  },
+  {
+   "name": "r2",
+   "kind": "refund",
+   "date": "2026-01-20",
+   "account": "Cash",
+   "parts": [
+    {
+     "category": "Groceries",
+     "amount": "12.35"
+    }
+   ],
+   "refunds": "e2"
+  },
+  {
+   "name": "r2",
+   "kind": "refund",
+   "date": "2026-01-20",
+   "account": "Cash",
+   "parts": [
+    {
+     "category": "Groceries",
+     "amount": "13.35"
+    }
+   ],
+   "refunds": "e2"
+  },
+  {
+   "name": "e9",
+   "kind": "delete",
+   "date": "",
+   "account": ""
+  },
+  {
+   "name": "x1",
+   "kind": "expense",
+   "date": "2026-01-30",
+   "account": "Cash",
+   "parts": [
+    {
+     "category": "Other",
+     "amount": "999.99"
+    }
+   ]
+  },
+  {
+   "name": "x1",
+   "kind": "delete",
+   "date": "",
+   "account": ""
+  }
+ ],
+ "balances": {
+  "Bank": "11791.90",
+  "Card": "79.95",
+  "Cash": "230.15"
+ },
+ "balances_2025": {
+  "Bank": "8753.00",
+  "Card": "-352.15",
+  "Cash": "272.00"
+ },
+ "months": {
+  "2025-11": {
+   "income": "0.00",
+   "expenses": "0.00",
+   "net": "0.00",
+   "categories": {}
+  },
+  "2025-12": {
+   "income": "6123.45",
+   "expenses": "2225.65",
+   "net": "3897.80",
+   "categories": {
+    "expenses/Clothing": "79.95",
+    "expenses/Gifts and donations": "159.90",
+    "expenses/Groceries": "87.40",
+    "expenses/Household": "24.90",
+    "expenses/Housing": "1850.00",
+    "expenses/Leisure": "23.50",
+    "income/Salary": "6123.45"
+   }
+  },
+  "2026-01": {
+   "income": "6173.46",
+   "expenses": "2744.31",
+   "net": "3429.15",
+   "categories": {
+    "expenses/Clothing": "-79.95",
+    "expenses/Groceries": "97.76",
+    "expenses/Health": "300.00",
+    "expenses/Housing": "1850.00",
+    "expenses/Insurance": "432.60",
+    "expenses/Leisure": "44.00",
+    "expenses/Other": "88.70",
+    "expenses/Transport": "11.20",
+    "income/Interest and dividends": "0.01",
+    "income/Salary": "6173.45"
+   }
+  }
+ }
+}

@@ -42,3 +42,16 @@ export function formatAmount(amount: string, currency: string, locale: string): 
 export function regional(locale: string, languages: readonly string[]): string {
   return languages.find((tag) => tag === locale || tag.startsWith(`${locale}-`)) ?? locale;
 }
+
+/** Adds decimal strings exactly. */
+export function addAmounts(amounts: readonly string[], places: number): string {
+  let sum = 0n;
+  for (const amount of amounts) {
+    const [whole = "0", fraction = ""] = amount.replace("-", "").split(".");
+    const minor = BigInt(whole + fraction.padEnd(places, "0"));
+    sum += amount.startsWith("-") ? -minor : minor;
+  }
+  const digits = String(sum < 0n ? -sum : sum).padStart(places + 1, "0");
+  const split = digits.length - places;
+  return (sum < 0n ? "-" : "") + digits.slice(0, split) + (places ? `.${digits.slice(split)}` : "");
+}

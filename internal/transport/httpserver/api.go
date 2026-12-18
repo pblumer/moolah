@@ -70,6 +70,12 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("GET /api/v1/spaces/{space}/categories", space.View, a.listCategories)
 	a.space("POST /api/v1/spaces/{space}/categories", space.Post, a.createCategory)
 	a.space("POST /api/v1/spaces/{space}/categories/starter", space.Post, a.addStarterCategories)
+	a.space("GET /api/v1/spaces/{space}/accounts/{account}/transactions", space.View, a.listTransactions)
+	a.space("POST /api/v1/spaces/{space}/transactions", space.Post, a.recordTransaction)
+	a.space("GET /api/v1/spaces/{space}/transactions/{transaction}", space.View, a.getTransaction)
+	a.space("PUT /api/v1/spaces/{space}/transactions/{transaction}", space.Post, a.correctTransaction)
+	a.space("POST /api/v1/spaces/{space}/transactions/{transaction}/deletion", space.Post, a.deleteTransaction)
+	a.space("GET /api/v1/spaces/{space}/months/{month}", space.View, a.getMonth)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -393,10 +399,18 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusForbidden, "role_insufficient")
 	case errors.Is(err, space.ErrInvalid):
 		fail(w, http.StatusUnprocessableEntity, "space_invalid")
-	case errors.Is(err, ledger.ErrAccount), errors.Is(err, ledger.ErrNotFound):
+	case errors.Is(err, ledger.ErrNotFound):
+		fail(w, http.StatusNotFound, "transaction_not_found")
+	case errors.Is(err, ledger.ErrAccount):
 		fail(w, http.StatusNotFound, "account_not_found")
 	case errors.Is(err, ledger.ErrDetails), errors.Is(err, ledger.ErrParent):
 		fail(w, http.StatusUnprocessableEntity, "account_invalid")
+	case errors.Is(err, ledger.ErrTransaction):
+		fail(w, http.StatusUnprocessableEntity, "transaction_invalid")
+	case errors.Is(err, ledger.ErrRefund):
+		fail(w, http.StatusConflict, "refund_too_high")
+	case errors.Is(err, ledger.ErrOpening):
+		fail(w, http.StatusConflict, "opening_exists")
 	case errors.Is(err, ledger.ErrDate):
 		fail(w, http.StatusUnprocessableEntity, "date_invalid")
 	case errors.Is(err, money.ErrCurrency), errors.Is(err, money.ErrFormat), errors.Is(err, money.ErrPrecision),
@@ -408,7 +422,7 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusConflict, "account_not_empty")
 	case errors.Is(err, ledger.ErrOperation):
 		fail(w, http.StatusConflict, "operation_invalid")
-	case errors.Is(err, space.ErrConflict), errors.Is(err, ledger.ErrConflict):
+	case errors.Is(err, space.ErrConflict), errors.Is(err, ledger.ErrConflict), errors.Is(err, ledger.ErrReversed):
 		fail(w, http.StatusConflict, "changed_meanwhile")
 	case errors.Is(err, sqlite.ErrNewerSchema):
 		fail(w, http.StatusConflict, "newer_data")
