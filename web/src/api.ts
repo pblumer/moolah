@@ -12,6 +12,19 @@ export interface Settings {
   fiscal_year_start_month: number;
 }
 
+export interface SpaceDetails {
+  name: string;
+  currency: string;
+  fiscal_year_start_month: number;
+}
+
+export interface Space extends SpaceDetails {
+  id: string;
+  kind: "private" | "shared";
+  version: number;
+  role: "owner" | "editor" | "viewer";
+}
+
 export interface Owner {
   setup_token: string;
   login_name: string;
@@ -60,5 +73,10 @@ export const api = {
   unlock: (passphrase: string) => call("POST", "unlock", { passphrase }) as Promise<State>,
   settings: () => call("GET", "settings") as Promise<Settings>,
   saveSettings: (settings: Settings) => call("PUT", "settings", settings) as Promise<Settings>,
+  spaces: () => call("GET", "spaces") as Promise<Space[]>,
+  createSpace: (kind: string, details: SpaceDetails) =>
+    call("POST", "spaces", { kind, ...details }) as Promise<Space>,
+  updateSpace: ({ id, version }: Space, details: SpaceDetails) =>
+    call("PUT", `spaces/${id}`, { version, ...details }) as Promise<Space>,
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
 };

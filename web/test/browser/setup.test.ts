@@ -11,10 +11,14 @@ import { Page, waitForOutput } from "./browser.ts";
 const passphrase = "synthetic passphrase";
 const password = "synthetic password";
 
-async function startApp(t: TestContext, data: string): Promise<{ app: ChildProcess; address: string }> {
+async function startApp(
+  t: TestContext,
+  data: string,
+  port = "0",
+): Promise<{ app: ChildProcess; address: string }> {
   const binary = process.env["APP_BINARY"];
   assert.ok(binary, "APP_BINARY is not set");
-  const app = spawn(binary, ["serve", "--port", "0", "--data-dir", data], { env: {} });
+  const app = spawn(binary, ["serve", "--port", port, "--data-dir", data], { env: {} });
   t.after(() => app.kill());
   const [address] = await waitForOutput(app, "stdout", /http:\S+\/(?=\n)/);
   return { app, address };
@@ -36,7 +40,7 @@ async function arrive(page: Page, view: string): Promise<void> {
     for (const e of [...document.querySelectorAll("input, select")].filter(visible)) {
       if (![...e.labels].some((l) => l.innerText.trim())) found.push("no label: " + e.name);
     }
-    for (const e of [...document.querySelectorAll("button, input, select")].filter(visible)) {
+    for (const e of [...document.querySelectorAll("a, button, input, select")].filter(visible)) {
       if (e.getBoundingClientRect().height < 44) found.push("small target: " + (e.name || e.id));
       if (e.tagName === "BUTTON" && !e.innerText.trim()) found.push("button without text");
     }
@@ -48,6 +52,16 @@ async function arrive(page: Page, view: string): Promise<void> {
   assert.deepEqual(problems, [], view);
 }
 
+/** Follows a link of the page and checks the result. */
+async function openPage(page: Page, name: string): Promise<void> {
+  await page.evaluate(
+    `[...document.querySelectorAll('a[href="#/${name}"]')].find((a) => a.checkVisibility()).click()`,
+  );
+  await page.waitFor(`document.querySelector('[data-page="${name}"]:not([hidden])')`);
+  await arrive(page, "signed_in");
+}
+
+const spaceTitle = "document.querySelector('#overview-title').textContent";
 const focused = "document.activeElement.name";
 
 // Each test has its own program, data directory and browser.
@@ -57,6 +71,7 @@ describe("setup", { concurrency: true }, () => {
       "de-CH",
       {
         lang: "de",
+        space: "Privat",
         currency: "CHF",
         month: "April",
         title: "Schritt 1 von 3: Daten schützen",
@@ -67,6 +82,7 @@ describe("setup", { concurrency: true }, () => {
       "en-GB",
       {
         lang: "en",
+        space: "Personal",
         currency: "GBP",
         month: "April",
         title: "Step 1 of 3: Protect your data",
@@ -135,20 +151,44 @@ describe("setup", { concurrency: true }, () => {
 
       await arrive(page, "signed_in");
       assert.equal(
-        await page.evaluate("[...document.querySelectorAll('input')].some((i) => i.value)"),
+        await page.evaluate("[...document.querySelectorAll('input:not([name=name])')].some((i) => i.value)"),
         false,
         "secrets must not stay in the page",
       );
       assert.equal(await page.evaluate("document.querySelector('#recovery-key').textContent"), "");
       assert.equal(await page.evaluate("document.cookie"), "", "scripts must not see the session");
+      assert.equal(await page.evaluate(spaceTitle), expected.space);
+      await openPage(page, "space");
+      assert.equal(await choice("#edit-space", "currency"), expected.currency);
+      assert.equal(await choice("#edit-space", "fiscal_year_start_month"), "4");
+      await openPage(page, "new-space");
+      assert.equal(await choice("#new-space", "currency"), expected.currency);
+      await page.evaluate("document.querySelector('#new-space [name=kind]').value = 'shared'");
+      await page.evaluate("document.querySelector('#new-space [name=name]').focus()");
+      await page.type("Home <b>& garden</b>");
+      await page.press("Enter");
+      await page.waitFor(`${spaceTitle} === "Home <b>& garden</b>"`);
+      await openPage(page, "space");
+      await page.evaluate("document.querySelector('#edit-space [name=name]').select()");
+      await page.type("Home");
+      await page.press("Enter");
+      await page.waitFor(`document.querySelector('#saved').innerText === "${expected.saved}"`);
+      assert.equal(await page.evaluate("document.querySelector('#space').selectedOptions[0].text"), "Home");
+      await openPage(page, "settings");
       await page.evaluate("document.querySelector('#settings [name=currency]').value = 'SEK'");
       await page.evaluate("document.querySelector('#settings').requestSubmit()");
       await page.waitFor(`document.querySelector('#saved').innerText === "${expected.saved}"`);
       await page.evaluate("document.querySelector('#sign-out').click()");
       await arrive(page, "signed_out");
+      assert.equal(
+        await page.evaluate("document.body.textContent.includes('Home')"),
+        false,
+        "names must not stay",
+      );
 
       await stopApp(app);
-      ({ app, address } = await startApp(t, data));
+      // The browser remembers choices per address, so keep the port.
+      ({ app, address } = await startApp(t, data, new URL(address).port));
       await page.send("Page.navigate", { url: address });
       await arrive(page, "locked");
       await page.type("wrong passphrase");
@@ -165,6 +205,14 @@ describe("setup", { concurrency: true }, () => {
       await page.press("Enter");
       await arrive(page, "signed_in");
       assert.equal(await page.evaluate("document.documentElement.lang"), expected.lang);
+      assert.equal(await page.evaluate(spaceTitle), "Home", "the chosen space is remembered");
+      await page.evaluate(`(() => {
+      const select = document.querySelector("#space");
+      select.selectedIndex = 0;
+      select.dispatchEvent(new Event("change"));
+    })()`);
+      assert.equal(await page.evaluate(spaceTitle), expected.space);
+      await openPage(page, "settings");
       assert.equal(await choice("#settings", "currency"), "SEK");
       assert.equal(await choice("#settings", "time_zone"), "Europe/Zurich");
       assert.equal(await choice("#settings", "fiscal_year_start_month"), "4");

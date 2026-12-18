@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M0.6 (2026-12-18). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M1.1 (2026-12-18). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -29,6 +29,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Another program takes the port first and imitates the page | None. The program fails to start if its port is taken | - | Check that the program started before typing the passphrase |
 | Website attacks the port (CSRF, DNS rebinding) | Exact `Origin` and `Host`, JSON only, `SameSite=Strict` cookie | API and server tests | Browser defects |
 | Injected script (XSS) | Strict content security policy, no inline code, texts set as text, cookie hidden from scripts | Server tests, browser test | Names are the only foreign text so far; imports in M2 need new tests |
+| A signed-in person reaches a space of somebody else | One decision per request; storage accepts only its result. Unknown and foreign spaces give the same answer | A test runs every space route with every role and a stranger; new routes fail without a case | Routes outside of spaces need a manual review. Whoever knows the passphrase can reset passwords and so reach all spaces |
 | Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
 | Setup link leaks | Fragment is not sent to servers, removed from the address bar, 30 minutes, one use, private file without a terminal | Browser, API and smoke tests | Visible in the terminal and possibly to the browser's extensions |
 | Interrupted setup, write or migration | Setup appears in one step; transactions; backup before each migration | Crash tests with killed processes on three systems | Power failure is untested |

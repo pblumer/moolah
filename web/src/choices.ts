@@ -41,6 +41,16 @@ function fill(select: HTMLSelectElement, options: readonly (readonly [string, st
 export function describeChoices(form: HTMLFormElement, locale: string, currencies: readonly string[]): void {
   const names = new Intl.DisplayNames([locale], { type: "currency" });
   const month = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
+  fill(
+    select(form, "currency"),
+    currencies.map((code) => [code, `${code} – ${names.of(code) ?? code}`]),
+  );
+  fill(
+    select(form, "fiscal_year_start_month"),
+    Array.from({ length: 12 }, (_, i) => [String(i + 1), month.format(new Date(Date.UTC(2024, i, 1)))]),
+  );
+  if (!form.elements.namedItem("time_zone")) return; // a space has none
+
   // Some browsers leave UTC out of the list.
   const zones = new Set(["UTC", Intl.DateTimeFormat().resolvedOptions().timeZone]);
   for (const zone of Intl.supportedValuesOf("timeZone")) zones.add(zone);
@@ -48,16 +58,8 @@ export function describeChoices(form: HTMLFormElement, locale: string, currencie
   if (current) zones.add(current);
 
   fill(
-    select(form, "currency"),
-    currencies.map((code) => [code, `${code} – ${names.of(code) ?? code}`]),
-  );
-  fill(
     select(form, "time_zone"),
     [...zones].sort().map((zone) => [zone, zone.replaceAll("_", " ")]),
-  );
-  fill(
-    select(form, "fiscal_year_start_month"),
-    Array.from({ length: 12 }, (_, i) => [String(i + 1), month.format(new Date(Date.UTC(2024, i, 1)))]),
   );
 }
 

@@ -1,0 +1,255 @@
+package httpserver
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/pblumer/moolah/internal/app"
+	"github.com/pblumer/moolah/internal/identity"
+	"github.com/pblumer/moolah/internal/settings"
+	"github.com/pblumer/moolah/internal/space"
+)
+
+// household has one shared space with Anna as owner, and Bea as stranger. Every
+// other role joins it as its own person.
+type household struct {
+	app     *app.App
+	people  map[string]*client // by login name
+	shared  string             // ID of the shared space
+	private string             // ID of Anna's private space
+}
+
+func newHousehold(t *testing.T) household {
+	t.Helper()
+	anna, token, a := newInstance(t)
+	if status, body, _ := anna.do("POST", "/api/v1/owner", owner(token)); status != 201 {
+		t.Fatal(status, body)
+	}
+	admin, err := a.Identity().Authenticate(t.Context(), anna.cookie.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spaces, err := a.Spaces().List(t.Context(), admin.ID)
+	if err != nil || len(spaces) != 1 || spaces[0].Kind != space.Private || spaces[0].Name != "Privat" || spaces[0].Currency != "CHF" {
+		t.Fatal(spaces, err)
+	}
+	shared, err := a.Spaces().Create(t.Context(), admin.ID, space.Shared, space.Details{Name: "Home", Currency: "CHF", FiscalYearStartMonth: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := a.Spaces().Authorize(t.Context(), admin.ID, shared.ID, space.Manage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := household{app: a, people: map[string]*client{"owner": anna}, shared: shared.ID, private: spaces[0].ID}
+	for name, role := range map[string]space.Role{"editor": space.Editor, "viewer": space.Viewer, "stranger": ""} {
+		p, err := a.Identity().AddPerson(t.Context(), admin, identity.Owner{LoginName: name, Password: password,
+			Settings: settings.Settings{Locale: "en", TimeZone: "UTC", Currency: "EUR", FiscalYearStartMonth: 1}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if role != "" {
+			if err := a.Spaces().AddMember(t.Context(), scope, p.ID, role); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c := &client{t: t, handler: anna.handler}
+		if status, body, _ := c.do("POST", "/api/v1/session", `{"login_name":"`+name+`","password":"`+password+`"}`); status != 200 {
+			t.Fatal(status, body)
+		}
+		h.people[name] = c
+	}
+	return h
+}
+
+// spaceCases has one valid request for every route below a space.
+var spaceCases = map[string]string{
+	"GET /api/v1/spaces/{space}": "",
+	"PUT /api/v1/spaces/{space}": `{"version":1,"name":"New name","currency":"EUR","fiscal_year_start_month":7}`,
+}
+
+// TestSpaceRoutes checks every route below a space for every role. A new
+// route fails here until it has a case.
+func TestSpaceRoutes(t *testing.T) {
+	h := newHousehold(t)
+	routes := newAPI(newApp(t), localHosts(7420)).spaceRoutes
+	for pattern := range spaceCases {
+		if _, ok := routes[pattern]; !ok {
+			t.Errorf("%s no longer exists", pattern)
+		}
+	}
+	mayUse := map[space.Capability][]string{
+		space.View:   {"viewer", "editor", "owner"},
+		space.Manage: {"owner"},
+	}
+	for pattern, needs := range routes {
+		body, ok := spaceCases[pattern]
+		if !ok {
+			t.Errorf("%s has no case", pattern)
+			continue
+		}
+		if mayUse[needs] == nil {
+			t.Errorf("%s: unknown capability %d", pattern, needs)
+		}
+		method, path, _ := strings.Cut(pattern, " ")
+		request := func(who, id string) (int, map[string]any) {
+			status, body, _ := h.people[who].do(method, strings.Replace(path, "{space}", id, 1), body)
+			return status, body
+		}
+
+		// The owner comes last, because the request may change something.
+		for _, who := range []string{"viewer", "editor", "owner"} {
+			status, got := request(who, h.shared)
+			if slices.Contains(mayUse[needs], who) {
+				if status >= 300 {
+					t.Errorf("%s as %s: %d %v", pattern, who, status, got)
+				}
+			} else if status != 403 || code(got) != "role_insufficient" {
+				t.Errorf("%s as %s: %d %v", pattern, who, status, got)
+			}
+		}
+
+		// Strangers get the same answer for existing and invented spaces.
+		missing, want := request("stranger", "00000000-0000-7000-8000-000000000000")
+		if missing != 404 || code(want) != "space_not_found" {
+			t.Errorf("%s for an unknown space: %d %v", pattern, missing, want)
+		}
+		for _, who := range []string{"stranger", "editor", "viewer"} {
+			if status, got := request(who, h.private); status != missing || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s reveals a private space to %s: %d %v", pattern, who, status, got)
+			}
+		}
+		if status, got := request("stranger", h.shared); status != missing || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s reveals a shared space: %d %v", pattern, status, got)
+		}
+		signedOut := &client{t: t, handler: h.people["owner"].handler}
+		if status, _, _ := signedOut.do(method, strings.Replace(path, "{space}", h.shared, 1), body); status != 401 {
+			t.Errorf("%s signed out: %d", pattern, status)
+		}
+	}
+}
+
+// Routes outside of spaces have no automatic check, so each needs a review
+// that it returns nothing about other people.
+func TestReviewedRoutes(t *testing.T) {
+	want := []string{"GET /api/v1/settings", "PUT /api/v1/settings", "GET /api/v1/spaces", "POST /api/v1/spaces",
+		"DELETE /api/v1/session", "DELETE /api/v1/sessions", "/api/"}
+	if got := newAPI(newApp(t), localHosts(7420)).privateRoutes; !slices.Equal(got, want) {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestSpaces(t *testing.T) {
+	h := newHousehold(t)
+	names := func(who string) (out []string) {
+		r := httptest.NewRequest("GET", "/api/v1/spaces", nil)
+		r.Host = "127.0.0.1:7420"
+		r.AddCookie(h.people[who].cookie)
+		w := httptest.NewRecorder()
+		h.people[who].handler.ServeHTTP(w, r)
+		var list []space.Space
+		if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
+			t.Fatal(err, w.Body)
+		}
+		for _, s := range list {
+			out = append(out, s.Name+" "+string(s.Role))
+		}
+		return out
+	}
+	for who, want := range map[string][]string{
+		"owner":    {"Privat owner", "Home owner"},
+		"viewer":   {"Home viewer", "Personal owner"},
+		"stranger": {"Personal owner"},
+	} {
+		if got := names(who); !slices.Equal(got, want) {
+			t.Errorf("%s sees %v, want %v", who, got, want)
+		}
+	}
+
+	anna := h.people["owner"]
+	for body, want := range map[string]string{
+		`{"kind":"shared","name":" ","currency":"CHF","fiscal_year_start_month":1}`:                               "space_invalid",
+		`{"kind":"shared","name":"` + strings.Repeat("x", 65) + `","currency":"CHF","fiscal_year_start_month":1}`: "space_invalid",
+		`{"kind":"public","name":"X","currency":"CHF","fiscal_year_start_month":1}`:                               "space_invalid",
+		`{"kind":"shared","name":"X","currency":"XXX","fiscal_year_start_month":1}`:                               "space_invalid",
+		`{"kind":"shared","name":"X","currency":"CHF","fiscal_year_start_month":13}`:                              "space_invalid",
+		`{"kind":"shared","name":"X","currency":"CHF","fiscal_year_start_month":1,"role":"owner"}`:                "invalid_request",
+	} {
+		if _, got, _ := anna.do("POST", "/api/v1/spaces", body); code(got) != want {
+			t.Errorf("%.80s: %v", body, got)
+		}
+	}
+	status, created, _ := anna.do("POST", "/api/v1/spaces", `{"kind":"shared","name":" Club ","currency":"USD","fiscal_year_start_month":4}`)
+	if status != http.StatusCreated || created["name"] != "Club" || created["role"] != "owner" {
+		t.Fatal(status, created)
+	}
+	path := "/api/v1/spaces/" + created["id"].(string)
+	change := `{"version":1,"name":"Choir","currency":"EUR","fiscal_year_start_month":1}`
+	if status, got, _ := anna.do("PUT", path, change); status != 200 || got["name"] != "Choir" || got["version"] != 2.0 {
+		t.Fatal(status, got)
+	}
+	if status, got, _ := anna.do("PUT", path, change); status != 409 || code(got) != "changed_meanwhile" {
+		t.Fatal(status, got)
+	}
+}
+
+// TestDescription keeps docs/api/openapi.json in step with the routes.
+func TestDescription(t *testing.T) {
+	data, err := os.ReadFile("../../../docs/api/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var described []string
+	for path, item := range doc["paths"].(map[string]any) {
+		for method := range item.(map[string]any) {
+			if method != "parameters" {
+				described = append(described, strings.ToUpper(method)+" "+path)
+			}
+		}
+	}
+	a := newAPI(newApp(t), localHosts(7420))
+	routes := slices.Concat(a.publicRoutes, a.privateRoutes)
+	for pattern := range a.spaceRoutes {
+		routes = append(routes, pattern)
+	}
+	routes = slices.DeleteFunc(routes, func(r string) bool { return r == "/api/" })
+	slices.Sort(described)
+	slices.Sort(routes)
+	if !slices.Equal(described, routes) {
+		t.Errorf("described %v\nregistered %v", described, routes)
+	}
+
+	var check func(v any)
+	check = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			if ref, ok := v["$ref"].(string); ok {
+				var at any = doc
+				for part := range strings.SplitSeq(strings.TrimPrefix(ref, "#/"), "/") {
+					at, _ = at.(map[string]any)[part]
+				}
+				if at == nil {
+					t.Errorf("%s does not exist", ref)
+				}
+			}
+			for _, child := range v {
+				check(child)
+			}
+		case []any:
+			for _, child := range v {
+				check(child)
+			}
+		}
+	}
+	check(doc)
+}

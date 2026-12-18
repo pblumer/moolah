@@ -19,13 +19,25 @@
           <option value="de" lang="de">Deutsch</option>
         </select>
       </label>
+      <label id="space-choice" hidden>
+        <span data-i18n="space.label">Space</span>
+        <select id="space"></select>
+      </label>
+      <nav id="navigation" data-i18n-label="nav.label" hidden>
+        <a href="#/overview" data-i18n="nav.overview">Overview</a>
+        <a href="#/space" data-i18n="nav.space">Space</a>
+        <a href="#/settings" data-i18n="nav.settings">Settings</a>
+      </nav>
     </header>
     <main>
-      <h1 data-i18n="home.title">Your money. Your data. Your freedom.</h1>
-      <p data-i18n="home.status">{{.Name}} is running on this computer.</p>
+      <div id="welcome">
+        <h1 data-i18n="home.title">Your money. Your data. Your freedom.</h1>
+        <p data-i18n="home.status">{{.Name}} is running on this computer.</p>
+      </div>
       <p class="notice" data-i18n="home.notice">Early development version. Do not enter real financial data.</p>
 
       <p id="message" class="message" role="alert" hidden></p>
+      <p id="saved" role="status"></p>
       <p data-view="loading" data-i18n="view.loading">Loading…</p>
       <p data-view="needs_link" data-i18n="view.needs_link" hidden>{{.Name}} has not been set up yet. Open the setup link that the program showed when it started.</p>
 
@@ -99,27 +111,60 @@
         <button type="submit" data-i18n="action.sign_in">Sign in</button>
       </form>
 
-      <section data-view="signed_in" hidden>
-        <p data-i18n="signed_in.as"></p>
-        <p data-i18n="signed_in.next">Setup is complete. Accounts and transactions follow in a later version.</p>
-        <form id="settings">
-          <h2 data-i18n="settings.title">Settings</h2>
-          <label>
-            <span data-i18n="language.label">Language</span>
-            <select name="locale" required>
-              <option value="en" lang="en">English</option>
-              <option value="de" lang="de">Deutsch</option>
-            </select>
-          </label>
-          <div class="choices"></div>
-          <button type="submit" data-i18n="action.save">Save</button>
-          <p id="saved" role="status"></p>
-        </form>
-        <p>
-          <button id="sign-out" type="button" class="secondary" data-i18n="action.sign_out">Sign out</button>
-          <button id="sign-out-everywhere" type="button" class="secondary" data-i18n="action.sign_out_everywhere">Sign out on all devices</button>
-        </p>
-      </section>
+      <div data-view="signed_in" hidden>
+        <section data-page="overview">
+          <h1 tabindex="-1"><span data-i18n="nav.overview">Overview</span>: <span id="overview-title"></span></h1>
+          <p id="overview-kind"></p>
+          <p data-i18n="overview.next">Accounts and transactions follow in the next versions.</p>
+        </section>
+
+        <section data-page="space" hidden>
+          <h1 tabindex="-1" data-i18n="space.title">Space settings</h1>
+          <p id="space-role"></p>
+          <form id="edit-space">
+            <div class="space-fields"></div>
+            <button type="submit" data-i18n="action.save">Save</button>
+          </form>
+          <p><a href="#/new-space" data-i18n="space.new">Create a space</a></p>
+        </section>
+
+        <section data-page="new-space" hidden>
+          <h1 tabindex="-1" data-i18n="space.new">Create a space</h1>
+          <p id="kind-hint" data-i18n="space.kind_hint">A private space stays yours alone. Other people can join a shared space in a later version. The kind cannot be changed later.</p>
+          <form id="new-space">
+            <label>
+              <span data-i18n="field.kind">Kind</span>
+              <select name="kind" aria-describedby="kind-hint" required>
+                <option value="private" data-i18n="kind.private">Private space</option>
+                <option value="shared" data-i18n="kind.shared">Shared space</option>
+              </select>
+            </label>
+            <div class="space-fields"></div>
+            <button type="submit" data-i18n="action.create">Create</button>
+          </form>
+        </section>
+
+        <section data-page="settings" hidden>
+          <h1 tabindex="-1" data-i18n="settings.title">Settings</h1>
+          <p data-i18n="signed_in.as"></p>
+          <form id="settings">
+            <label>
+              <span data-i18n="language.label">Language</span>
+              <select name="locale" required>
+                <option value="en" lang="en">English</option>
+                <option value="de" lang="de">Deutsch</option>
+              </select>
+            </label>
+            <div class="choices"></div>
+            <p class="hint" data-i18n="settings.defaults">Currency and budget year are suggestions for new spaces. Existing spaces do not change.</p>
+            <button type="submit" data-i18n="action.save">Save</button>
+          </form>
+          <p>
+            <button id="sign-out" type="button" class="secondary" data-i18n="action.sign_out">Sign out</button>
+            <button id="sign-out-everywhere" type="button" class="secondary" data-i18n="action.sign_out_everywhere">Sign out on all devices</button>
+          </p>
+        </section>
+      </div>
     </main>
 
     <template id="choices">
@@ -130,6 +175,21 @@
       <label>
         <span data-i18n="field.time_zone">Time zone</span>
         <select name="time_zone" required></select>
+      </label>
+      <label>
+        <span data-i18n="field.fiscal_year">Budget year starts in</span>
+        <select name="fiscal_year_start_month" required></select>
+      </label>
+    </template>
+
+    <template id="space-fields">
+      <label>
+        <span data-i18n="field.space_name">Name</span>
+        <input name="name" maxlength="64" autocomplete="off" required />
+      </label>
+      <label>
+        <span data-i18n="field.report_currency">Currency for reports</span>
+        <select name="currency" required></select>
       </label>
       <label>
         <span data-i18n="field.fiscal_year">Budget year starts in</span>

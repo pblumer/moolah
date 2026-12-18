@@ -1,33 +1,21 @@
 import { ApiError, api, type Owner, type State } from "./api.ts";
 import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts";
-import { isLocale, type Locale, type Messages, negotiate, translate } from "./i18n.ts";
+import { isLocale, type Locale, type Messages, negotiate } from "./i18n.ts";
+import {
+  find,
+  onSubmit,
+  parameters,
+  remember,
+  remembered,
+  render,
+  run,
+  setMessages,
+  showSaved,
+  value,
+  whenSignedOut,
+} from "./page.ts";
+import { closeSpaces, describeSpaces, openSpaces, setDefaults } from "./spaces.ts";
 
-const storageKey = "locale";
-
-// Storage can be unavailable, for example when the browser blocks site data.
-function savedLocale(): string | null {
-  try {
-    return localStorage.getItem(storageKey);
-  } catch {
-    return null;
-  }
-}
-
-function saveLocale(locale: Locale): void {
-  try {
-    localStorage.setItem(storageKey, locale);
-  } catch {
-    // The choice then lasts until the page is reloaded.
-  }
-}
-
-function find<T extends Element>(selector: string): T {
-  const element = document.querySelector<T>(selector);
-  if (!element) throw new Error(`The page has no ${selector}`);
-  return element;
-}
-
-const message = find<HTMLElement>("#message");
 const passphraseForm = find<HTMLFormElement>("#passphrase");
 const recoveryForm = find<HTMLFormElement>("#recovery");
 const ownerForm = find<HTMLFormElement>("#owner");
@@ -42,23 +30,10 @@ for (const place of document.querySelectorAll(".choices")) {
   place.append(find<HTMLTemplateElement>("#choices").content.cloneNode(true));
 }
 
-// Texts and language
+// Language
 
-let messages: Messages = {};
 let currencies: string[] = [];
-let person = "";
 let latestLocale = 0;
-
-function text(key: string): string {
-  const name = find<HTMLMetaElement>('meta[name="application-name"]').content;
-  return translate(messages, key, { name, person });
-}
-
-function render(): void {
-  for (const element of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
-    element.textContent = text(element.dataset["i18n"] ?? "");
-  }
-}
 
 async function useLocale(locale: Locale): Promise<void> {
   const current = ++latestLocale;
@@ -66,28 +41,13 @@ async function useLocale(locale: Locale): Promise<void> {
   if (!response.ok) throw new Error(`Loading language ${locale} failed: ${response.status}`);
   const loaded = (await response.json()) as Messages;
   if (current !== latestLocale) return; // a newer choice was made meanwhile
-  messages = loaded;
+  setMessages(loaded);
   document.documentElement.lang = locale;
   language.value = locale;
-  saveLocale(locale);
+  remember("locale", locale);
   for (const form of [ownerForm, settingsForm]) describeChoices(form, locale, currencies);
+  describeSpaces(locale, currencies);
   render();
-}
-
-// Errors
-
-function showError(code: string): void {
-  const key = `error.${code}`;
-  message.dataset["i18n"] = key in messages ? key : "error.internal";
-  message.hidden = false;
-  render();
-  message.scrollIntoView({ block: "nearest" });
-}
-
-function clearError(): void {
-  message.hidden = true;
-  delete message.dataset["i18n"];
-  message.textContent = "";
 }
 
 // Setup
@@ -119,7 +79,10 @@ function open(view: string): void {
   }
   // Do not keep secrets in hidden fields.
   for (const input of document.querySelectorAll("input")) input.value = "";
-  find<HTMLElement>("#language-choice").hidden = view === "signed_in";
+  for (const id of ["#language-choice", "#welcome"]) {
+    find<HTMLElement>(id).hidden = view === "signed_in";
+  }
+  if (view !== "signed_in") closeSpaces();
   render();
   document.querySelector<HTMLElement>(`form[data-view="${view}"] input`)?.focus();
 }
@@ -133,7 +96,7 @@ function viewFor(state: State): string {
 }
 
 async function show(state: State): Promise<void> {
-  person = state.person?.login_name ?? "";
+  parameters["person"] = state.person?.login_name ?? "";
   if (state.setup_token) setupToken = state.setup_token;
   if (state.state === "signed_in") {
     setupToken = "";
@@ -148,46 +111,15 @@ async function show(state: State): Promise<void> {
       fiscal_year_start_month: settings.fiscal_year_start_month || suggested.fiscal_year_start_month,
     });
     (settingsForm.elements.namedItem("locale") as HTMLSelectElement).value = settings.locale;
-    delete find<HTMLElement>("#saved").dataset["i18n"];
-    find<HTMLElement>("#saved").textContent = "";
+    open("signed_in");
+    await openSpaces(settings);
+    return;
   }
   open(viewFor(state));
 }
 
 async function load(): Promise<void> {
   await show(await api.state());
-}
-
-/** Runs one action at a time and shows its error. */
-let busy = false;
-async function run(action: () => Promise<void>): Promise<void> {
-  if (busy) return;
-  busy = true;
-  const buttons = document.querySelectorAll("button");
-  for (const button of buttons) button.disabled = true;
-  clearError();
-  try {
-    await action();
-  } catch (error) {
-    const code = error instanceof ApiError ? error.code : "internal";
-    if (!(error instanceof ApiError)) console.error(error);
-    if (code === "not_signed_in") await load().catch(console.error);
-    showError(code);
-  } finally {
-    busy = false;
-    for (const button of buttons) button.disabled = false;
-  }
-}
-
-function value(form: HTMLFormElement, name: string): string {
-  return String(new FormData(form).get(name) ?? "");
-}
-
-function onSubmit(form: HTMLFormElement, action: () => Promise<void>): void {
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void run(action);
-  });
 }
 
 onSubmit(passphraseForm, async () => {
@@ -235,16 +167,13 @@ onSubmit(signInForm, async () =>
 );
 
 onSubmit(settingsForm, async () => {
-  const saved = find<HTMLElement>("#saved");
-  delete saved.dataset["i18n"];
-  saved.textContent = "";
   const settings = await api.saveSettings({
     locale: value(settingsForm, "locale"),
     ...readChoices(settingsForm),
   });
+  setDefaults(settings);
   if (isLocale(settings.locale)) await useLocale(settings.locale);
-  saved.dataset["i18n"] = "settings.saved";
-  render();
+  showSaved("settings.saved");
 });
 
 for (const [id, everywhere] of [
@@ -265,7 +194,8 @@ language.addEventListener("change", () => {
 
 // Load the texts first, so that an error can be shown in the right language.
 async function start(): Promise<void> {
-  const saved = savedLocale();
+  const saved = remembered("locale");
+  whenSignedOut(load);
   currencies = await api.currencies().catch(() => []);
   await useLocale(isLocale(saved) ? saved : negotiate(navigator.languages)).catch(console.error);
   setChoices(ownerForm, suggest());
