@@ -38,6 +38,15 @@ export function formatAmount(amount: string, currency: string, locale: string): 
   }).format(amount as `${number}`);
 }
 
+/** Formats a number without currency and without loss. */
+export function formatDecimal(number: string, locale: string): string {
+  const digits = number.split(".")[1]?.length ?? 0;
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(number as `${number}`);
+}
+
 /** The regional variant of a language that the person uses, if any. */
 export function regional(locale: string, languages: readonly string[]): string {
   return languages.find((tag) => tag === locale || tag.startsWith(`${locale}-`)) ?? locale;

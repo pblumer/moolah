@@ -125,7 +125,13 @@ export class Page {
     await this.send("Input.insertText", { text });
   }
 
+  /** Waits until no action is running; another one would be ignored. */
+  async idle(): Promise<void> {
+    await this.waitFor("!document.body.ariaBusy");
+  }
+
   async press(key: "Tab" | "Enter"): Promise<void> {
+    if (key === "Enter") await this.idle();
     const code = key === "Tab" ? 9 : 13;
     const event = { key, code: key, windowsVirtualKeyCode: code, ...(key === "Enter" ? { text: "\r" } : {}) };
     await this.send("Input.dispatchKeyEvent", { type: "keyDown", ...event });

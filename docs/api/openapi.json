@@ -1267,10 +1267,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MonthTotals"
-                  }
+                  "$ref": "#/components/schemas/Month"
                 }
               }
             }
@@ -1477,6 +1474,265 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/worth": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Value of all accounts today",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Worth"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/rates": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Exchange rates, oldest first",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Record the rate of a day",
+        "description": "There is one rate per day and pair of currencies, in whichever direction. It applies until the next one.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "date",
+                  "base",
+                  "quote",
+                  "value",
+                  "source"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "base": {
+                    "$ref": "#/components/schemas/Currency"
+                  },
+                  "quote": {
+                    "$ref": "#/components/schemas/Currency"
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "One unit of base in quote, with up to 12 decimals."
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rate"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/rates/{rate}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "rate",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Correct a rate",
+        "description": "The corrected rate has a new ID. Reports change accordingly.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "value",
+                  "source"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rate"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/rates/{rate}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "rate",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Delete a rate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1533,9 +1789,43 @@
         "pattern": "^[A-Z]{3}$"
       },
       "Month": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 12
+        "description": "In the currency of the space. Each posting is converted with the rate of its day and rounded before it is added.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MonthTotals"
+          },
+          {
+            "type": "object",
+            "required": [
+              "unconverted",
+              "foreign",
+              "rates"
+            ],
+            "properties": {
+              "unconverted": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MonthTotals"
+                },
+                "description": "What is missing in the totals because there is no rate. The report is complete if this is empty."
+              },
+              "foreign": {
+                "type": "boolean",
+                "description": "Whether the space has accounts in other currencies."
+              },
+              "rates": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UsedRate"
+                }
+              },
+              "difference": {
+                "$ref": "#/components/schemas/Decimal",
+                "description": "Change in value from rates and exchanges, with roundings. Missing if it is not known."
+              }
+            }
+          }
+        ]
       },
       "SpaceKind": {
         "type": "string",
@@ -1820,7 +2110,8 @@
               "refund",
               "opening",
               "sent",
-              "received"
+              "received",
+              "exchange"
             ]
           },
           "date": {
@@ -1853,6 +2144,17 @@
             "description": "With other_account_id: records both sides of a movement between spaces at once. Not for corrections."
           },
           "other_account_id": {
+            "type": "string"
+          },
+          "to_amount": {
+            "type": "string",
+            "description": "What arrives in an exchange, in the currency of to_account_id. Only for exchanges."
+          },
+          "original_amount": {
+            "type": "string",
+            "description": "With original_currency: what was paid abroad, for information. Only for expenses, income and refunds."
+          },
+          "original_currency": {
             "type": "string"
           }
         },
@@ -1889,6 +2191,7 @@
               "opening",
               "sent",
               "received",
+              "exchange",
               "journal"
             ]
           },
@@ -1930,6 +2233,12 @@
               "reversed"
             ],
             "description": "Only for current movements between spaces. Reversed means that only the other side was reversed."
+          },
+          "to_amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "original": {
+            "$ref": "#/components/schemas/Money"
           }
         }
       },
@@ -2091,6 +2400,116 @@
             }
           }
         ]
+      },
+      "Money": {
+        "type": "object",
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Decimal"
+          }
+        }
+      },
+      "Rate": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "base",
+          "quote",
+          "value",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "base": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "value": {
+            "type": "string",
+            "description": "One unit of base in quote, with up to 12 decimals."
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      },
+      "UsedRate": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Rate"
+          },
+          {
+            "type": "object",
+            "required": [
+              "outdated"
+            ],
+            "properties": {
+              "outdated": {
+                "type": "boolean",
+                "description": "More than 31 days older than something it converted."
+              }
+            }
+          }
+        ]
+      },
+      "Worth": {
+        "type": "object",
+        "required": [
+          "date",
+          "currency",
+          "total",
+          "accounts",
+          "unconverted",
+          "rates"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "accounts": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Decimal"
+            },
+            "description": "Converted balances by account ID, without those lacking a rate."
+          },
+          "unconverted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            }
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsedRate"
+            }
+          }
+        }
       }
     }
   }

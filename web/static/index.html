@@ -123,7 +123,10 @@
 <ul id="accounts" class="list"></ul>
 <p data-change><a href="#/new-account" data-i18n="account.new">Create an account</a></p>
 <details id="closed" hidden><summary data-i18n="accounts.closed">Closed accounts</summary><ul id="closed-accounts" class="list"></ul></details>
-
+<div id="worth" hidden>
+<p><span data-i18n="accounts.total">Total</span>: <strong id="worth-total"></strong></p>
+<div id="worth-rates"></div>
+</div>
         </section>
 
 <section data-page="new-account" data-section="overview" hidden>
@@ -172,11 +175,13 @@
 <section data-page="entry" data-section="overview" hidden>
 <h1 id="entry-title" tabindex="-1" data-i18n="transaction.record">Record a transaction</h1>
 <form id="transaction-form">
-<label id="kind-field"><span data-i18n="field.kind">Kind</span><select name="kind" required><option data-i18n="transaction.expense" value="expense">Expense</option><option data-i18n="transaction.income" value="income">Income</option><option data-i18n="transaction.transfer" value="transfer">Transfer</option><option data-i18n="transaction.sent" value="sent">To another space</option><option data-i18n="transaction.received" value="received">From another space</option></select></label>
+<label id="kind-field"><span data-i18n="field.kind">Kind</span><select name="kind" required><option data-i18n="transaction.expense" value="expense">Expense</option><option data-i18n="transaction.income" value="income">Income</option><option data-i18n="transaction.transfer" value="transfer">Transfer</option><option data-i18n="transaction.exchange" value="exchange">Exchange currency</option><option data-i18n="transaction.sent" value="sent">To another space</option><option data-i18n="transaction.received" value="received">From another space</option></select></label>
 <label id="account-field"><span id="account-label" data-i18n="field.account_expense">Paid from</span><select name="account_id" required></select></label>
 <label id="to-field"><span data-i18n="field.to_account">To account</span><select name="to_account_id" required></select></label>
 <label><span data-i18n="field.date">Date</span><input name="date" type="date" required /></label>
 <label id="amount-field"><span id="amount-label" data-i18n="field.amount">Amount</span><input name="amount" inputmode="decimal" autocomplete="off" required /></label>
+<label id="to-amount-field"><span data-i18n="field.amount_in">Amount arriving</span><input name="to_amount" inputmode="decimal" autocomplete="off" required /></label>
+<p data-i18n="transaction.exchange_note" id="exchange-note" class="hint" hidden>Enter both amounts as your bank states them. Record a fee as a separate expense.</p>
 <label id="other-field"><span data-i18n="field.other_space">Also record in</span><select name="other_space_id"></select></label>
 <label id="other-account-field"><span id="other-account-label" data-i18n="field.account_received">To account</span><select name="other_account_id" required></select></label>
 <p id="other-note" class="notice" data-i18n="movement.both_sides" hidden>Corrections and deletions also change the transaction in the other space.</p>
@@ -184,6 +189,13 @@
 <div id="parts" class="fields"></div>
 <p id="total" hidden><span data-i18n="field.total">Total</span>: <strong id="total-amount"></strong></p>
 <button id="add-part" type="button" class="secondary" data-i18n="action.add_part">Split over another category</button>
+<details id="original"><summary data-i18n="transaction.original">Paid in another currency?</summary>
+<div class="fields">
+<p data-i18n="transaction.original_hint" class="hint">For information only. The amount above, as charged by the bank, is what counts.</p>
+<label><span data-i18n="field.original">Original amount</span><input name="original_amount" inputmode="decimal" autocomplete="off" /></label>
+<label><span data-i18n="field.original_currency">Original currency</span><select name="original_currency"></select></label>
+</div>
+</details>
 </div>
 <button data-i18n="action.save" type="submit">Save</button>
 </form>
@@ -226,7 +238,28 @@
 <p class="actions"><a id="previous-month" href="#/month" data-i18n="month.previous">Previous month</a><a id="next-month" href="#/month" data-i18n="month.next">Next month</a></p>
 <p id="empty-month" data-i18n="month.empty" hidden>No income or expenses in this month.</p>
 <div id="month"></div>
-<p class="hint" data-i18n="month.hint">Transfers between your accounts and credit card payments are not counted. Refunds reduce expenses. Movements between spaces are neither income nor expenses.</p>
+<p class="hint" data-i18n="month.hint">Transfers and exchanges between your accounts and credit card payments are not counted. Refunds reduce expenses. Movements between spaces are neither income nor expenses. Neither are changes in exchange rates.</p>
+</section>
+
+<section data-page="rates" data-section="overview" hidden>
+<h1 data-i18n="rate.title" tabindex="-1">Exchange rates</h1>
+<p data-i18n="rate.hint" class="hint">A rate applies from its day until the next one. Nothing is fetched from the internet. Reports change when you correct a rate.</p>
+<p data-change><a href="#/rate/new" data-i18n="rate.record">Record a rate</a></p>
+<p data-i18n="rate.none" id="no-rates" hidden>No rates yet.</p>
+<ul id="rates" class="list rows rates"></ul>
+</section>
+
+<section data-page="rate" data-section="overview" hidden>
+<h1 data-i18n="rate.record" id="rate-title" tabindex="-1">Record a rate</h1>
+<form id="rate-form">
+<label><span data-i18n="field.rate_date">Day</span><input name="date" type="date" required /></label>
+<label><span data-i18n="field.rate_base">Foreign currency</span><select name="base" required></select></label>
+<label><span><span data-i18n="field.rate">One unit is worth, in</span> <span id="rate-quote"></span></span><input name="value" inputmode="decimal" autocomplete="off" required /></label>
+<label><span data-i18n="field.rate_source">Source, for example your bank</span><input name="source" maxlength="64" autocomplete="off" required /></label>
+<button data-i18n="action.save" type="submit">Save</button>
+<p id="rate-actions" class="actions"><button data-i18n="action.delete" id="delete-rate" type="button" class="secondary">Delete</button>
+<button data-i18n="action.delete_confirm" id="confirm-delete-rate" type="button" hidden>Yes, delete</button></p>
+</form>
 </section>
 
 <section data-page="categories" hidden>
@@ -266,6 +299,7 @@
             <div class="space-fields"></div>
             <button type="submit" data-i18n="action.save">Save</button>
           </form>
+          <p><a href="#/rates" data-i18n="rate.title">Exchange rates</a></p>
           <p><a href="#/new-space" data-i18n="space.new">Create a space</a></p>
         </section>
 

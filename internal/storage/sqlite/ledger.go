@@ -121,9 +121,14 @@ func insertEntry(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.En
 			return ledger.ErrReversed
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO entry (id, space_id, date, reverses_id, created_by, created_at, kind, transaction_id, refunds_id)
-		VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?, ?, nullif(?, ''))`, e.ID, scope.SpaceID(), e.Date, e.Reverses, e.CreatedBy,
-		stamp(e.CreatedAt), e.Kind, e.TransactionID, e.Refunds); err != nil {
+	original := [3]any{}
+	if e.Original.Currency() != "" {
+		original = [3]any{e.Original.Minor(), e.Original.Currency(), e.Original.Scale()}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO entry (id, space_id, date, reverses_id, created_by, created_at, kind, transaction_id, refunds_id,
+		original_minor, original_currency, original_scale)
+		VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?, ?, nullif(?, ''), ?, ?, ?)`, e.ID, scope.SpaceID(), e.Date, e.Reverses, e.CreatedBy,
+		stamp(e.CreatedAt), e.Kind, e.TransactionID, e.Refunds, original[0], original[1], original[2]); err != nil {
 		return err
 	}
 	for i, p := range e.Postings {
@@ -171,7 +176,8 @@ func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([
 		coalesce(e.reverses_id, ''), coalesce(r.id, ''), e.created_by, p.login_name, e.created_at,
 		CASE WHEN e.kind NOT IN ('sent', 'received') OR e.reverses_id IS NOT NULL OR r.id IS NOT NULL THEN ''
 			ELSE coalesce((SELECT CASE WHEN `+active+` THEN 'linked' ELSE 'reversed' END FROM `+linked+`
-				ORDER BY l.created_at DESC, l.id DESC LIMIT 1), 'open') END
+				ORDER BY l.created_at DESC, l.id DESC LIMIT 1), 'open') END,
+		coalesce(e.original_minor, 0), coalesce(e.original_currency, ''), coalesce(e.original_scale, 0)
 		FROM json_each(?) j JOIN entry e ON e.id = j.value JOIN person p ON p.id = e.created_by
 		LEFT JOIN entry r ON r.reverses_id = e.id WHERE e.space_id = ? ORDER BY j.key`, string(list), scope.SpaceID())
 	if err != nil {
@@ -182,10 +188,17 @@ func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([
 	index := map[string]int{}
 	for rows.Next() {
 		var e ledger.Entry
-		var created string
+		var created, currency string
+		var minor int64
+		var scale int
 		if err := rows.Scan(&e.ID, &e.TransactionID, &e.Kind, &e.Refunds, &e.Date, &e.Reverses, &e.ReversedBy,
-			&e.CreatedBy, &e.Author, &created, &e.Link); err != nil {
+			&e.CreatedBy, &e.Author, &created, &e.Link, &minor, &currency, &scale); err != nil {
 			return nil, err
+		}
+		if currency != "" {
+			if e.Original, err = money.Restore(minor, currency, scale); err != nil {
+				return nil, err
+			}
 		}
 		if e.CreatedAt, err = time.Parse(timeFormat, created); err != nil {
 			return nil, err

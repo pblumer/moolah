@@ -79,6 +79,11 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("PUT /api/v1/spaces/{space}/transactions/{transaction}/link", space.Post, a.linkMovement)
 	a.space("POST /api/v1/spaces/{space}/transactions/{transaction}/unlinking", space.Post, a.unlinkMovement)
 	a.space("GET /api/v1/spaces/{space}/months/{month}", space.View, a.getMonth)
+	a.space("GET /api/v1/spaces/{space}/worth", space.View, a.getWorth)
+	a.space("GET /api/v1/spaces/{space}/rates", space.View, a.listRates)
+	a.space("POST /api/v1/spaces/{space}/rates", space.Post, a.addRate)
+	a.space("PUT /api/v1/spaces/{space}/rates/{rate}", space.Post, a.correctRate)
+	a.space("POST /api/v1/spaces/{space}/rates/{rate}/deletion", space.Post, a.deleteRate)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -412,6 +417,14 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnprocessableEntity, "transaction_invalid")
 	case errors.Is(err, ledger.ErrDiffers):
 		fail(w, http.StatusConflict, "movements_differ")
+	case errors.Is(err, ledger.ErrNoRate):
+		fail(w, http.StatusNotFound, "rate_not_found")
+	case errors.Is(err, ledger.ErrRateExists):
+		fail(w, http.StatusConflict, "rate_exists")
+	case errors.Is(err, ledger.ErrRate), errors.Is(err, money.ErrRate):
+		fail(w, http.StatusUnprocessableEntity, "rate_invalid")
+	case errors.Is(err, ledger.ErrTooLarge):
+		fail(w, http.StatusUnprocessableEntity, "conversion_too_large")
 	case errors.Is(err, ledger.ErrRefund):
 		fail(w, http.StatusConflict, "refund_too_high")
 	case errors.Is(err, ledger.ErrOpening):

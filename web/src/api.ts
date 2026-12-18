@@ -66,10 +66,15 @@ export interface NewCategory {
 }
 
 export type TransactionKind =
-  "expense" | "income" | "transfer" | "refund" | "opening" | "sent" | "received" | "journal";
+  "expense" | "income" | "transfer" | "refund" | "opening" | "sent" | "received" | "exchange" | "journal";
 
 export interface Part {
   category_id: string;
+  amount: string;
+}
+
+export interface Money {
+  currency: string;
   amount: string;
 }
 
@@ -82,6 +87,10 @@ export interface TransactionInput {
   amount: string;
   parts: Part[];
   refunds: string;
+  /** What arrives in an exchange. */
+  to_amount?: string;
+  original_amount?: string;
+  original_currency?: string;
   /** Both are set to record the two sides of a movement at once. */
   other_space_id?: string;
   other_account_id?: string;
@@ -96,6 +105,10 @@ export interface Transaction {
   to_account_id?: string;
   currency: string;
   amount: string;
+  /** What arrived in an exchange. */
+  to_amount?: Money;
+  /** What was paid abroad. */
+  original?: Money;
   parts: Part[];
   refunds?: string;
   corrected: boolean;
@@ -134,6 +147,43 @@ export interface MonthTotals {
   sent: string;
   received: string;
   categories: Part[];
+}
+
+/** In the currency of the space. */
+export interface Month extends MonthTotals {
+  /** What is missing in the totals because there is no rate. */
+  unconverted: MonthTotals[];
+  foreign: boolean;
+  /** Missing if it is not known. */
+  difference?: string;
+  rates: UsedRate[];
+}
+
+export interface Worth {
+  date: string;
+  currency: string;
+  total: string;
+  accounts: Record<string, string>;
+  unconverted: Money[];
+  rates: UsedRate[];
+}
+
+export interface NewRate {
+  operation: string;
+  date: string;
+  base: string;
+  quote: string;
+  value: string;
+  source: string;
+}
+
+/** One unit of base is worth value of quote. */
+export interface Rate extends Omit<NewRate, "operation"> {
+  id: string;
+}
+
+export interface UsedRate extends Rate {
+  outdated: boolean;
 }
 
 type Versioned = { id: string; version: number };
@@ -241,7 +291,13 @@ export const api = {
       operation,
       version,
     }) as Promise<TransactionHistory>,
-  month: (space: string, month: string) =>
-    call("GET", `spaces/${space}/months/${month}`) as Promise<MonthTotals[]>,
+  month: (space: string, month: string) => call("GET", `spaces/${space}/months/${month}`) as Promise<Month>,
+  worth: (space: string) => call("GET", `spaces/${space}/worth`) as Promise<Worth>,
+  rates: (space: string) => call("GET", `spaces/${space}/rates`) as Promise<Rate[]>,
+  addRate: (space: string, rate: NewRate) => call("POST", `spaces/${space}/rates`, rate) as Promise<Rate>,
+  correctRate: (space: string, { id }: Rate, input: { operation: string; value: string; source: string }) =>
+    call("PUT", `spaces/${space}/rates/${id}`, input) as Promise<Rate>,
+  deleteRate: (space: string, { id }: Rate, operation: string) =>
+    call("POST", `spaces/${space}/rates/${id}/deletion`, { operation }),
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
 };

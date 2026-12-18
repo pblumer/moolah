@@ -95,8 +95,8 @@ func TestMovementOnBothSides(t *testing.T) {
 	h.shared.expect(t, "recorded", h.joint, "1500.00", 1, ledger.Linked)
 	for b, want := range map[book][2]string{h.private: {"1500.00", "0.00"}, h.shared: {"0.00", "1500.00"}} {
 		totals, err := b.Month(t.Context(), b.scope, "2026-01")
-		if err != nil || len(totals) != 1 || totals[0].Sent.Decimal() != want[0] || totals[0].Received.Decimal() != want[1] ||
-			totals[0].Income.Sign() != 0 || totals[0].Expenses.Sign() != 0 || len(totals[0].Categories) != 0 {
+		if err != nil || len(totals.Unconverted) != 0 || totals.Sent.Decimal() != want[0] || totals.Received.Decimal() != want[1] ||
+			totals.Income.Sign() != 0 || totals.Expenses.Sign() != 0 || len(totals.Categories) != 0 {
 			t.Errorf("%+v %v", totals, err)
 		}
 	}

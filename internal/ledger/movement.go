@@ -56,6 +56,7 @@ type Candidate struct {
 type Spaces interface {
 	Authorize(ctx context.Context, personID, spaceID string, c space.Capability) (space.Scope, error)
 	List(ctx context.Context, personID string) ([]space.Space, error)
+	Get(ctx context.Context, scope space.Scope) (space.Space, error)
 }
 
 func (k EntryKind) movement() bool { return k == Sent || k == Received }
