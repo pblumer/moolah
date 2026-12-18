@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#1c2522, #e8eeeb);
+  --background: light-dark(#f7f8f5, #141a18);
+  --line: light-dark(#cbd3cd, #3a4541);
+  --notice: light-dark(#fff3d1, #3d3313);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font:
+    1rem / 1.5 system-ui,
+    sans-serif;
+  color: var(--text);
+  background: var(--background);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+select {
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  font: inherit;
+}
+
+main {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+h1 {
+  font-size: clamp(1.5rem, 5vw, 2.25rem);
+  line-height: 1.2;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--notice);
+}
