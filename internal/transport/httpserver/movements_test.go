@@ -67,7 +67,7 @@ func TestOneSideOfAMovement(t *testing.T) {
 		"institution":"Secret bank","reference":"9876","opening_balance":"4321.99","opening_date":"2026-01-01"}`)["id"].(string)
 	to := h.newAccount(t)
 	sent := h.post(t, "owner", private+"/transactions", `{"operation":"{operation}","kind":"sent","date":"2026-01-02","account_id":"`+from+`",
-		"to_account_id":"","amount":"70","parts":[],"refunds":"","other_space_id":"`+h.shared+`","other_account_id":"`+to+`"}`)
+		"to_account_id":"","amount":"70","parts":[],"refunds":"","other_space_id":"`+h.shared+`","other_account_id":"`+to+`","labels":{"note":"Secret note","counterparty":"Secret shop","tags":["Secret"]}}`)
 	id := sent["other"].(map[string]any)["transaction_id"].(string)
 
 	check := func(step, link string) {
@@ -83,12 +83,12 @@ func TestOneSideOfAMovement(t *testing.T) {
 		if versions, ok := got["versions"].([]any); ok && len(versions) == 1 {
 			version["created_at"] = versions[0].(map[string]any)["created_at"] // any time
 		}
-		side["versions"], side["refunded_by"] = []any{version}, []any{}
+		side["versions"], side["refunded_by"], side["label_changes"] = []any{version}, []any{}, []any{}
 		if !reflect.DeepEqual(got, side) {
 			t.Errorf("%s: %v\nwant %v", step, got, side)
 		}
 		for _, p := range []string{path, path + "/candidates", shared, shared + "/accounts", shared + "/categories", shared + "/months/2026-01",
-			shared + "/accounts/" + to + "/transactions", shared + "/accounts/" + to + "/transactions?deleted=true", "/api/v1/spaces"} {
+			shared + "/accounts/" + to + "/transactions", shared + "/accounts/" + to + "/transactions?deleted=true", shared + "/labels", shared + "/search", shared + "/search?text=secret", "/api/v1/spaces"} {
 			body := h.raw(t, "editor", p)
 			for _, secret := range []string{h.private, from, sent["id"].(string), "Secret", `"9876"`, "4321.99", `"Privat"`} {
 				if strings.Contains(body, secret) {

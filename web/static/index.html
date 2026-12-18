@@ -10,7 +10,7 @@
     <script type="module" src="/js/main.js"></script>
   </head>
   <body data-state="loading">
-    <svg class="sprite" aria-hidden="true"><symbol id="icon-overview" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></symbol><symbol id="icon-month" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5" /></symbol><symbol id="icon-categories" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01" /></symbol><symbol id="icon-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol><symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol><symbol id="icon-rates" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></symbol><symbol id="icon-space" viewBox="0 0 24 24"><path d="M5 21V4h14v17M3 21h18M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-5h4v5" /></symbol><symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" /></symbol><symbol id="icon-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol><symbol id="icon-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol><symbol id="icon-bank" viewBox="0 0 24 24"><path d="M4 10l8-5 8 5zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16" /></symbol><symbol id="icon-cash" viewBox="0 0 24 24"><path d="M4 7h16v11H4zM12 10a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" /></symbol><symbol id="icon-card" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18" /></symbol></svg>
+    <svg class="sprite" aria-hidden="true"><symbol id="icon-overview" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></symbol><symbol id="icon-month" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5" /></symbol><symbol id="icon-categories" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01" /></symbol><symbol id="icon-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol><symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol><symbol id="icon-rates" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></symbol><symbol id="icon-space" viewBox="0 0 24 24"><path d="M5 21V4h14v17M3 21h18M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-5h4v5" /></symbol><symbol id="icon-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20" /></symbol><symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" /></symbol><symbol id="icon-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol><symbol id="icon-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol><symbol id="icon-bank" viewBox="0 0 24 24"><path d="M4 10l8-5 8 5zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16" /></symbol><symbol id="icon-cash" viewBox="0 0 24 24"><path d="M4 7h16v11H4zM12 10a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" /></symbol><symbol id="icon-card" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18" /></symbol></svg>
     <div id="side">
       <header id="top">
         <strong>{{.Name}}</strong>
@@ -25,10 +25,12 @@
           <span class="unseen" data-i18n="space.label">Space</span>
           <select id="space"></select>
         </label>
+        <a id="to-search" href="#/search"><svg class="icon" aria-hidden="true"><use href="#icon-search" /></svg><span class="unseen" data-i18n="search.title">Search</span></a>
       </header>
       <nav id="navigation" data-i18n-label="nav.label" hidden>
         <a href="#/overview"><svg class="icon" aria-hidden="true"><use href="#icon-overview" /></svg><span data-i18n="nav.overview">Overview</span></a>
         <a href="#/month"><svg class="icon" aria-hidden="true"><use href="#icon-month" /></svg><span data-i18n="nav.month">Month</span></a>
+        <a href="#/search" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-search" /></svg><span data-i18n="search.title">Search</span></a>
         <a href="#/entry/new" id="record" class="record"><svg class="icon" aria-hidden="true"><use href="#icon-plus" /></svg><span data-i18n="transaction.record_short">Transaction</span></a>
         <a href="#/categories"><svg class="icon" aria-hidden="true"><use href="#icon-categories" /></svg><span data-i18n="nav.categories">Categories</span></a>
         <a href="#/rates" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-rates" /></svg><span data-i18n="rate.title">Exchange rates</span></a>
@@ -214,6 +216,36 @@
 </div>
 </section>
 
+<section data-page="search" hidden>
+<div class="hero">
+<h1 tabindex="-1" data-i18n="search.title">Search</h1>
+</div>
+<div class="content">
+<search><form id="search-form">
+<label><span data-i18n="search.text">Note, counterparty, tag, account or category</span><input name="text" type="search" maxlength="100" autocomplete="off" /></label>
+<details id="search-filters"><summary data-i18n="search.filters">More filters</summary>
+<div class="fields">
+<div class="pair">
+<label><span data-i18n="search.from">From</span><input name="from" type="date" /></label>
+<label><span data-i18n="search.to">Until</span><input name="to" type="date" /></label>
+<label><span data-i18n="search.min">Amount from</span><input name="min" inputmode="decimal" autocomplete="off" /></label>
+<label><span data-i18n="search.max">Amount up to</span><input name="max" inputmode="decimal" autocomplete="off" /></label>
+<label><span data-i18n="field.account_journal">Account</span><select name="account"></select></label>
+<label><span data-i18n="field.category">Category</span><select name="category"></select></label>
+<label><span data-i18n="field.counterparty">Counterparty</span><input name="counterparty" list="counterparties" maxlength="64" autocomplete="off" /></label>
+<label><span data-i18n="field.tag">Tag</span><select name="tag"></select></label>
+</div>
+</div>
+</details>
+<p class="actions"><button type="submit" data-i18n="action.search">Search</button>
+<button id="reset-search" type="button" class="secondary" data-i18n="search.reset">Reset</button></p>
+</form></search>
+<p id="none-found" data-i18n="search.none" hidden>No transaction fits.</p>
+<ul id="found" class="list transactions"></ul>
+<button id="more-found" type="button" class="secondary" data-i18n="action.more" hidden>Show older ones</button>
+</div>
+</section>
+
 <section data-page="entry" data-section="overview" hidden>
 <div class="hero">
 <a class="back" href="#/overview"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="nav.overview">Overview</span></a>
@@ -252,9 +284,16 @@
 <label><span data-i18n="field.original_currency">Original currency</span><select name="original_currency"></select></label>
 </div>
 </details>
+<details id="labels"><summary data-i18n="label.add">Add a note, counterparty or tags</summary><div class="fields"></div></details>
 <button data-i18n="action.save" type="submit">Save</button>
 <p id="after" class="hint" hidden><span data-i18n="transaction.after">Balance afterwards</span>: <strong id="after-amount"></strong></p>
 </form>
+<template id="label-fields">
+<label><span data-i18n="field.counterparty">Counterparty</span><input name="counterparty" list="counterparties" maxlength="64" autocomplete="off" /></label>
+<label><span data-i18n="field.note">Note</span><textarea name="note" rows="2" maxlength="500" autocomplete="off"></textarea></label>
+<label><span data-i18n="field.tags_input">Tags, separated by commas</span><input name="tags" list="tags" autocomplete="off" /></label>
+</template>
+<datalist id="counterparties"></datalist><datalist id="tags"></datalist>
 <template id="part"><div class="part fields">
 <label class="big"><span><span data-i18n="field.amount">Amount</span> <span class="code"></span></span><input name="part_amount" inputmode="decimal" autocomplete="off" required /></label>
 <fieldset class="quick"><legend class="unseen" data-i18n="category.frequent">Frequent categories</legend><span></span></fieldset>
@@ -291,7 +330,11 @@
 <button id="delete" type="button" class="secondary" data-i18n="action.delete">Delete</button>
 <button id="confirm-delete" type="button" data-i18n="action.delete_confirm" hidden>Yes, delete</button>
 </p></div>
-<details><summary data-i18n="history.title">History</summary><ol id="versions" class="list versions"></ol></details>
+<div data-change><details id="edit-labels"><summary data-i18n="label.edit">Edit note, counterparty and tags</summary>
+<form id="label-form"><div class="fields"></div>
+<button data-i18n="action.save" type="submit">Save</button></form>
+</details></div>
+<details id="history"><summary data-i18n="history.title">History</summary><ol id="versions" class="list versions"></ol></details>
 </div>
 </div>
 </section>

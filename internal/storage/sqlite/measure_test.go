@@ -1,0 +1,202 @@
+package sqlite
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/pblumer/moolah/internal/ledger"
+)
+
+// TestMeasure fills one space with 100,000 entries and measures what the pages
+// ask for. It runs with "make measure", because the race detector and other
+// tests beside it would change the result.
+func TestMeasure(t *testing.T) {
+	if os.Getenv("MEASURE") == "" {
+		t.Skip("run make measure")
+	}
+	const limit = 300 * time.Millisecond
+	entries, err := strconv.Atoi(os.Getenv("MEASURE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _, _ := newStore(t)
+	b := newBook(t, s, "anna")
+	if err := b.AddStarterCategories(t.Context(), b.scope, "en"); err != nil {
+		t.Fatal(err)
+	}
+	// Half of all transactions are on the first account.
+	banks := []string{b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Liability, "CHF"), b.account(t, ledger.Asset, "EUR")}
+	unused := b.account(t, ledger.Asset, "CHF")
+	var spent []string
+	accounts, err := b.Accounts(t.Context(), b.scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range accounts {
+		if a.Type == ledger.Expense {
+			spent = append(spent, a.ID)
+		}
+	}
+	b.rate(t, "2016-01-01", "EUR", "1.05", "CHF")
+
+	// Ten years until the end of 2025. The order of recording is that of the
+	// days, as with real use. Every tenth transaction was corrected, which adds
+	// two entries.
+	start := time.Now()
+	random := rand.New(rand.NewPCG(1, 2))
+	first := time.Date(2016, 1, 1, 0, 0, 0, 0, time.UTC)
+	type line struct {
+		ID, Version, Reversal, Day, Account, Category, Currency, Note, Counterparty, Tag string
+		Minor                                                                            int64
+	}
+	names := func(tx *sql.Tx, kind string, count int) (ids []string) {
+		for i := range count {
+			id, err := labelName(t.Context(), tx, b.scope, kind, fmt.Sprintf("%s %d", kind, i))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	n := 0
+	err = s.change(t.Context(), "", "measure", "success", func(tx *sql.Tx) error {
+		// Building these indexes once at the end is faster.
+		indexes := map[string]string{"posting_account": "", "posting_amount": ""}
+		for name := range indexes {
+			var statement string
+			if err := tx.QueryRowContext(t.Context(), "SELECT sql FROM sqlite_schema WHERE name = ?", name).Scan(&statement); err != nil {
+				return err
+			}
+			indexes[name] = statement
+			if _, err := tx.ExecContext(t.Context(), "DROP INDEX "+name); err != nil {
+				return err
+			}
+		}
+		shops, tags := names(tx, "counterparty", 400), names(tx, "tag", 30)
+		for i := 0; n < entries; {
+			var lines []line
+			for range 1000 {
+				l := line{ID: uuid.NewV7().String(), Day: first.AddDate(0, 0, min(n, entries-1)*3652/entries).Format(time.DateOnly),
+					Account: banks[max(0, random.IntN(6)-2)], Category: spent[i%len(spent)], Currency: "CHF", Minor: int64(1 + random.IntN(50000))}
+				if l.Account == banks[3] {
+					l.Currency = "EUR"
+				}
+				if i%2 == 0 {
+					l.Note, l.Counterparty, l.Tag = fmt.Sprintf("something bought on trip %d", i), shops[i%400], tags[i%30]
+				}
+				n++
+				if i%10 == 0 {
+					l.Reversal, l.Version = uuid.NewV7().String(), uuid.NewV7().String()
+					n += 2
+				}
+				lines = append(lines, l)
+				i++
+			}
+			content, err := json.Marshal(lines)
+			if err != nil {
+				return err
+			}
+			// All triggers check this, too.
+			const from = " FROM (SELECT value AS l FROM json_each(?1) WHERE ?2 <> ?3) "
+			const entry = "INSERT INTO entry (id, space_id, date, reverses_id, created_by, created_at, kind, transaction_id) SELECT "
+			const posting = "INSERT INTO posting (entry_id, position, space_id, account_id, minor, currency, scale, date) SELECT "
+			statements := []string{}
+			for _, v := range []struct{ id, reverses, sign, where string }{{"ID", "NULL", "1", ""}, {"Reversal", "l->>'ID'", "-1", "WHERE l->>'Reversal' <> ''"},
+				{"Version", "NULL", "1", "WHERE l->>'Version' <> ''"}} {
+				statements = append(statements,
+					entry+"l->>'"+v.id+"', ?2, l->>'Day', "+v.reverses+", 'anna', ?3, 'expense', l->>'ID'"+from+v.where,
+					posting+"l->>'"+v.id+"', 0, ?2, l->>'Account', -1 * "+v.sign+" * (l->>'Minor'), l->>'Currency', 2, l->>'Day'"+from+v.where,
+					posting+"l->>'"+v.id+"', 1, ?2, l->>'Category', "+v.sign+" * (l->>'Minor'), l->>'Currency', 2, l->>'Day'"+from+v.where,
+					"UPDATE entry SET sealed = 1 WHERE id IN (SELECT l->>'"+v.id+"'"+from+")")
+			}
+			statements = append(statements, "INSERT INTO label_tag SELECT l->>'ID', 1, l->>'Tag', ?2"+from+"WHERE l->>'Tag' <> ''",
+				"INSERT INTO label SELECT l->>'ID', 1, ?2, l->>'Note', l->>'Counterparty', l->>'Note', 'anna', ?3"+from+"WHERE l->>'Note' <> ''")
+			for _, statement := range statements {
+				if _, err := tx.ExecContext(t.Context(), statement, string(content), b.scope.SpaceID(), now()); err != nil {
+					return fmt.Errorf("%s: %w", statement, err)
+				}
+			}
+		}
+		for _, statement := range indexes {
+			if _, err := tx.ExecContext(t.Context(), statement); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d entries in %v", n, time.Since(start).Round(time.Second))
+
+	search := func(q ledger.Query) func() error {
+		return func() error {
+			_, _, err := b.Search(t.Context(), b.scope, q, nil)
+			return err
+		}
+	}
+	list := func(after *ledger.Cursor, deleted bool) func() error {
+		return func() error {
+			_, _, err := b.Transactions(t.Context(), b.scope, banks[0], after, deleted)
+			return err
+		}
+	}
+	for _, c := range []struct {
+		name string
+		do   func() error
+	}{
+		{"accounts", func() error { _, err := b.Accounts(t.Context(), b.scope); return err }},
+		{"list", list(nil, false)},
+		{"list, old page", list(&ledger.Cursor{Date: "2017-01-01"}, false)},
+		{"list of deleted", list(nil, true)},
+		{"search without filter", search(ledger.Query{})},
+		{"search, common text", search(ledger.Query{Text: "bought"})},
+		{"search, one match", search(ledger.Query{Text: "trip 1234"})},
+		{"search, no match", search(ledger.Query{Text: "nothing like this"})},
+		{"search, unused account", search(ledger.Query{AccountID: unused})},
+		{"search, no such amount", search(ledger.Query{Min: "499.991", Max: "499.999"})},
+		{"search, amount", search(ledger.Query{Min: "499.99", Max: "499.99"})},
+		{"search, some amounts", search(ledger.Query{Min: "490", Text: "nothing like this"})},
+		{"search, many amounts", search(ledger.Query{Min: "480"})},
+		{"search, all filters but text", search(ledger.Query{From: "2016-01-01", To: "2025-12-31", Min: "1", Max: "1000", AccountID: unused, CategoryID: spent[0]})},
+		{"search, name of a category", search(ledger.Query{Text: "groceries"})},
+		{"search, most amounts", search(ledger.Query{Min: "1"})},
+		{"search, tag and category", search(ledger.Query{Tag: "tag 4", CategoryID: spent[4]})},
+		{"search, everything", search(ledger.Query{Text: "nothing", From: "2016-01-01", To: "2025-12-31", Min: "1", Max: "1000", AccountID: banks[0], CategoryID: spent[0], Tag: "tag 2"})},
+		{"label names", func() error { _, err := b.LabelNames(t.Context(), b.scope); return err }},
+		{"month summary", func() error { _, err := b.Month(t.Context(), b.scope, "2025-11"); return err }},
+		{"month comparison", func() error {
+			for i := range 6 {
+				if _, err := b.Month(t.Context(), b.scope, fmt.Sprintf("2025-%02d", i+6)); err != nil {
+					return err
+				}
+			}
+			return nil
+		}},
+		{"worth", func() error { _, err := b.Worth(t.Context(), b.scope, "2025-12-31"); return err }},
+		{"worth history", func() error { _, err := b.WorthHistory(t.Context(), b.scope, "2025-12-31", 6); return err }},
+	} {
+		var times []time.Duration
+		for range 5 {
+			start := time.Now()
+			if err := c.do(); err != nil {
+				t.Fatal(c.name, err)
+			}
+			times = append(times, time.Since(start))
+		}
+		slices.Sort(times)
+		t.Logf("%-26s %4d ms (slowest %d ms)", c.name, times[2].Milliseconds(), times[4].Milliseconds())
+		if times[2] > limit {
+			t.Errorf("%s takes %v, more than %v", c.name, times[2], limit)
+		}
+	}
+}

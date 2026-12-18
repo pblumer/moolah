@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M1.6 (2026-12-18). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M1.7 (2026-12-19). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -28,9 +28,10 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Another local user or program calls the port | Session required on every route not on the public list; setup needs the one-time link; attempts are limited | API tests compare the public routes with a fixed list | Can see whether the instance is set up and locked, and can delay sign-in or unlocking by guessing |
 | Another program takes the port first and imitates the page | None. The program fails to start if its port is taken | - | Check that the program started before typing the passphrase |
 | Website attacks the port (CSRF, DNS rebinding) | Exact `Origin` and `Host`, JSON only, `SameSite=Strict` cookie | API and server tests | Browser defects |
-| Injected script (XSS) | Strict content security policy, no inline code, texts set as text, cookie hidden from scripts | Server tests, browser test | Names are the only foreign text so far; imports in M2 need new tests |
+| Injected script (XSS) | Strict content security policy, no inline code, texts set as text, cookie hidden from scripts | Server tests, browser test | Names, notes and tags are the only foreign text so far; imports in M2 need new tests |
 | A signed-in person reaches a space of somebody else | One decision per request; storage accepts only its result. Unknown and foreign spaces give the same answer | A test runs every space route with every role and a stranger; new routes fail without a case | Routes outside of spaces need a manual review. Whoever knows the passphrase can reset passwords and so reach all spaces |
 | A movement between spaces reveals the other space | The other side is read only with access to its space; otherwise only its existence and reversal are shown | `TestOneSideOfAMovement` compares all fields; the route test covers links and suggestions | Amount and date can be guessed from the own side, and the person who recorded it is visible there |
+| The search or a note reveals something | The search runs only in the space of the request and looks up accounts there; labels stay on the own side of a movement; suggestions come from one space; search terms are not in the page address or the log | Route test, `TestLabels`, `TestLabelsOfMovements`, `TestSearch`, `TestOneSideOfAMovement` | Everybody with access to a space reads all its notes, also earlier ones in the history. A note cannot be removed from there |
 | A wrong or missing exchange rate distorts a report | Rates change only reports, never the ledger; nothing is converted without a rate; reports list the rates used and warn when they are missing or old; corrections keep the earlier rate | Property tests of the conversion, `TestConvertedMonth`, `TestRates` | Rates are entered by hand and not checked for plausibility; everybody who may post in a space can change its reports this way |
 | Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
 | Setup link leaks | Fragment is not sent to servers, removed from the address bar, 30 minutes, one use, private file without a terminal | Browser, API and smoke tests | Visible in the terminal and possibly to the browser's extensions |
@@ -39,7 +40,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Full account or card numbers leak | Never requested; at most four characters are accepted by application and database | `TestRefusedAccounts`, `TestCategories` | Somebody can type a number into a name |
 | Changed database or backup file | Encrypted backup detects changes; integrity check for the database | Vault and spike tests | Someone with write access can restore an older state unnoticed |
 | Lost passphrase or device | Recovery key, backup and restore on another computer | Smoke test | If both secrets are lost, so is the data. Backups are started by hand |
-| Excessive requests | Body and header limits, timeouts, at most two password calculations at once | API and server tests | No limit for connections |
+| Excessive requests | Body and header limits, timeouts, at most two password calculations at once | API and server tests | No limit for connections. A search through 100,000 entries stays below 300 ms, but a signed-in person can repeat it at will |
 | Malicious or vulnerable dependency | Few and pinned dependencies, govulncheck and npm audit in CI, actions pinned by hash, license test | CI | Executables are not signed. The encryption module has no known independent audit |
 | Data leaves the computer | The code opens no outgoing connection; no telemetry | Code review for M0.6 | Not enforced by a test |
 

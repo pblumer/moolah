@@ -1,6 +1,6 @@
 # Development
 
-Status: M1.6. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, and several currencies with exchange rates entered by hand. Do not enter or import real financial data.
+Status: M1.7. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -15,6 +15,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `./bin/moolah init` | Create the encrypted data directory in the terminal instead |
 | `./bin/moolah serve --port 0` | Start on a free port and print the address |
 | `./bin/moolah version` | Show version, commit and platform |
+| `make measure` | Times of lists, search and reports with 100,000 entries; fails above 300 ms |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
 | `make browser` | Test setup and sign-in in Chrome or Chromium; set `BROWSER` if it is not found |
 | `make notices` | Update the license notices after reviewing a changed dependency |
@@ -127,3 +128,11 @@ Charts turn amounts into numbers only to place lines and bars. Texts beside them
 1. Register it in `internal/transport/httpserver/api.go`. Use `a.space` for everything that belongs to a space; the handler then gets a `space.Scope`, which storage functions require.
 2. Add a request to `spaceCases` in `spaces_test.go`. The test tries it as owner, editor, viewer and stranger, and signed out.
 3. Describe it in [`docs/api/openapi.json`](api/openapi.json). A test compares the description with the registered routes.
+
+## Labels, search and speed
+
+- A note, counterparty or tag changes nothing in the books, so changing it adds a revision of the labels instead of a reversal. The last revision counts; the history shows all. A name keeps the spelling of its first use in a space, and upper and lower case make no difference.
+- The other side of a movement between spaces never gets the labels.
+- The search covers the current space, only current versions, and takes a limit for the amount in any currency without converting. The page keeps the filters out of its address, because browsers store that in their history.
+- Each posting repeats the day of its entry, so that one index is enough for a balance. A trigger compares the two.
+- SQLite does not know how the values are spread. Where it chose badly, a `+` before a column rules out its index and `CROSS JOIN` fixes the order of the tables. Run `make measure` after changing such a query.

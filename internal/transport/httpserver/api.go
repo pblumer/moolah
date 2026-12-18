@@ -76,6 +76,9 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("GET /api/v1/spaces/{space}/transactions/{transaction}", space.View, a.getTransaction)
 	a.space("PUT /api/v1/spaces/{space}/transactions/{transaction}", space.Post, a.correctTransaction)
 	a.space("POST /api/v1/spaces/{space}/transactions/{transaction}/deletion", space.Post, a.deleteTransaction)
+	a.space("PUT /api/v1/spaces/{space}/transactions/{transaction}/labels", space.Post, a.setLabels)
+	a.space("GET /api/v1/spaces/{space}/labels", space.View, a.listLabels)
+	a.space("GET /api/v1/spaces/{space}/search", space.View, a.search)
 	a.space("GET /api/v1/spaces/{space}/transactions/{transaction}/candidates", space.Post, a.listCandidates)
 	a.space("PUT /api/v1/spaces/{space}/transactions/{transaction}/link", space.Post, a.linkMovement)
 	a.space("POST /api/v1/spaces/{space}/transactions/{transaction}/unlinking", space.Post, a.unlinkMovement)
@@ -430,6 +433,10 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnprocessableEntity, "account_invalid")
 	case errors.Is(err, ledger.ErrTransaction):
 		fail(w, http.StatusUnprocessableEntity, "transaction_invalid")
+	case errors.Is(err, ledger.ErrLabels):
+		fail(w, http.StatusUnprocessableEntity, "labels_invalid")
+	case errors.Is(err, ledger.ErrFilter):
+		fail(w, http.StatusUnprocessableEntity, "search_invalid")
 	case errors.Is(err, ledger.ErrDiffers):
 		fail(w, http.StatusConflict, "movements_differ")
 	case errors.Is(err, ledger.ErrNoRate):
