@@ -40,6 +40,23 @@ export function currentSpace(): Space | undefined {
   return spaces.find(({ id }) => id === choice.value) ?? spaces[0];
 }
 
+/** Other spaces in which the person can record something. */
+export function otherSpaces(): Space[] {
+  return spaces.filter(({ id, role }) => id !== currentSpace()?.id && role !== "viewer");
+}
+
+export function spaceName(id: string): string {
+  return spaces.find((one) => one.id === id)?.name ?? "";
+}
+
+/** Changes to another space and opens a page there. */
+export async function openInSpace(id: string, path: string): Promise<void> {
+  choice.value = id;
+  remember("space", id);
+  fillPages();
+  await go(path);
+}
+
 function fillForm(form: HTMLFormElement, details: SpaceDetails): void {
   for (const [name, content] of Object.entries(details)) {
     (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value = String(content);

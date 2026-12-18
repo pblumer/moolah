@@ -172,11 +172,14 @@
 <section data-page="entry" data-section="overview" hidden>
 <h1 id="entry-title" tabindex="-1" data-i18n="transaction.record">Record a transaction</h1>
 <form id="transaction-form">
-<label id="kind-field"><span data-i18n="field.kind">Kind</span><select name="kind" required><option data-i18n="transaction.expense" value="expense">Expense</option><option data-i18n="transaction.income" value="income">Income</option><option data-i18n="transaction.transfer" value="transfer">Transfer</option></select></label>
+<label id="kind-field"><span data-i18n="field.kind">Kind</span><select name="kind" required><option data-i18n="transaction.expense" value="expense">Expense</option><option data-i18n="transaction.income" value="income">Income</option><option data-i18n="transaction.transfer" value="transfer">Transfer</option><option data-i18n="transaction.sent" value="sent">To another space</option><option data-i18n="transaction.received" value="received">From another space</option></select></label>
 <label id="account-field"><span id="account-label" data-i18n="field.account_expense">Paid from</span><select name="account_id" required></select></label>
 <label id="to-field"><span data-i18n="field.to_account">To account</span><select name="to_account_id" required></select></label>
 <label><span data-i18n="field.date">Date</span><input name="date" type="date" required /></label>
 <label id="amount-field"><span id="amount-label" data-i18n="field.amount">Amount</span><input name="amount" inputmode="decimal" autocomplete="off" required /></label>
+<label id="other-field"><span data-i18n="field.other_space">Also record in</span><select name="other_space_id"></select></label>
+<label id="other-account-field"><span id="other-account-label" data-i18n="field.account_received">To account</span><select name="other_account_id" required></select></label>
+<p id="other-note" class="notice" data-i18n="movement.both_sides" hidden>Corrections and deletions also change the transaction in the other space.</p>
 <div id="parts-area" class="fields">
 <div id="parts" class="fields"></div>
 <p id="total" hidden><span data-i18n="field.total">Total</span>: <strong id="total-amount"></strong></p>
@@ -197,6 +200,17 @@
 <p id="transaction-deleted" class="notice" data-i18n="transaction.is_deleted" hidden>This transaction is deleted and no longer counts.</p>
 <div id="transaction-details"></div>
 <ul id="transaction-links" class="list"></ul>
+<div id="movement" hidden>
+<p id="movement-state" data-i18n="movement.open">This movement has no counterpart in another space yet.</p>
+<p><button id="show-other" type="button" class="secondary"><span data-i18n="movement.show">Show the counterpart</span><span id="other-space"></span></button></p>
+<div data-change>
+<p id="movement-note" class="hint" data-i18n="movement.both_sides">Corrections and deletions also change the transaction in the other space.</p>
+<p class="actions"><button id="unlink" type="button" class="secondary" data-i18n="movement.unlink">End the link</button>
+<button id="find-other" type="button" class="secondary" data-i18n="movement.find">Find the counterpart</button></p>
+<p id="no-candidates" data-i18n="movement.none" hidden>No matching movement found in your other spaces.</p>
+<ul id="candidates" class="list rows"></ul>
+</div>
+</div>
 <div data-change><p id="transaction-actions" class="actions">
 <a id="correct" href="#/entry/new" data-i18n="action.correct">Correct</a>
 <a id="refund" href="#/entry/new" data-i18n="action.refund">Record a refund</a>
@@ -212,7 +226,7 @@
 <p class="actions"><a id="previous-month" href="#/month" data-i18n="month.previous">Previous month</a><a id="next-month" href="#/month" data-i18n="month.next">Next month</a></p>
 <p id="empty-month" data-i18n="month.empty" hidden>No income or expenses in this month.</p>
 <div id="month"></div>
-<p class="hint" data-i18n="month.hint">Transfers between your accounts and credit card payments are not counted. Refunds reduce expenses.</p>
+<p class="hint" data-i18n="month.hint">Transfers between your accounts and credit card payments are not counted. Refunds reduce expenses. Movements between spaces are neither income nor expenses.</p>
 </section>
 
 <section data-page="categories" hidden>

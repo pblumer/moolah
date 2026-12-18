@@ -34,6 +34,7 @@ var (
 	ErrParent      = errors.New("this category cannot have such a subcategory")
 	ErrConflict    = errors.New("the account was changed meanwhile")
 	ErrTransaction = errors.New("the fields do not fit the kind of transaction")
+	ErrDiffers     = errors.New("the amounts or dates of the two movements differ")
 	ErrRefund      = errors.New("more is refunded than was spent in a category")
 	ErrOpening     = errors.New("the account already has an opening balance")
 	ErrReversed    = errors.New("the entry is already reversed or is itself a reversal")
@@ -111,10 +112,11 @@ type Entry struct {
 	Kind          EntryKind
 	Refunds       string // transaction of the expense, for refunds
 	Draft
-	Reverses   string // ID of the entry this one cancels, if any
-	ReversedBy string // ID of the entry that cancels this one, if any
-	CreatedBy  string // person
-	Author     string // login name of that person, when read
+	Link       LinkState // of current movements, when read
+	Reverses   string    // ID of the entry this one cancels, if any
+	ReversedBy string    // ID of the entry that cancels this one, if any
+	CreatedBy  string    // person
+	Author     string    // login name of that person, when read
 	CreatedAt  time.Time
 }
 
@@ -155,6 +157,14 @@ type Store interface {
 	// returns ErrAccount, ErrClosed, ErrRefund, ErrOpening, or ErrReversed if
 	// an entry cannot be reversed.
 	Post(ctx context.Context, scope space.Scope, op Operation, entries ...Entry) (id string, err error)
+	// PostPair changes two spaces at once or neither. before is an active link
+	// that ends, after a new one. The ID is that of the own entry.
+	PostPair(ctx context.Context, op Operation, action string, own, other Change, before, after *Pair) (id string, err error)
+	// Link returns nil if the entry never had one that still counts.
+	Link(ctx context.Context, scope space.Scope, entryID string) (*Link, error)
+	OpenMovements(ctx context.Context, scope space.Scope, kind EntryKind, near Date, amount money.Amount, limit int) ([]Entry, error)
+	// MovementSums has the keys "sent" (positive) and "received" (negative).
+	MovementSums(ctx context.Context, scope space.Scope, from, to Date) (map[string][]money.Amount, error)
 	// Transaction returns all entries, oldest first, or ErrNotFound.
 	Transaction(ctx context.Context, scope space.Scope, id string) ([]Entry, error)
 	// Refunds returns the current refunds of an expense.
@@ -172,12 +182,13 @@ type Store interface {
 
 // Service implements the use cases.
 type Service struct {
-	store Store
-	now   func() time.Time
+	store  Store
+	spaces Spaces
+	now    func() time.Time
 }
 
 // NewService returns a service on a store.
-func NewService(store Store) *Service { return &Service{store, time.Now} }
+func NewService(store Store, spaces Spaces) *Service { return &Service{store, spaces, time.Now} }
 
 // Post records an entry of any form. People use Record instead.
 func (s *Service) Post(ctx context.Context, scope space.Scope, operation string, d Draft) (Entry, error) {

@@ -212,7 +212,8 @@ func (a *App) Unlock(ctx context.Context, passphrase string) (setupToken string,
 
 func (a *App) publish(i *instance.Instance) *identity.Service {
 	s := identity.NewService(i.Store())
-	a.open.Store(&opened{i, s, space.NewService(i.Store()), ledger.NewService(i.Store())})
+	spaces := space.NewService(i.Store())
+	a.open.Store(&opened{i, s, spaces, ledger.NewService(i.Store(), spaces)})
 	return s
 }
 

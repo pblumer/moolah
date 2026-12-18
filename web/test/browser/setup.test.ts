@@ -239,6 +239,88 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
   assert.equal(await spent(), expenses[1]);
 }
 
+/** Sends money to the other space, then links two sides recorded apart. */
+async function moveBetweenSpaces(page: Page, privateSpace: string): Promise<void> {
+  const change = async (name: string) => {
+    await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
+    await page.waitFor(isOpen("overview"));
+    await page.evaluate(`(() => {
+      const select = document.querySelector("#space");
+      select.value = [...select.options].find((o) => o.text === "${name}").value;
+      select.dispatchEvent(new Event("change"));
+    })()`);
+    await page.waitFor(`${isOpen("overview")} && ${spaceTitle} === "${name}"`);
+  };
+  const optionId = (field: string, text: string) =>
+    page.evaluate<string>(
+      `[...document.querySelector("#transaction-form [name=${field}]").options].find((o) => o.text === "${text}").value`,
+    );
+  const form = `document.querySelector("#transaction-form")`;
+  const openForm = async () => {
+    await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
+    await click(page, "#record a");
+    await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility()`);
+  };
+
+  await change("Home");
+  await openPage(page, "new-account");
+  await fill(page, "#new-account", { kind: "cash", name: "Joint purse" });
+  await page.waitFor(`${isOpen("overview")} && ${count("#accounts li", 1)}`);
+  await change(privateSpace);
+  await page.waitFor(count("#accounts li", 2));
+
+  // Both sides at once
+  await openForm();
+  await fill(page, "#transaction-form", {
+    account_id: await optionId("account_id", "Main account"),
+    kind: "sent",
+    amount: "200",
+    other_space_id: await optionId("other_space_id", "Home"),
+  });
+  await page.waitFor(`${form}.other_account_id.options.length === 2`);
+  await arrive(page, "signed_in");
+  await fill(page, "#transaction-form", {
+    other_account_id: await optionId("other_account_id", "Joint purse"),
+  });
+  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 4)}`);
+  await click(page, "#transactions a");
+  await click(page, "#show-other");
+  await page.waitFor(`${spaceTitle} === "Home" && ${isOpen("transaction")}`);
+  await page.waitFor(`document.querySelector("#other-space").innerText.includes("${privateSpace}")`);
+  await arrive(page, "signed_in");
+
+  // Deleting one side deletes both.
+  await click(page, "#delete");
+  await click(page, "#confirm-delete");
+  await page.waitFor(`${isOpen("account")} && document.querySelector("#no-transactions").checkVisibility()`);
+
+  // Each side on its own, with different amounts
+  await openForm();
+  await fill(page, "#transaction-form", { kind: "received", amount: "30" });
+  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 1)}`);
+  await change(privateSpace);
+  await openForm();
+  await fill(page, "#transaction-form", {
+    account_id: await optionId("account_id", "Main account"),
+    kind: "sent",
+    amount: "31",
+  });
+  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 4)}`);
+  await click(page, "#transactions a");
+  await click(page, "#find-other");
+  await click(page, "#candidates button");
+  await page.waitFor(hasError);
+  await arrive(page, "signed_in");
+  await click(page, "#candidates button");
+  await click(page, "#unlink");
+  await click(page, "#find-other");
+  await page.evaluate(`document.querySelector('a[href="#/month"]').click()`);
+  await page.waitFor(`${isOpen("month")} && ${count("#month dd", 4)}`);
+  assert.match(await page.evaluate<string>(`document.querySelectorAll("#month dd")[3].innerText`), /31.00/);
+  await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
+  await change("Home");
+}
+
 // Each test has its own program, data directory and browser.
 describe("setup", { concurrency: true }, () => {
   for (const [language, expected] of [
@@ -250,7 +332,7 @@ describe("setup", { concurrency: true }, () => {
         currency: "CHF",
         month: "April",
         balances: ["CHF 1'234.50", "CHF-250.40"],
-        final: ["CHF 908.60", "CHF 0.00"],
+        final: ["CHF 877.60", "CHF 0.00"],
         months: ["CHF 65.50", "CHF 75.50"],
         groceries: "Lebensmittel",
         title: "Schritt 1 von 3: Daten schützen",
@@ -265,7 +347,7 @@ describe("setup", { concurrency: true }, () => {
         currency: "GBP",
         month: "April",
         balances: ["£1,234.50", "-£250.40"],
-        final: ["£908.60", "£0.00"],
+        final: ["£877.60", "£0.00"],
         months: ["£65.50", "£75.50"],
         groceries: "Groceries",
         title: "Step 1 of 3: Protect your data",
@@ -361,6 +443,7 @@ describe("setup", { concurrency: true }, () => {
       await page.press("Enter");
       await page.waitFor(`document.querySelector('#saved').innerText === "${expected.saved}"`);
       assert.equal(await page.evaluate("document.querySelector('#space').selectedOptions[0].text"), "Home");
+      await moveBetweenSpaces(page, expected.space);
       await openPage(page, "settings");
       await page.evaluate("document.querySelector('#settings [name=currency]').value = 'SEK'");
       await page.evaluate("document.querySelector('#settings').requestSubmit()");

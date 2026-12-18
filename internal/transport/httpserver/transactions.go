@@ -27,6 +27,7 @@ type transactionView struct {
 	Refunds     string           `json:"refunds,omitempty"`
 	Corrected   bool             `json:"corrected"`
 	Deleted     bool             `json:"deleted"`
+	Link        ledger.LinkState `json:"link,omitempty"` // of movements
 }
 
 type itemView struct {
@@ -47,6 +48,20 @@ type historyView struct {
 	transactionView
 	Versions   []versionView     `json:"versions"`
 	RefundedBy []transactionView `json:"refunded_by"`
+	Other      *otherView        `json:"other,omitempty"`
+}
+
+// otherView is only present for people with access to the other space.
+type otherView struct {
+	SpaceID       string `json:"space_id"`
+	TransactionID string `json:"transaction_id"`
+	CanChange     bool   `json:"can_change"`
+}
+
+type candidateView struct {
+	transactionView
+	SpaceID     string `json:"space_id"`
+	AccountName string `json:"account_name"`
 }
 
 func viewParts(parts []ledger.Part) []partView {
@@ -59,7 +74,7 @@ func viewParts(parts []ledger.Part) []partView {
 
 func viewTransaction(t ledger.Transaction) transactionView {
 	return transactionView{t.ID, t.Version, t.Kind, t.Date, t.AccountID, t.ToAccountID, t.Amount.Currency(), t.Amount.Decimal(),
-		viewParts(t.Parts), t.Refunds, t.Corrected, t.Deleted}
+		viewParts(t.Parts), t.Refunds, t.Corrected, t.Deleted, t.Link}
 }
 
 func (a *api) replyTransaction(w http.ResponseWriter, status int, h ledger.History, err error) {
@@ -77,6 +92,9 @@ func (a *api) replyTransaction(w http.ResponseWriter, status int, h ledger.Histo
 	}
 	for _, refund := range h.RefundedBy {
 		out.RefundedBy = append(out.RefundedBy, viewTransaction(refund))
+	}
+	if h.Other != nil {
+		out.Other = &otherView{h.Other.SpaceID, h.Other.TransactionID, h.Other.CanChange}
 	}
 	reply(w, status, out)
 }
@@ -120,6 +138,50 @@ func (a *api) deleteTransaction(w http.ResponseWriter, r *http.Request, c caller
 		return
 	}
 	h, err := c.ledger.Delete(r.Context(), scope, in.Operation, r.PathValue("transaction"), in.Version)
+	a.replyTransaction(w, http.StatusOK, h, err)
+}
+
+func (a *api) listCandidates(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	candidates, err := c.ledger.Candidates(r.Context(), scope, r.PathValue("transaction"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	out := []candidateView{}
+	for _, one := range candidates {
+		out = append(out, candidateView{viewTransaction(one.Transaction), one.SpaceID, one.AccountName})
+	}
+	reply(w, http.StatusOK, out)
+}
+
+func (a *api) linkMovement(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	var in struct {
+		Operation string `json:"operation"`
+		Version   string `json:"version"`
+		Other     struct {
+			SpaceID       string `json:"space_id"`
+			TransactionID string `json:"transaction_id"`
+			Version       string `json:"version"`
+		} `json:"other"`
+		Confirmed bool `json:"confirmed"` // link although amounts or dates differ
+	}
+	if !a.read(w, r, &in) {
+		return
+	}
+	h, err := c.ledger.Connect(r.Context(), scope, in.Operation, r.PathValue("transaction"), in.Version,
+		in.Other.SpaceID, in.Other.TransactionID, in.Other.Version, in.Confirmed)
+	a.replyTransaction(w, http.StatusOK, h, err)
+}
+
+func (a *api) unlinkMovement(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	var in struct {
+		Operation string `json:"operation"`
+		Version   string `json:"version"`
+	}
+	if !a.read(w, r, &in) {
+		return
+	}
+	h, err := c.ledger.Disconnect(r.Context(), scope, in.Operation, r.PathValue("transaction"), in.Version)
 	a.replyTransaction(w, http.StatusOK, h, err)
 }
 
@@ -169,11 +231,14 @@ func (a *api) getMonth(w http.ResponseWriter, r *http.Request, c caller, scope s
 		Income     string     `json:"income"`
 		Expenses   string     `json:"expenses"`
 		Net        string     `json:"net"`
+		Sent       string     `json:"sent"`     // to other spaces
+		Received   string     `json:"received"` // from other spaces
 		Categories []partView `json:"categories"`
 	}
 	out := []totalsView{}
 	for _, t := range totals {
-		out = append(out, totalsView{t.Currency, t.Income.Decimal(), t.Expenses.Decimal(), t.Net.Decimal(), viewParts(t.Categories)})
+		out = append(out, totalsView{t.Currency, t.Income.Decimal(), t.Expenses.Decimal(), t.Net.Decimal(),
+			t.Sent.Decimal(), t.Received.Decimal(), viewParts(t.Categories)})
 	}
 	reply(w, http.StatusOK, out)
 }

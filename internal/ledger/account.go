@@ -24,6 +24,7 @@ const (
 	Card     Kind = "card"
 	Category Kind = "category" // of income or expenses
 	Opening  Kind = "opening"  // counterpart of opening balances, one per space
+	Clearing Kind = "clearing" // counterpart of movements between spaces, one per space
 )
 
 // Details can change at any time.

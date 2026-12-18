@@ -96,7 +96,7 @@ func checkRules(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Ent
 		}
 	case ledger.OpeningBalance:
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) > 1 FROM posting p JOIN entry e ON e.id = p.entry_id
-			WHERE p.space_id = ? AND p.account_id = ? AND e.kind = 'opening' AND `+current,
+			WHERE p.space_id = ? AND p.account_id = ? AND e.kind = 'opening' AND `+currentEntry,
 			scope.SpaceID(), e.Postings[0].AccountID).Scan(&broken); err != nil {
 			return err
 		}
@@ -107,8 +107,8 @@ func checkRules(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Ent
 	return nil
 }
 
-// current selects entries e that are neither reversed nor reversals.
-const current = "e.reverses_id IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reverses_id = e.id)"
+// currentEntry selects entries e that are neither reversed nor reversals.
+const currentEntry = "e.reverses_id IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reverses_id = e.id)"
 
 func insertEntry(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Entry) error {
 	if e.Reverses != "" {
@@ -168,7 +168,10 @@ func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.transaction_id, e.kind, coalesce(e.refunds_id, ''), e.date,
-		coalesce(e.reverses_id, ''), coalesce(r.id, ''), e.created_by, p.login_name, e.created_at
+		coalesce(e.reverses_id, ''), coalesce(r.id, ''), e.created_by, p.login_name, e.created_at,
+		CASE WHEN e.kind NOT IN ('sent', 'received') OR e.reverses_id IS NOT NULL OR r.id IS NOT NULL THEN ''
+			ELSE coalesce((SELECT CASE WHEN `+active+` THEN 'linked' ELSE 'reversed' END FROM `+linked+`
+				ORDER BY l.created_at DESC, l.id DESC LIMIT 1), 'open') END
 		FROM json_each(?) j JOIN entry e ON e.id = j.value JOIN person p ON p.id = e.created_by
 		LEFT JOIN entry r ON r.reverses_id = e.id WHERE e.space_id = ? ORDER BY j.key`, string(list), scope.SpaceID())
 	if err != nil {
@@ -181,7 +184,7 @@ func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([
 		var e ledger.Entry
 		var created string
 		if err := rows.Scan(&e.ID, &e.TransactionID, &e.Kind, &e.Refunds, &e.Date, &e.Reverses, &e.ReversedBy,
-			&e.CreatedBy, &e.Author, &created); err != nil {
+			&e.CreatedBy, &e.Author, &created, &e.Link); err != nil {
 			return nil, err
 		}
 		if e.CreatedAt, err = time.Parse(timeFormat, created); err != nil {
@@ -248,12 +251,12 @@ func (s *Store) Transaction(ctx context.Context, scope space.Scope, id string) (
 }
 
 func (s *Store) Refunds(ctx context.Context, scope space.Scope, id string) ([]ledger.Entry, error) {
-	return s.entriesWhere(ctx, scope, "SELECT id FROM entry e WHERE space_id = ? AND refunds_id = ? AND "+current+
+	return s.entriesWhere(ctx, scope, "SELECT id FROM entry e WHERE space_id = ? AND refunds_id = ? AND "+currentEntry+
 		" ORDER BY date, transaction_id", scope.SpaceID(), id)
 }
 
 func (s *Store) AccountEntries(ctx context.Context, scope space.Scope, accountID string, after *ledger.Cursor, deleted bool, limit int) ([]ledger.Entry, []money.Amount, error) {
-	which := current
+	which := currentEntry
 	if deleted {
 		which = `e.reverses_id IS NULL AND NOT EXISTS (SELECT 1 FROM entry o WHERE o.transaction_id = e.transaction_id
 			AND o.reverses_id IS NULL AND (o.created_at, o.id) > (e.created_at, e.id))
@@ -305,6 +308,11 @@ func (s *Store) sums(ctx context.Context, where string, args ...any) (map[string
 	rows, err := s.db.QueryContext(ctx, `SELECT p.account_id, sum(p.minor), p.currency, p.scale
 		FROM posting p JOIN entry e ON e.id = p.entry_id `+where+`
 		GROUP BY p.account_id, p.currency, p.scale ORDER BY p.account_id, p.currency, p.scale`, args...)
+	return collectAmounts(rows, err)
+}
+
+// collectAmounts reads rows with the columns key, minor, currency and scale.
+func collectAmounts(rows *sql.Rows, err error) (map[string][]money.Amount, error) {
 	if err != nil {
 		return nil, err
 	}

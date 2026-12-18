@@ -70,9 +70,11 @@ func insertSpace(ctx context.Context, tx *sql.Tx, personID string, created space
 	if err := tx.QueryRowContext(ctx, "SELECT locale FROM person WHERE id = ?", personID).Scan(&locale); err != nil {
 		return err
 	}
-	opening := ledger.Account{ID: uuid.NewV7().String(), Kind: ledger.Opening, Type: ledger.Equity}
-	if err := insertAccount(ctx, tx, created.ID, opening); err != nil {
-		return err
+	for _, kind := range []ledger.Kind{ledger.Opening, ledger.Clearing} {
+		a := ledger.Account{ID: uuid.NewV7().String(), Kind: kind, Type: ledger.Equity}
+		if err := insertAccount(ctx, tx, created.ID, a); err != nil {
+			return err
+		}
 	}
 	return insertCategories(ctx, tx, created.ID, ledger.StarterCategories(locale))
 }

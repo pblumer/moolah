@@ -1286,6 +1286,197 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/transactions/{transaction}/candidates": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Transaction"
+        }
+      ],
+      "get": {
+        "summary": "Movements in other spaces that could be the other side",
+        "description": "Only from spaces in which the person can post.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Candidate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/transactions/{transaction}/link": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Transaction"
+        }
+      ],
+      "put": {
+        "summary": "Link a movement with its other side",
+        "description": "Different amounts or dates fail with movements_differ unless confirmed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "version",
+                  "other",
+                  "confirmed"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "other": {
+                    "type": "object",
+                    "required": [
+                      "space_id",
+                      "transaction_id",
+                      "version"
+                    ],
+                    "properties": {
+                      "space_id": {
+                        "type": "string"
+                      },
+                      "transaction_id": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "confirmed": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/transactions/{transaction}/unlinking": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Transaction"
+        }
+      ],
+      "post": {
+        "summary": "End a wrong link",
+        "description": "Both movements stay. Needs the right to post in both spaces.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "version"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1627,7 +1818,9 @@
               "income",
               "transfer",
               "refund",
-              "opening"
+              "opening",
+              "sent",
+              "received"
             ]
           },
           "date": {
@@ -1642,7 +1835,7 @@
           },
           "amount": {
             "type": "string",
-            "description": "Decimal amount of a transfer or opening balance, otherwise empty."
+            "description": "Decimal amount of a transfer, movement or opening balance, otherwise empty."
           },
           "parts": {
             "type": "array",
@@ -1654,6 +1847,13 @@
           "refunds": {
             "type": "string",
             "description": "ID of the expense that a refund belongs to, otherwise empty."
+          },
+          "other_space_id": {
+            "type": "string",
+            "description": "With other_account_id: records both sides of a movement between spaces at once. Not for corrections."
+          },
+          "other_account_id": {
+            "type": "string"
           }
         },
         "description": "Amounts are in the currency of the account and positive, except for opening balances."
@@ -1687,6 +1887,8 @@
               "transfer",
               "refund",
               "opening",
+              "sent",
+              "received",
               "journal"
             ]
           },
@@ -1719,6 +1921,15 @@
           },
           "refunds": {
             "type": "string"
+          },
+          "link": {
+            "type": "string",
+            "enum": [
+              "open",
+              "linked",
+              "reversed"
+            ],
+            "description": "Only for current movements between spaces. Reversed means that only the other side was reversed."
           }
         }
       },
@@ -1796,6 +2007,26 @@
                 "items": {
                   "$ref": "#/components/schemas/Transaction"
                 }
+              },
+              "other": {
+                "type": "object",
+                "required": [
+                  "space_id",
+                  "transaction_id",
+                  "can_change"
+                ],
+                "properties": {
+                  "space_id": {
+                    "type": "string"
+                  },
+                  "transaction_id": {
+                    "type": "string"
+                  },
+                  "can_change": {
+                    "type": "boolean"
+                  }
+                },
+                "description": "The other side of a movement, only for people with access to its space. If can_change is true, corrections and deletions include it."
               }
             }
           }
@@ -1808,7 +2039,9 @@
           "income",
           "expenses",
           "net",
-          "categories"
+          "categories",
+          "sent",
+          "received"
         ],
         "properties": {
           "currency": {
@@ -1828,8 +2061,36 @@
             "items": {
               "$ref": "#/components/schemas/Part"
             }
+          },
+          "sent": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "received": {
+            "$ref": "#/components/schemas/Decimal"
           }
         }
+      },
+      "Candidate": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          {
+            "type": "object",
+            "required": [
+              "space_id",
+              "account_name"
+            ],
+            "properties": {
+              "space_id": {
+                "type": "string"
+              },
+              "account_name": {
+                "type": "string"
+              }
+            }
+          }
+        ]
       }
     }
   }
