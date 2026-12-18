@@ -43,14 +43,14 @@ func openBook(t *testing.T, s *Store, person, spaceID string) book {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return book{ledger.NewService(s), s, scope}
+	return book{ledger.NewService(s, space.NewService(s)), s, scope}
 }
 
 // account adds one directly to the store, with the kind that fits the type.
 func (b book) account(t *testing.T, kind ledger.Type, currency string) string {
 	t.Helper()
 	if kind == ledger.Equity { // every space already has the only one
-		return find(t, b, func(a ledger.Account) bool { return a.Type == kind }).ID
+		return find(t, b, func(a ledger.Account) bool { return a.Kind == ledger.Opening }).ID
 	}
 	a := ledger.Account{ID: uuid.NewV7().String(), Type: kind, Currency: currency, Details: ledger.Details{Name: "test"}, Version: 1,
 		Kind: map[ledger.Type]ledger.Kind{ledger.Asset: ledger.Bank, ledger.Liability: ledger.Card,
@@ -406,8 +406,8 @@ func TestTriggers(t *testing.T) {
 	}
 	mine := b.scope.SpaceID()
 	entry := func(date, reverses string) string {
-		return fmt.Sprintf(`INSERT INTO entry (id, space_id, date, reverses_id, created_by, created_at, transaction_id)
-			VALUES ('new', '%s', '%s', nullif('%s', ''), 'anna', '', coalesce(nullif('%s', ''), 'new'))`, mine, date, reverses, reverses)
+		return fmt.Sprintf(`INSERT INTO entry (id, space_id, date, reverses_id, created_by, created_at, kind, transaction_id)
+			VALUES ('new', '%s', '%s', nullif('%s', ''), 'anna', '', 'journal', coalesce(nullif('%s', ''), 'new'))`, mine, date, reverses, reverses)
 	}
 	version := func(kind, transaction, refunds string) string {
 		return fmt.Sprintf(`INSERT INTO entry (id, space_id, date, created_by, created_at, kind, transaction_id, refunds_id)
@@ -443,8 +443,10 @@ func TestTriggers(t *testing.T) {
 		{"unknown transaction", "no such transaction", []string{version("journal", "?", "NULL")}},
 		{"transaction of another space", "no such transaction", []string{version("journal", foreignEntry.ID, "NULL")}},
 		{"refund of a non-expense", "only expenses", []string{version("refund", "new", "'"+second.ID+"'")}},
-		{"refund without expense", "CHECK", []string{version("refund", "new", "NULL")}},
-		{"sealed from the start", "sealed after", []string{"INSERT INTO entry (id, space_id, date, created_by, created_at, transaction_id, sealed) VALUES ('new', '" + mine + "', '2026-01-01', 'anna', '', 'new', 1)"}},
+		{"refund without expense", "needs an expense", []string{version("refund", "new", "NULL")}},
+		{"unknown kind", "unknown kind", []string{version("gift", "new", "NULL")}},
+		{"movement without clearing account", "clearing account", []string{version("sent", "new", "NULL"), line("new", 0, bank, -100, "CHF", 2), line("new", 1, food, 100, "CHF", 2), seal}},
+		{"sealed from the start", "sealed after", []string{"INSERT INTO entry (id, space_id, date, created_by, created_at, kind, transaction_id, sealed) VALUES ('new', '" + mine + "', '2026-01-01', 'anna', '', 'journal', 'new', 1)"}},
 		{"change entry", "cannot be changed", []string{"UPDATE entry SET date = '2026-01-02' WHERE id = '" + old.ID + "'"}},
 		{"open entry", "cannot be changed", []string{"UPDATE entry SET sealed = 0 WHERE id = '" + old.ID + "'"}},
 		{"delete entry", "cannot be deleted", []string{"DELETE FROM entry WHERE id = '" + old.ID + "'"}},
@@ -490,7 +492,8 @@ func TestTriggersExist(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"account_fixed", "account_insert", "audit_event_no_delete", "audit_event_no_update", "entry_insert", "entry_no_delete", "entry_seal",
-		"entry_starts_open", "membership_fixed", "membership_private", "posting_insert", "posting_no_delete",
+		"entry_starts_open", "membership_fixed", "membership_private", "movement_link_insert", "movement_link_no_delete", "movement_link_update",
+		"posting_insert", "posting_no_delete",
 		"posting_no_update", "space_kind_fixed"}
 	if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {
 		t.Errorf("got %v", names)
@@ -527,7 +530,7 @@ func TestKillDuringPosting(t *testing.T) {
 		}
 		assertCounts(t, s, n)
 		confirmed = n
-		balances, err := ledger.NewService(s).Balances(t.Context(), b.scope, "2026-12-31")
+		balances, err := ledger.NewService(s, space.NewService(s)).Balances(t.Context(), b.scope, "2026-12-31")
 		if err != nil {
 			t.Fatal(err)
 		}

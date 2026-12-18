@@ -1,7 +1,16 @@
 // Pages to record, show, correct and delete transactions, and the monthly summary.
 
 import { addAmounts, decimals, negate, parseAmount } from "./amount.ts";
-import { type Account, ApiError, api, type Category, type Transaction, type TransactionKind } from "./api.ts";
+import {
+  type Account,
+  ApiError,
+  api,
+  type Candidate,
+  type Category,
+  type Transaction,
+  type TransactionHistory,
+  type TransactionKind,
+} from "./api.ts";
 import {
   allowChanges,
   change,
@@ -17,9 +26,9 @@ import {
   today,
   translated,
 } from "./content.ts";
-import { attempt, find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
+import { attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage, visit } from "./pages.ts";
-import { onForget } from "./spaces.ts";
+import { onForget, openInSpace, otherSpaces, spaceName } from "./spaces.ts";
 
 const form = find<HTMLFormElement>("#transaction-form");
 const parts = find<HTMLElement>("#parts");
@@ -90,6 +99,8 @@ async function addTransactions(target: HTMLElement, deleted: boolean): Promise<v
     entry.querySelector("a")?.append(...title(names, one, account));
     const about = text("span", day(one.date), "hint");
     if (one.corrected) about.append(" · ", translated("span", "transaction.corrected"));
+    if (one.link && one.link !== "linked")
+      about.append(" · ", translated("span", `movement.mark_${one.link}`));
     entry.append(text("span", money(one.change, one.currency), "amount"), about);
     if (one.balance !== undefined) {
       const balance = document.createElement("span");
@@ -130,7 +141,7 @@ deletedArea.addEventListener("toggle", () => {
 
 let names: Names = { accounts: new Map(), categories: new Map() };
 let kind: TransactionKind = "expense";
-let editing: Transaction | undefined;
+let editing: TransactionHistory | undefined;
 let refunded: Transaction | undefined;
 // Stays the same until the command succeeded, so that a retry is recognized.
 let operation = "";
@@ -204,10 +215,33 @@ function describeParts(): void {
 }
 parts.addEventListener("input", describeParts);
 
+/** Kinds with one amount instead of categories. */
+const withoutParts = () => ["transfer", "opening", "sent", "received"].includes(kind);
+
+/** Fills the accounts of the chosen other space, which has to be loaded first. */
+async function describeOther(): Promise<void> {
+  const select = field(form, "other_account_id");
+  const chosen = field(form, "other_space_id").value;
+  const movement = kind === "sent" || kind === "received";
+  const shown = movement && !editing && chosen !== "";
+  find<HTMLElement>("#other-account-field").hidden = !shown;
+  select.disabled = !shown;
+  select.replaceChildren(new Option("", ""));
+  if (!shown) return;
+  find<HTMLElement>("#other-account-label").dataset["i18n"] =
+    `field.account_${kind === "sent" ? "received" : "sent"}`;
+  render();
+  const accounts = await load(() => api.accounts(chosen));
+  if (!accounts || chosen !== field(form, "other_space_id").value) return;
+  const fitting = accounts.filter((one) => !one.closed && (!currency() || one.currency === currency()));
+  select.replaceChildren(new Option("", ""), ...fitting.map((one) => new Option(one.name, one.id)));
+}
+
 /** Shows the fields for the kind of transaction. */
 function describeForm(): void {
   const isOpening = kind === "opening";
-  const simple = kind === "transfer" || isOpening;
+  const movement = kind === "sent" || kind === "received";
+  const simple = withoutParts();
   const show = (selector: string, shown: boolean) => {
     const element = find<HTMLElement>(selector);
     element.hidden = !shown;
@@ -217,6 +251,10 @@ function describeForm(): void {
   show("#account-field", !isOpening);
   show("#to-field", kind === "transfer");
   show("#amount-field", simple);
+  show("#other-field", movement && !editing && otherSpaces().length > 0);
+  const note = find<HTMLElement>("#other-note");
+  note.hidden = !movement || editing?.link !== "linked";
+  note.dataset["i18n"] = editing?.other?.can_change ? "movement.both_sides" : "movement.one_side";
   show("#parts-area", !simple);
   const action = editing ? "correct" : "record";
   const what = isOpening || kind === "refund" ? `${action}_${kind}` : action;
@@ -234,11 +272,16 @@ function describeForm(): void {
   for (const select of parts.querySelectorAll("select")) fillCategories(select);
   describeParts();
 }
-field(form, "account_id").addEventListener("change", describeForm);
+field(form, "account_id").addEventListener("change", () => {
+  describeForm();
+  void attempt(describeOther);
+});
 field(form, "kind").addEventListener("change", () => {
   kind = field(form, "kind").value as TransactionKind;
   describeForm();
+  void attempt(describeOther);
 });
+field(form, "other_space_id").addEventListener("change", () => void attempt(describeOther));
 onClick("#add-part", async () => {
   addPart();
   describeParts();
@@ -265,6 +308,12 @@ async function openForm(path: string): Promise<void> {
   form.reset();
   parts.replaceChildren();
   kind = editing?.kind ?? (mode === "opening" || mode === "refund" ? mode : "expense");
+  const onlyHere = new Option("", "");
+  onlyHere.dataset["i18n"] = "movement.only_here";
+  field(form, "other_space_id").replaceChildren(
+    onlyHere,
+    ...otherSpaces().map((one) => new Option(one.name, one.id)),
+  );
   describeForm();
 
   const account = editing?.account_id ?? (mode === "refund" ? other?.account_id : id);
@@ -279,6 +328,7 @@ async function openForm(path: string): Promise<void> {
     const debt = kind === "opening" && names.accounts.get(editing.account_id)?.kind === "card";
     input("amount").value = debt ? negate(editing.amount) : editing.amount;
   }
+  await describeOther();
   form.hidden = false;
 }
 onPage("entry", openForm);
@@ -292,7 +342,8 @@ function readAmount(content: string): string {
 onSubmit(form, async () => {
   const account = names.accounts.get(field(form, "account_id").value);
   if (!account) throw new ApiError("account_not_found");
-  const simple = kind === "transfer" || kind === "opening";
+  const simple = withoutParts();
+  const otherSpace = value(form, "other_space_id");
   let amount = simple ? readAmount(input("amount").value) : "";
   if (kind === "opening" && account.kind === "card") amount = negate(amount);
   const content = {
@@ -308,6 +359,9 @@ onSubmit(form, async () => {
           amount: readAmount(row.querySelector("input")?.value ?? ""),
         })),
     refunds: kind === "refund" ? (refunded?.id ?? "") : "",
+    ...(otherSpace && !editing
+      ? { other_space_id: otherSpace, other_account_id: value(form, "other_account_id") }
+      : {}),
   };
   const old = editing;
   if (old) {
@@ -325,7 +379,7 @@ onSubmit(form, async () => {
 
 // One transaction
 
-let shown: Transaction | undefined;
+let shown: TransactionHistory | undefined;
 let deletion = "";
 const confirmDelete = find<HTMLButtonElement>("#confirm-delete");
 
@@ -378,6 +432,7 @@ async function showTransaction(id: string): Promise<void> {
     links.append(entry);
   }
 
+  describeMovement(one);
   const versions = one.versions.map((version, i) => {
     const entry = document.createElement("li");
     const line = (key: string, at: string, by: string) => {
@@ -415,6 +470,82 @@ onClick("#confirm-delete", async () => {
   showSaved("transaction.deleted");
 });
 
+// The other side of a movement between spaces
+
+const candidates = find<HTMLElement>("#candidates");
+
+function describeMovement(one: TransactionHistory): void {
+  candidates.replaceChildren();
+  find<HTMLElement>("#no-candidates").hidden = true;
+  find<HTMLElement>("#movement").hidden = !one.link;
+  if (!one.link) return;
+  const isLinked = one.link === "linked";
+  find<HTMLElement>("#movement-state").dataset["i18n"] = `movement.${one.link}`;
+  const note = find<HTMLElement>("#movement-note");
+  note.hidden = !isLinked;
+  note.dataset["i18n"] = one.other?.can_change ? "movement.both_sides" : "movement.one_side";
+  find<HTMLElement>("#show-other").hidden = !one.other;
+  setText("#other-space", one.other ? `: ${spaceName(one.other.space_id)}` : "");
+  find<HTMLElement>("#unlink").hidden = !isLinked || !one.other?.can_change;
+  find<HTMLElement>("#find-other").hidden = isLinked || otherSpaces().length === 0;
+}
+
+onClick("#show-other", async () => {
+  const other = shown?.other;
+  if (other) await openInSpace(other.space_id, `transaction/${other.transaction_id}`);
+});
+
+onClick("#unlink", async () => {
+  const one = shown;
+  if (!one) return;
+  const again = () => showTransaction(one.id);
+  await change(() => api.unlink(spaceId(), one, crypto.randomUUID()), again);
+  await again();
+  showSaved("settings.saved");
+});
+
+async function connect(one: Transaction, other: Candidate, button: HTMLElement): Promise<void> {
+  const again = () => showTransaction(one.id);
+  // Pressing the button again after the warning confirms the difference.
+  const confirmed = button.dataset["confirm"] === "true";
+  try {
+    await change(() => api.link(spaceId(), one, other, crypto.randomUUID(), confirmed), again);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "movements_differ") {
+      button.dataset["confirm"] = "true";
+      button.dataset["i18n"] = "movement.link_anyway";
+    }
+    throw error;
+  }
+  await again();
+  showSaved("settings.saved");
+}
+
+onClick("#find-other", async () => {
+  const one = shown;
+  if (!one) return;
+  const found = await load((space) => api.candidates(space, one.id));
+  if (!found) return;
+  find<HTMLElement>("#no-candidates").hidden = found.length > 0;
+  candidates.replaceChildren(
+    ...found.map((other) => {
+      const entry = document.createElement("li");
+      const button = translated("button", "movement.link") as HTMLButtonElement;
+      button.type = "button";
+      button.className = "secondary";
+      button.addEventListener("click", () => void run(() => connect(one, other, button)));
+      entry.append(
+        text("span", `${spaceName(other.space_id)}, ${other.account_name}`),
+        text("span", money(other.amount, other.currency), "amount"),
+        text("span", day(other.date), "hint"),
+        button,
+      );
+      return entry;
+    }),
+  );
+  render();
+});
+
 // Monthly summary
 
 function neighbour(current: string, step: number): string {
@@ -440,7 +571,11 @@ onPage("month", async (wanted) => {
       ["category.income", total.income],
       ["category.expense", total.expenses],
       ["month.net", total.net],
+      ["month.sent", total.sent],
+      ["month.received", total.received],
     ] as const) {
+      // Most months have no movements between spaces.
+      if ((key === "month.sent" || key === "month.received") && /^[0.]+$/.test(amount)) continue;
       summary.append(translated("dt", key), text("dd", money(amount, total.currency)));
     }
     if (totals.length > 1) content.append(text("h2", total.currency));
@@ -468,11 +603,12 @@ onForget(() => {
   shownAccount = "";
   names = { accounts: new Map(), categories: new Map() };
   form.reset();
-  for (const name of ["account_id", "to_account_id"]) field(form, name).replaceChildren();
-  for (const id of ["parts", "month", "versions", "transaction-details", "transaction-links"]) {
+  for (const name of ["account_id", "to_account_id", "other_space_id", "other_account_id"])
+    field(form, name).replaceChildren();
+  for (const id of ["parts", "month", "versions", "transaction-details", "transaction-links", "candidates"]) {
     find<HTMLElement>(`#${id}`).replaceChildren();
   }
-  for (const id of ["total-amount", "month-title"]) setText(`#${id}`, "");
+  for (const id of ["total-amount", "month-title", "other-space"]) setText(`#${id}`, "");
   list.replaceChildren();
   deletedList.replaceChildren();
 });

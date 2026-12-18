@@ -65,7 +65,8 @@ export interface NewCategory {
   parent_id: string;
 }
 
-export type TransactionKind = "expense" | "income" | "transfer" | "refund" | "opening" | "journal";
+export type TransactionKind =
+  "expense" | "income" | "transfer" | "refund" | "opening" | "sent" | "received" | "journal";
 
 export interface Part {
   category_id: string;
@@ -81,6 +82,9 @@ export interface TransactionInput {
   amount: string;
   parts: Part[];
   refunds: string;
+  /** Both are set to record the two sides of a movement at once. */
+  other_space_id?: string;
+  other_account_id?: string;
 }
 
 export interface Transaction {
@@ -96,6 +100,13 @@ export interface Transaction {
   refunds?: string;
   corrected: boolean;
   deleted: boolean;
+  /** Only for current movements between spaces. */
+  link?: "open" | "linked" | "reversed";
+}
+
+export interface Candidate extends Transaction {
+  space_id: string;
+  account_name: string;
 }
 
 export interface TransactionPage {
@@ -111,6 +122,8 @@ export interface TransactionHistory extends Transaction {
     ended_at?: string;
   })[];
   refunded_by: Transaction[];
+  /** The other side of a movement, if the person may see it. */
+  other?: { space_id: string; transaction_id: string; can_change: boolean };
 }
 
 export interface MonthTotals {
@@ -118,6 +131,8 @@ export interface MonthTotals {
   income: string;
   expenses: string;
   net: string;
+  sent: string;
+  received: string;
   categories: Part[];
 }
 
@@ -203,6 +218,26 @@ export const api = {
     call("PUT", `spaces/${space}/transactions/${id}`, { version, ...input }) as Promise<TransactionHistory>,
   deleteTransaction: (space: string, { id, version }: Transaction, operation: string) =>
     call("POST", `spaces/${space}/transactions/${id}/deletion`, {
+      operation,
+      version,
+    }) as Promise<TransactionHistory>,
+  candidates: (space: string, id: string) =>
+    call("GET", `spaces/${space}/transactions/${id}/candidates`) as Promise<Candidate[]>,
+  link: (
+    space: string,
+    { id, version }: Transaction,
+    other: Candidate,
+    operation: string,
+    confirmed: boolean,
+  ) =>
+    call("PUT", `spaces/${space}/transactions/${id}/link`, {
+      operation,
+      version,
+      confirmed,
+      other: { space_id: other.space_id, transaction_id: other.id, version: other.version },
+    }) as Promise<TransactionHistory>,
+  unlink: (space: string, { id, version }: Transaction, operation: string) =>
+    call("POST", `spaces/${space}/transactions/${id}/unlinking`, {
       operation,
       version,
     }) as Promise<TransactionHistory>,

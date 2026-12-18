@@ -23,7 +23,9 @@ const (
 	Transfer       EntryKind = "transfer" // also pays a credit card
 	Refund         EntryKind = "refund"   // reduces the categories of an expense
 	OpeningBalance EntryKind = "opening"
-	Journal        EntryKind = "journal" // posted directly, without a form
+	Sent           EntryKind = "sent"     // to another space
+	Received       EntryKind = "received" // from another space
+	Journal        EntryKind = "journal"  // posted directly, without a form
 )
 
 // Input describes a transaction the way a person enters it. Amounts are
@@ -34,9 +36,12 @@ type Input struct {
 	Date        Date        `json:"date"`
 	AccountID   string      `json:"account_id"`
 	ToAccountID string      `json:"to_account_id"` // of a transfer
-	Amount      string      `json:"amount"`        // of a transfer or opening balance
+	Amount      string      `json:"amount"`        // of a transfer, movement or opening balance
 	Parts       []InputPart `json:"parts"`         // of the other kinds
 	Refunds     string      `json:"refunds"`       // the expense that a refund belongs to
+	// Both are set to record the two sides of a movement at once.
+	OtherSpaceID   string `json:"other_space_id,omitempty"`
+	OtherAccountID string `json:"other_account_id,omitempty"`
 }
 
 // InputPart is the amount for one category.
@@ -62,8 +67,9 @@ type Transaction struct {
 	Amount      money.Amount // total; signed for opening balances
 	Parts       []Part
 	Refunds     string
-	Corrected   bool // is not the first version
-	Deleted     bool // only set on the last version
+	Corrected   bool      // is not the first version
+	Deleted     bool      // only set on the last version
+	Link        LinkState // only of current movements
 }
 
 // Version says who recorded a version and who ended it, if somebody did.
@@ -78,6 +84,7 @@ type History struct {
 	Transaction // the last version
 	Versions    []Version
 	RefundedBy  []Transaction
+	Other       *OtherSide // of a movement, if the person may view it
 }
 
 // ListItem is a transaction as seen from one account.
@@ -97,8 +104,8 @@ type Cursor struct {
 func (e Entry) view() Transaction {
 	first := e.Postings[0]
 	t := Transaction{ID: e.TransactionID, Version: e.ID, Kind: e.Kind, Date: e.Date, AccountID: first.AccountID,
-		Amount: first.Amount, Refunds: e.Refunds, Corrected: e.ID != e.TransactionID}
-	if e.Kind == Spending || e.Kind == Transfer {
+		Amount: first.Amount, Refunds: e.Refunds, Corrected: e.ID != e.TransactionID, Link: e.Link}
+	if e.Kind == Spending || e.Kind == Transfer || e.Kind == Sent {
 		t.Amount = first.Amount.Neg()
 	}
 	switch e.Kind {
@@ -122,11 +129,11 @@ func (s *Service) entry(ctx context.Context, scope space.Scope, in Input) (Entry
 		return Entry{}, err
 	}
 	accounts := map[string]Account{}
-	opening := ""
+	single := map[Kind]string{}
 	for _, a := range all {
 		accounts[a.ID] = a
-		if a.Kind == Opening {
-			opening = a.ID
+		if a.Kind == Opening || a.Kind == Clearing {
+			single[a.Kind] = a.ID
 		}
 	}
 	account := accounts[in.AccountID]
@@ -141,9 +148,10 @@ func (s *Service) entry(ctx context.Context, scope space.Scope, in Input) (Entry
 		return a, err
 	}
 	e := Entry{Kind: in.Kind, Refunds: in.Refunds, Draft: Draft{Date: in.Date}}
-	simple := in.Kind == Transfer || in.Kind == OpeningBalance
+	simple := in.Kind == Transfer || in.Kind == OpeningBalance || in.Kind.movement()
 	if simple == (in.Amount == "") || simple != (len(in.Parts) == 0) || (in.Kind == Transfer) != (in.ToAccountID != "") ||
-		(in.Kind == Refund) != (in.Refunds != "") {
+		(in.Kind == Refund) != (in.Refunds != "") || (in.OtherSpaceID == "") != (in.OtherAccountID == "") ||
+		in.OtherSpaceID != "" && !in.Kind.movement() {
 		return Entry{}, ErrTransaction
 	}
 	if simple {
@@ -151,8 +159,15 @@ func (s *Service) entry(ctx context.Context, scope space.Scope, in Input) (Entry
 		if err != nil {
 			return Entry{}, err
 		}
-		if in.Kind == OpeningBalance {
-			e.Postings = []Posting{{account.ID, amount}, {opening, amount.Neg()}}
+		switch in.Kind {
+		case OpeningBalance:
+			e.Postings = []Posting{{account.ID, amount}, {single[Opening], amount.Neg()}}
+			return e, e.validate()
+		case Sent:
+			e.Postings = []Posting{{account.ID, amount.Neg()}, {single[Clearing], amount}}
+			return e, e.validate()
+		case Received:
+			e.Postings = []Posting{{account.ID, amount}, {single[Clearing], amount.Neg()}}
 			return e, e.validate()
 		}
 		to := accounts[in.ToAccountID]
@@ -226,7 +241,12 @@ func (s *Service) Record(ctx context.Context, scope space.Scope, operation strin
 			return History{}, err
 		}
 	}
-	id, err := s.store.Post(ctx, scope, op, s.stamp(scope, e))
+	var id string
+	if in.OtherSpaceID != "" {
+		id, err = s.recordBoth(ctx, scope, op, e, in)
+	} else {
+		id, err = s.store.Post(ctx, scope, op, s.stamp(scope, e))
+	}
 	if err != nil {
 		return History{}, err
 	}
@@ -248,7 +268,8 @@ func (s *Service) version(ctx context.Context, scope space.Scope, id, version st
 
 // Correct replaces a version by a reversal and a new entry. The kind stays,
 // and so do the expense of a refund and the account of an opening balance.
-// If version is no longer current, the result is ErrReversed.
+// If version is no longer current, the result is ErrReversed. The other side
+// of a movement changes along if the person may change it.
 func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id, version string, in Input) (History, error) {
 	if !scope.Can(space.Post) {
 		return History{}, space.ErrForbidden
@@ -265,21 +286,31 @@ func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id,
 	if err != nil {
 		return History{}, err
 	}
-	if e.Kind != old.Kind || e.Refunds != old.Refunds ||
+	if e.Kind != old.Kind || e.Refunds != old.Refunds || in.OtherSpaceID != "" ||
 		e.Kind == OpeningBalance && e.Postings[0].AccountID != old.Postings[0].AccountID {
 		return History{}, ErrTransaction
 	}
 	unchanged := old.ReversedBy == "" && e.Date == old.Date && slices.Equal(e.Postings, old.Postings)
 	if !unchanged {
 		e.TransactionID = id
-		if _, err := s.store.Post(ctx, scope, op, s.stamp(scope, old.opposite()), s.stamp(scope, e)); err != nil {
+		other, theirs, err := s.counterpart(ctx, scope, old)
+		if err != nil {
+			return History{}, err
+		}
+		if other != nil {
+			err = s.correctBoth(ctx, scope, *other, op, old, e, theirs)
+		} else {
+			_, err = s.store.Post(ctx, scope, op, s.stamp(scope, old.opposite()), s.stamp(scope, e))
+		}
+		if err != nil {
 			return History{}, err
 		}
 	}
 	return s.Transaction(ctx, scope, id)
 }
 
-// Delete reverses the current version. The history remains.
+// Delete reverses the current version. The history remains. The other side of a
+// movement is reversed along if the person may change it.
 func (s *Service) Delete(ctx context.Context, scope space.Scope, operation, id, version string) (History, error) {
 	if !scope.Can(space.Post) {
 		return History{}, space.ErrForbidden
@@ -292,7 +323,17 @@ func (s *Service) Delete(ctx context.Context, scope space.Scope, operation, id, 
 	if err != nil {
 		return History{}, err
 	}
-	if _, err := s.store.Post(ctx, scope, op, s.stamp(scope, old.opposite())); err != nil {
+	other, theirs, err := s.counterpart(ctx, scope, old)
+	if err != nil {
+		return History{}, err
+	}
+	if other != nil {
+		_, err = s.store.PostPair(ctx, op, "entry.reversed", Change{scope, []Entry{s.stamp(scope, old.opposite())}},
+			Change{*other, []Entry{s.stamp(*other, theirs.opposite())}}, &Pair{old.ID, theirs.ID}, nil)
+	} else {
+		_, err = s.store.Post(ctx, scope, op, s.stamp(scope, old.opposite()))
+	}
+	if err != nil {
 		return History{}, err
 	}
 	return s.Transaction(ctx, scope, id)
@@ -341,6 +382,11 @@ func (s *Service) Transaction(ctx context.Context, scope space.Scope, id string)
 	last := &h.Versions[len(h.Versions)-1]
 	last.Deleted = !last.EndedAt.IsZero()
 	h.Transaction = last.Transaction
+	if h.Kind.movement() && !h.Deleted {
+		if h.Other, err = s.otherSide(ctx, scope, h.Transaction.Version); err != nil {
+			return History{}, err
+		}
+	}
 	refunds, err := s.store.Refunds(ctx, scope, id)
 	if err != nil {
 		return History{}, err
@@ -392,11 +438,13 @@ func (s *Service) Transactions(ctx context.Context, scope space.Scope, accountID
 type Totals struct {
 	Currency              string
 	Income, Expenses, Net money.Amount
-	Categories            []Part // income and expenses are both positive
+	// Movements to and from other spaces are neither income nor expenses.
+	Sent, Received money.Amount
+	Categories     []Part // income and expenses are both positive
 }
 
 // Month adds up a month such as "2026-12", one result per currency. Transfers
-// and opening balances are neither income nor expenses.
+// and opening balances are left out.
 func (s *Service) Month(ctx context.Context, scope space.Scope, month string) ([]Totals, error) {
 	first, err := ParseDate(month + "-01")
 	if err != nil {
@@ -410,20 +458,45 @@ func (s *Service) Month(ctx context.Context, scope space.Scope, month string) ([
 	if err != nil {
 		return nil, err
 	}
+	movements, err := s.store.MovementSums(ctx, scope, first, Date(month+"-31"))
+	if err != nil {
+		return nil, err
+	}
 	totals := map[string]*Totals{}
+	in := func(currency string) (*Totals, error) {
+		if totals[currency] == nil {
+			zero, err := money.New(0, currency)
+			if err != nil {
+				return nil, err
+			}
+			totals[currency] = &Totals{Currency: currency, Income: zero, Expenses: zero, Net: zero, Sent: zero, Received: zero}
+		}
+		return totals[currency], nil
+	}
+	for kind, sums := range movements {
+		for _, sum := range sums {
+			if sum.Sign() == 0 {
+				continue
+			}
+			t, err := in(sum.Currency())
+			if err != nil {
+				return nil, err
+			}
+			if kind == string(Sent) {
+				t.Sent = sum
+			} else {
+				t.Received = sum.Neg()
+			}
+		}
+	}
 	for _, a := range accounts {
 		for _, sum := range sums[a.ID] {
 			if sum.Sign() == 0 {
 				continue
 			}
-			t := totals[sum.Currency()]
-			if t == nil {
-				zero, err := money.New(0, sum.Currency())
-				if err != nil {
-					return nil, err
-				}
-				t = &Totals{Currency: sum.Currency(), Income: zero, Expenses: zero, Net: zero}
-				totals[sum.Currency()] = t
+			t, err := in(sum.Currency())
+			if err != nil {
+				return nil, err
 			}
 			if t.Net, err = t.Net.Sub(sum); err != nil {
 				return nil, err
