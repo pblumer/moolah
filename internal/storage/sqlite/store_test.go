@@ -61,6 +61,18 @@ func TestCreateReopen(t *testing.T) {
 	}
 }
 
+func TestFileURI(t *testing.T) {
+	for path, want := range map[string]string{
+		"/a b/c#?%.db":        "file:/a%20b/c%23%3F%25.db?vfs=adiantum",
+		"C:/Users/a/data.db":  "file:C:/Users/a/data.db?vfs=adiantum",
+		"//server/share/a.db": "file:////server/share/a.db?vfs=adiantum",
+	} {
+		if got := fileURI(path, nil); got != want {
+			t.Errorf("%s: got %s, want %s", path, got, want)
+		}
+	}
+}
+
 func TestNoPlaintext(t *testing.T) {
 	s, path, _ := newStore(t)
 	const marker = "synthetic.marker"

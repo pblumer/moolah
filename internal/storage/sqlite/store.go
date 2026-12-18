@@ -125,8 +125,8 @@ func fileURI(path string, query url.Values) string {
 		query = url.Values{"vfs": {"adiantum"}}
 	}
 	p := filepath.ToSlash(path)
-	if filepath.VolumeName(path) != "" {
-		p = "/" + p // file:/C:/...
+	if strings.HasPrefix(p, "//") {
+		p = "//" + p // otherwise a network share would be read as a URI host
 	}
 	return "file:" + (&url.URL{Path: p}).EscapedPath() + "?" + query.Encode()
 }
