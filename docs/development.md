@@ -112,9 +112,13 @@ Reports (`internal/ledger/report.go`) convert other currencies posting by postin
 
 ## Interface
 
-Every page has a band with its title and the content below. Wide screens show the navigation and the accounts beside the pages, phones have the navigation at the bottom. `web/static/style.css` uses cascade layers: the layer `theme` holds everything that makes up the look (colors for light and dark, fonts, corners), the other layers only use these values. Do not write a color anywhere else; further themes will replace this layer only.
+Every page has a band with its title and the content below. Wide screens show the navigation and the accounts beside the pages, phones have the navigation at the bottom.
 
-The fonts Figtree and Outfit are part of the program (`web/static/fonts`, SIL Open Font License); nothing is loaded from the internet. `TestNotices` puts their licenses into the notices.
+Each person chooses a theme (`mountains`, `ledger` or `colors`) and light, dark or like the device. `PUT /api/v1/appearance` stores it, and the browser remembers it for the sign-in page. `web/static/style.css` uses cascade layers: the layer `theme` holds everything that makes up the look (colors, fonts, corners, the kind of chart), the other layers only use these values. Do not write a color anywhere else.
+
+To add a theme, set all values under `[data-theme="..."]`, add the name to `settings.Themes`, the API description, the settings page and the catalogs. `web/test/themes.test.ts` checks that every theme sets the same values and that texts have a contrast of at least 4.5:1, light and dark.
+
+The fonts Figtree, Outfit, Archivo and Rubik are part of the program (`web/static/fonts`, SIL Open Font License); nothing is loaded from the internet. `TestNotices` puts their licenses into the notices.
 
 Charts turn amounts into numbers only to place lines and bars. Texts beside them are formatted from the exact decimal strings.
 

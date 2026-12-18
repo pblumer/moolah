@@ -45,29 +45,100 @@
     U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Everything that makes up the look; the rest of this file only uses it. */
+@font-face {
+  font-family: Archivo;
+  src: url("/fonts/archivo/latin-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: Archivo;
+  src: url("/fonts/archivo/latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: Rubik;
+  src: url("/fonts/rubik/latin-ext.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: Rubik;
+  src: url("/fonts/rubik/latin.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Everything that makes up the look; the rest of this file only uses it. Every
+   theme sets the same values, so that the examples in the settings can stand
+   inside of another theme. */
 @layer theme {
   :root {
     color-scheme: light dark;
+  }
+
+  [data-scheme="light"] {
+    color-scheme: light;
+  }
+
+  [data-scheme="dark"] {
+    color-scheme: dark;
+  }
+
+  :root,
+  [data-theme="mountains"] {
     --font: Figtree, system-ui, sans-serif;
     --display: Outfit, Figtree, system-ui, sans-serif;
+    --display-weight: 500;
+    --display-spacing: 0;
     --text: light-dark(#12262d, #e6eff1);
     --soft: light-dark(#4d626a, #a3b6bc);
     --ground: light-dark(#ffffff, #0f1d22);
     --card: light-dark(#ffffff, #172a31);
     --line: light-dark(#dfe6e8, #2b4048);
     --field: light-dark(#7d949b, #6f8990);
+    --edge: 1px;
     --tint: light-dark(#e4eef0, #1e353d);
     --link: light-dark(#0e4a5c, #8fd0e2);
     --chosen: light-dark(#0e4a5c, #8fd0e2);
     --on-chosen: light-dark(#ffffff, #0b2129);
     --bar: light-dark(#0e4a5c, #6fb9cd);
     --bar-quiet: light-dark(#b9d0d6, #35545e);
+    --bar-current: #ffb08a;
+    --bar-height: 0.5rem;
     --hero: light-dark(#0e4a5c, #0a3442);
-    --hero-far: light-dark(#1b6074, #134757);
     --on-hero: #ffffff;
     --on-hero-soft: #d5e6ea;
     --hero-line: light-dark(#5d93a2, #47798a);
+    --hero-accent: #ffb08a;
+    --hero-edge: 0 solid;
+    --side: var(--hero);
+    --on-side: #ffffff;
+    --side-soft: #d5e6ea;
+    --side-line: light-dark(#5d93a2, #47798a);
+    --side-current: light-dark(#1b6074, #134757);
+    --on-side-current: #ffffff;
+    --nav: var(--card);
+    --on-nav: var(--soft);
+    --nav-current: var(--link);
+    --strip: light-dark(#1b6074, #134757);
+    --on-strip: #ffffff;
     --accent: #ffb08a;
     --on-accent: #12262d;
     --good: light-dark(#0b6b4f, #7fd6b4);
@@ -77,7 +148,208 @@
     --saved-ground: light-dark(#dff3ea, #173c30);
     --radius: 0.75rem;
     --round: 1.75rem;
+    --pill: 1.5rem;
+    --circle: 50%;
+    --lift: 1.75rem;
+    --panel: transparent;
+    --panel-space: 0;
+    --card-edge: 0 solid;
     --shadow: 0 0.75rem 2.5rem light-dark(#0e4a5c33, #00000066);
+    --chart: mountain;
+    --chart-rise: -1;
+    --chart-far: light-dark(#1b6074, #134757);
+    --chart-near: var(--ground);
+    --chart-line: #ffb08a;
+    --chart-point: var(--ground);
+    --chart-label: var(--soft);
+    --chart-value: var(--text);
+  }
+
+  [data-theme="ledger"] {
+    --font: Archivo, system-ui, sans-serif;
+    --display: Archivo, system-ui, sans-serif;
+    --display-weight: 700;
+    --display-spacing: -0.02em;
+    --text: light-dark(#14161a, #eceef2);
+    --soft: light-dark(#565c66, #a9afba);
+    --ground: light-dark(#ffffff, #121316);
+    --card: light-dark(#ffffff, #1a1c20);
+    --line: light-dark(#d3d7de, #33373f);
+    --field: light-dark(#7f8590, #7d8490);
+    --edge: 1px;
+    --tint: light-dark(#e9ecff, #232845);
+    --link: light-dark(#1a35e0, #9dabff);
+    --chosen: light-dark(#1a35e0, #9dabff);
+    --on-chosen: light-dark(#ffffff, #10121c);
+    --bar: light-dark(#1a35e0, #8496ff);
+    --bar-quiet: light-dark(#c3cbfb, #3c4678);
+    --bar-current: light-dark(#1a35e0, #9dabff);
+    --bar-height: 0.75rem;
+    --hero: var(--ground);
+    --on-hero: var(--text);
+    --on-hero-soft: var(--soft);
+    --hero-line: light-dark(#7f8590, #7d8490);
+    --hero-accent: light-dark(#1a35e0, #9dabff);
+    --hero-edge: 2px solid var(--text);
+    --side: light-dark(#f4f5f7, #1a1c20);
+    --on-side: var(--text);
+    --side-soft: var(--soft);
+    --side-line: light-dark(#b9bec8, #474c56);
+    --side-current: light-dark(#1a35e0, #9dabff);
+    --on-side-current: light-dark(#ffffff, #10121c);
+    --nav: var(--card);
+    --on-nav: var(--soft);
+    --nav-current: var(--link);
+    --strip: light-dark(#e9ecff, #232845);
+    --on-strip: var(--text);
+    --accent: light-dark(#1a35e0, #9dabff);
+    --on-accent: light-dark(#ffffff, #10121c);
+    --good: light-dark(#0b6b4f, #7fd6b4);
+    --notice: light-dark(#fff1c9, #453a14);
+    --error: light-dark(#b3261e, #f2b8b5);
+    --error-ground: light-dark(#fce8e6, #4a1c19);
+    --saved-ground: light-dark(#dff3ea, #173c30);
+    --radius: 0;
+    --round: 0;
+    --pill: 0;
+    --circle: 0;
+    --lift: 0rem;
+    --panel: transparent;
+    --panel-space: 0;
+    --card-edge: 2px solid var(--text);
+    --shadow: none;
+    --chart: steps;
+    --chart-rise: 0;
+    --chart-far: transparent;
+    --chart-near: light-dark(#e9ecff, #232845);
+    --chart-line: light-dark(#1a35e0, #9dabff);
+    --chart-point: transparent;
+    --chart-label: var(--soft);
+    --chart-value: var(--text);
+  }
+
+  [data-theme="colors"] {
+    --font: Rubik, system-ui, sans-serif;
+    --display: Rubik, system-ui, sans-serif;
+    --display-weight: 700;
+    --display-spacing: -0.02em;
+    --text: light-dark(#1d1b3a, #f1effa);
+    --soft: light-dark(#5b5875, #b6b2cf);
+    --ground: light-dark(#f4f2fb, #131225);
+    --card: light-dark(#ffffff, #201e38);
+    --line: light-dark(#e2deef, #39365a);
+    --field: light-dark(#1d1b3a, #8884ad);
+    --edge: 2px;
+    --tint: light-dark(#eae6f6, #2d2a4a);
+    --link: light-dark(#1d1b3a, #ffd23f);
+    --chosen: light-dark(#1d1b3a, #ffd23f);
+    --on-chosen: light-dark(#ffffff, #1d1b3a);
+    --bar: light-dark(#3a3691, #a29dff);
+    --bar-quiet: light-dark(#cdbcff, #4d4780);
+    --bar-current: #ff8063;
+    --bar-height: 1rem;
+    --hero: light-dark(#ffd23f, #302b6b);
+    --on-hero: light-dark(#1d1b3a, #ffffff);
+    --on-hero-soft: light-dark(#3b3855, #e6e2f3);
+    --hero-line: light-dark(#1d1b3a, #b3aed4);
+    --hero-accent: light-dark(#1d1b3a, #ffd23f);
+    --hero-edge: 0 solid;
+    --side: light-dark(#1d1b3a, #1a1833);
+    --on-side: #ffffff;
+    --side-soft: #cfcbe6;
+    --side-line: #68639a;
+    --side-current: #3b3866;
+    --on-side-current: #ffffff;
+    --nav: var(--side);
+    --on-nav: #ffffff;
+    --nav-current: #ffd23f;
+    --strip: #3b3866;
+    --on-strip: #ffffff;
+    --accent: #ffd23f;
+    --on-accent: #1d1b3a;
+    --good: light-dark(#0b6b4f, #7fd6b4);
+    --notice: light-dark(#ffe9a3, #4d3f0c);
+    --error: light-dark(#b3261e, #f2b8b5);
+    --error-ground: light-dark(#fce8e6, #4a1c19);
+    --saved-ground: light-dark(#c9f0e0, #173c30);
+    --radius: 1rem;
+    --round: 1.75rem;
+    --pill: 1rem;
+    --circle: 1rem;
+    --lift: 1.75rem;
+    --panel: var(--card);
+    --panel-space: 1.25rem;
+    --card-edge: 0 solid;
+    --shadow: none;
+    --chart: area;
+    --chart-rise: -1;
+    --chart-far: transparent;
+    --chart-near: light-dark(#ff8063, #a3452f);
+    --chart-line: light-dark(#1d1b3a, #ffd23f);
+    --chart-point: light-dark(#ffffff, #131225);
+    --chart-label: light-dark(#1d1b3a, #ffffff);
+    --chart-value: light-dark(#1d1b3a, #ffffff);
+  }
+
+  /* Color fields: every area and every category has its color. */
+  [data-theme="colors"] :is([data-page="account"], [data-page="new-account"], [data-page="transaction"]) {
+    --hero: light-dark(#86c9f7, #153f5c);
+  }
+
+  [data-theme="colors"] [data-page="month"] {
+    --hero: light-dark(#cdbcff, #3d3269);
+  }
+
+  [data-theme="colors"] :is([data-page="categories"], [data-page="category"], [data-page="new-category"]) {
+    --hero: light-dark(#6fd3ac, #124b38);
+  }
+
+  [data-theme="colors"] :is([data-page="rates"], [data-page="rate"]) {
+    --hero: light-dark(#f7a6cf, #5c2845);
+  }
+
+  [data-theme="colors"]
+    :is([data-page="settings"], [data-page="space"], [data-page="new-space"], [data-page="more"]) {
+    --hero: light-dark(#86c9f7, #153f5c);
+  }
+
+  [data-theme="colors"] [data-page="entry"] {
+    --hero: light-dark(#ffb7a3, #69301f);
+  }
+
+  [data-theme="colors"] [data-color="0"] {
+    --category: light-dark(#3a3691, #8f8aff);
+    --on-category: light-dark(#ffffff, #1d1b3a);
+  }
+
+  [data-theme="colors"] [data-color="1"] {
+    --category: #ff8063;
+    --on-category: #1d1b3a;
+  }
+
+  [data-theme="colors"] [data-color="2"] {
+    --category: #86c9f7;
+    --on-category: #1d1b3a;
+  }
+
+  [data-theme="colors"] [data-color="3"] {
+    --category: #6fd3ac;
+    --on-category: #1d1b3a;
+  }
+
+  [data-theme="colors"] [data-color="4"] {
+    --category: #f7a6cf;
+    --on-category: #1d1b3a;
+  }
+
+  [data-theme="colors"] [data-color="5"] {
+    --category: #cdbcff;
+    --on-category: #1d1b3a;
+  }
+
+  [data-theme="colors"] [data-color="6"] {
+    --category: #ffb52e;
+    --on-category: #1d1b3a;
   }
 }
 
@@ -118,7 +390,8 @@
   .figure,
   #top strong {
     font-family: var(--display);
-    font-weight: 500;
+    font-weight: var(--display-weight);
+    letter-spacing: var(--display-spacing);
     line-height: 1.15;
   }
 
@@ -156,7 +429,7 @@
     width: 100%;
     min-height: 3rem;
     padding: 0 0.875rem;
-    border: 1px solid var(--field);
+    border: var(--edge) solid var(--field);
     border-radius: var(--radius);
     font: 1rem / 1.2 var(--font);
     color: var(--text);
@@ -171,8 +444,8 @@
     justify-content: center;
     min-height: 3rem;
     padding: 0.5rem 1.375rem;
-    border: 1px solid transparent;
-    border-radius: 1.5rem;
+    border: var(--edge) solid transparent;
+    border-radius: var(--pill);
     font: 600 1rem / 1.2 var(--font);
     color: var(--on-chosen);
     background: var(--chosen);
@@ -253,8 +526,9 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.75rem 1.25rem;
-    color: var(--on-hero);
-    background: var(--hero);
+    border-bottom: var(--hero-edge);
+    color: var(--on-side);
+    background: var(--side);
   }
 
   #top strong {
@@ -273,16 +547,16 @@
     width: auto;
     max-width: 12rem;
     min-height: 2.75rem;
-    border-color: var(--hero-line);
-    border-radius: 1.375rem;
+    border-color: var(--side-line);
+    border-radius: var(--pill);
     color: inherit;
-    background-color: var(--hero);
+    background-color: var(--side);
   }
 
   #top :focus-visible,
   .hero :focus-visible,
   #side nav :focus-visible {
-    outline-color: var(--accent);
+    outline-color: currentColor;
   }
 
   /* Wide screens have the navigation and the accounts beside the pages. */
@@ -301,7 +575,7 @@
     align-items: center;
     padding: 0.375rem 0.25rem max(0.375rem, env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
-    background: var(--card);
+    background: var(--nav);
   }
 
   #navigation[hidden] {
@@ -314,20 +588,20 @@
     justify-content: center;
     min-height: 3.25rem;
     font-size: 0.8125rem;
-    color: var(--soft);
+    color: var(--on-nav);
     text-decoration: none;
   }
 
   #navigation a[aria-current="page"] {
     font-weight: 700;
-    color: var(--link);
+    color: var(--nav-current);
   }
 
   #navigation .record .icon {
     width: 2.25rem;
     height: 2.25rem;
     padding: 0.375rem;
-    border-radius: 50%;
+    border-radius: var(--circle);
     color: var(--on-accent);
     background: var(--accent);
     margin-block: -0.375rem -0.125rem;
@@ -341,6 +615,7 @@
   .hero {
     position: relative;
     padding: 0.5rem 1.25rem 1.5rem;
+    border-bottom: var(--hero-edge);
     color: var(--on-hero);
     background: var(--hero);
   }
@@ -350,8 +625,8 @@
   }
 
   .hero .button {
-    color: var(--on-accent);
-    background: var(--accent);
+    color: var(--hero);
+    background: var(--hero-accent);
   }
 
   .hero p {
@@ -389,6 +664,12 @@
     gap: 2rem 3.5rem;
   }
 
+  .columns > :not(:empty) {
+    padding: var(--panel-space);
+    border-radius: var(--round);
+    background: var(--panel);
+  }
+
   .heading {
     display: flex;
     flex-wrap: wrap;
@@ -399,12 +680,12 @@
 
   /* Forms lie on the band like a sheet of paper. */
   .hero:has(+ .sheet) {
-    padding-bottom: 3.25rem;
+    padding-bottom: calc(1.5rem + var(--lift));
   }
 
   .sheet {
     position: relative;
-    margin-top: -1.75rem;
+    margin-top: calc(-1 * var(--lift));
     border-radius: var(--round) var(--round) 0 0;
     background: var(--ground);
   }
@@ -412,8 +693,8 @@
   #early {
     padding: 0.375rem 1.25rem;
     font-size: 0.8125rem;
-    color: var(--on-hero);
-    background: var(--hero-far);
+    color: var(--on-strip);
+    background: var(--strip);
   }
 
   #status {
@@ -470,6 +751,7 @@
 
   main > [data-view]:not([data-view="signed_in"]) {
     padding: 1.5rem;
+    border: var(--card-edge);
     border-radius: var(--round);
     background: var(--card);
     box-shadow: var(--shadow);
@@ -526,9 +808,9 @@
     min-height: 4.25rem;
     padding: 0;
     border-width: 0 0 3px;
-    border-color: var(--accent);
+    border-color: var(--chosen);
     border-radius: 0;
-    font: 500 3rem / 1.1 var(--display);
+    font: var(--display-weight) 3rem / 1.1 var(--display);
     text-align: center;
     background: none;
   }
@@ -544,7 +826,7 @@
     font-size: 1.75rem;
   }
 
-  #kind-field {
+  .segments {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
@@ -553,20 +835,20 @@
     background: var(--tint);
   }
 
-  #kind-field label {
+  .segments label {
     position: relative;
     flex: 1 1 auto;
     place-items: center;
     align-content: center;
     min-height: 2.75rem;
     padding: 0 0.75rem;
-    border-radius: 1.5rem;
+    border-radius: var(--pill);
     font-size: 0.9375rem;
     color: var(--text);
   }
 
   /* Covers its label, so that the whole label can be pressed */
-  #kind-field input {
+  .segments input {
     position: absolute;
     inset: 0;
     height: 100%;
@@ -576,15 +858,69 @@
     cursor: pointer;
   }
 
-  #kind-field label:has(:checked) {
+  .segments label:has(:checked) {
     font-weight: 600;
     color: var(--on-chosen);
     background: var(--chosen);
   }
 
-  #kind-field label:has(:focus-visible) {
+  .segments label:has(:focus-visible) {
     outline: 3px solid var(--link);
     outline-offset: 2px;
+  }
+
+  /* Each theme shows itself: its side, its title band and its type. */
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
+    gap: 0.75rem;
+  }
+
+  .themes legend {
+    margin-bottom: 0.25rem;
+  }
+
+  .themes label {
+    position: relative;
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--field);
+    border-radius: var(--radius);
+    font: 600 1rem / 1.3 var(--display);
+    color: var(--text);
+    background: var(--ground);
+  }
+
+  .themes label span {
+    padding: 0.625rem 0.75rem;
+  }
+
+  .themes .example {
+    height: 5rem;
+    background:
+      linear-gradient(var(--side) 0 0) no-repeat 0 0 / 26% 100%,
+      linear-gradient(var(--hero-accent) 0 0) no-repeat 48% 1.125rem / 34% 0.5rem,
+      linear-gradient(var(--bar) 0 0) no-repeat 62% 3.75rem / 44% 0.5rem,
+      linear-gradient(var(--hero) 0 0) no-repeat 0 0 / 100% 2.75rem,
+      var(--ground);
+  }
+
+  .themes label:has(:checked) {
+    outline: 3px solid var(--link);
+    outline-offset: 2px;
+  }
+
+  .themes label:has(:focus-visible) {
+    outline-width: 5px;
+  }
+
+  .themes input {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
   }
 
   .quick span {
@@ -598,8 +934,8 @@
     padding: 0.375rem 0.875rem;
     font-size: 0.9375rem;
     font-weight: 500;
-    color: var(--text);
-    background: var(--tint);
+    color: var(--on-category, var(--text));
+    background: var(--category, var(--tint));
   }
 
   .quick button[aria-pressed="true"] {
@@ -700,7 +1036,7 @@
     width: 2.625rem;
     height: 2.625rem;
     padding: 0.625rem;
-    border-radius: 50%;
+    border-radius: var(--circle);
     color: var(--link);
     background: var(--tint);
   }
@@ -797,7 +1133,7 @@
   }
 
   .sums dd {
-    font: 500 1.375rem / 1.2 var(--display);
+    font: var(--display-weight) 1.375rem / 1.2 var(--display);
     overflow-wrap: normal;
   }
 
@@ -813,7 +1149,7 @@
 
   .hero .sums .net dd {
     font-size: 2.5rem;
-    color: var(--accent);
+    color: var(--hero-accent);
   }
 
   .pager {
@@ -829,8 +1165,8 @@
     flex: none;
     justify-content: center;
     width: 2.75rem;
-    border: 1px solid var(--hero-line);
-    border-radius: 50%;
+    border: var(--edge) solid var(--hero-line);
+    border-radius: var(--circle);
   }
 
   #month,
@@ -852,9 +1188,9 @@
 
   .bars .bar {
     grid-column: 1 / -1;
-    height: 0.5rem;
-    border-radius: 0.25rem;
-    background: linear-gradient(var(--bar) 0 0) no-repeat var(--tint);
+    height: var(--bar-height);
+    border-radius: min(var(--radius), 0.5rem);
+    background: linear-gradient(var(--category, var(--bar)) 0 0) no-repeat var(--tint);
     background-size: var(--share) 100%;
   }
 
@@ -879,7 +1215,7 @@
   /* Filled from below, so the value stands on the top of every column */
   .compare .bar {
     width: 100%;
-    border-radius: 0.375rem;
+    border-radius: min(var(--radius), 0.375rem);
     background: linear-gradient(var(--bar-quiet) 0 0) no-repeat bottom;
     background-size: 100% max(var(--share), 2px);
   }
@@ -889,7 +1225,7 @@
   }
 
   .compare [aria-current] .bar {
-    background-image: linear-gradient(var(--accent) 0 0);
+    background-image: linear-gradient(var(--bar-current) 0 0);
   }
 
   .mountains {
@@ -904,43 +1240,48 @@
   .scenic .mountains {
     width: calc(100% + 2.5rem);
     height: 13rem;
-    margin: -1.75rem -1.25rem 0;
+    margin: calc(var(--chart-rise) * 1.75rem) -1.25rem 0;
   }
 
   .mountains .far {
-    fill: var(--hero-far);
+    fill: var(--chart-far);
   }
 
   .mountains .near {
-    fill: var(--ground);
+    fill: var(--chart-near);
   }
 
   .mountains .line {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--chart-line);
     stroke-width: 4;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
   .mountains .point {
-    fill: var(--ground);
+    fill: var(--chart-point);
     stroke: var(--hero);
     stroke-width: 3;
   }
 
   .mountains .point.last {
-    fill: var(--accent);
+    fill: var(--chart-line);
   }
 
   .mountains .label {
     font-size: 0.8125rem;
-    fill: var(--soft);
+    fill: var(--chart-label);
   }
 
   .mountains .label.last {
     font-weight: 700;
-    fill: var(--text);
+    fill: var(--chart-value);
+  }
+
+  /* Only color fields draw these, before signing in. */
+  .mountains .field {
+    fill: var(--category);
   }
 
   #worth > * {
@@ -950,7 +1291,7 @@
   #worth-change,
   #worth-incomplete {
     font-weight: 500;
-    color: var(--accent);
+    color: var(--hero-accent);
   }
 }
 
@@ -967,12 +1308,13 @@
       height: 100dvh;
       padding: 0.75rem 1.25rem 1.5rem;
       overflow-y: auto;
-      color: var(--on-hero);
-      background: var(--hero);
-      border-inline-end: 1px solid var(--hero-far);
+      color: var(--on-side);
+      background: var(--side);
+      border-inline-end: 1px solid var(--side-line);
     }
 
     [data-state="signed_in"] #top {
+      border: 0;
       padding: 0.5rem 0 1rem;
     }
 
@@ -1003,15 +1345,15 @@
       justify-content: start;
       min-height: 2.75rem;
       padding: 0 0.875rem;
-      border-radius: 1.375rem;
+      border-radius: var(--pill);
       font-size: 1rem;
-      color: var(--on-hero);
+      color: var(--on-side);
     }
 
     #navigation a[aria-current="page"] {
       font-weight: 600;
-      color: inherit;
-      background: var(--hero-far);
+      color: var(--on-side-current);
+      background: var(--side-current);
     }
 
     #navigation .record {
@@ -1019,7 +1361,7 @@
       justify-content: center;
       min-height: 3rem;
       margin-bottom: 0.75rem;
-      border-radius: 1.5rem;
+      border-radius: var(--pill);
       font-weight: 600;
       color: var(--on-accent);
       background: var(--accent);
@@ -1046,7 +1388,7 @@
     #side-accounts p {
       padding: 0 0.875rem 0.25rem;
       font: 0.875rem / 1.45 var(--font);
-      color: var(--on-hero-soft);
+      color: var(--side-soft);
     }
 
     #side-accounts ul {
@@ -1070,7 +1412,8 @@
 
     #side-accounts a:hover,
     #side-accounts a[aria-current="page"] {
-      background: var(--hero-far);
+      color: var(--on-side-current);
+      background: var(--side-current);
     }
 
     #side-accounts .amount {
@@ -1080,7 +1423,7 @@
     #side-accounts p {
       margin-top: 0.5rem;
       padding-top: 0.75rem;
-      border-top: 1px solid var(--hero-line);
+      border-top: 1px solid var(--side-line);
       border-radius: 0;
       font-weight: 600;
     }
@@ -1094,7 +1437,7 @@
     }
 
     .hero:has(+ .sheet) {
-      padding-bottom: 3rem;
+      padding-bottom: calc(1.25rem + var(--lift));
     }
 
     .scenic {
@@ -1104,7 +1447,7 @@
     .scenic .mountains {
       width: calc(100% + 5rem);
       height: 18rem;
-      margin: -4.5rem -2.5rem 0;
+      margin: calc(var(--chart-rise) * 4.5rem) -2.5rem 0;
     }
 
     #early {
@@ -1122,6 +1465,7 @@
 
     .columns {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
     }
 
     .columns > :only-child {
@@ -1130,7 +1474,8 @@
 
     .sheet {
       width: 39rem;
-      margin: -1.75rem 0 2rem 2.5rem;
+      margin: calc(0.75rem - var(--lift) * 1.43) 0 2rem 2.5rem;
+      border: var(--card-edge);
       border-radius: var(--round);
       background: var(--card);
       box-shadow: var(--shadow);

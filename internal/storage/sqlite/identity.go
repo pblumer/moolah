@@ -102,8 +102,8 @@ func (s *Store) CreatePerson(ctx context.Context, by string, p identity.Person, 
 }
 
 func (s *Store) PersonByLogin(ctx context.Context, loginName string) (p identity.Person, err error) {
-	err = s.db.QueryRowContext(ctx, "SELECT id, login_name, password_hash, locale, time_zone FROM person WHERE login_name = ?", loginName).
-		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone)
+	err = s.db.QueryRowContext(ctx, "SELECT id, login_name, password_hash, locale, time_zone, theme, scheme FROM person WHERE login_name = ?", loginName).
+		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &p.Appearance.Theme, &p.Appearance.Scheme)
 	return p, notFound(err)
 }
 
@@ -126,9 +126,11 @@ func insertSession(ctx context.Context, tx *sql.Tx, s identity.Session) error {
 func (s *Store) SessionByToken(ctx context.Context, t identity.TokenHash) (identity.Session, identity.Person, error) {
 	var p identity.Person
 	var created, seen, until string
-	err := s.db.QueryRowContext(ctx, `SELECT p.id, p.login_name, p.password_hash, p.locale, p.time_zone, s.created_at, s.last_seen_at, s.expires_at
+	err := s.db.QueryRowContext(ctx, `SELECT p.id, p.login_name, p.password_hash, p.locale, p.time_zone, p.theme, p.scheme,
+		s.created_at, s.last_seen_at, s.expires_at
 		FROM session s JOIN person p ON p.id = s.person_id WHERE s.token_hash = ?`, t[:]).
-		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &created, &seen, &until)
+		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &p.Appearance.Theme, &p.Appearance.Scheme,
+			&created, &seen, &until)
 	if err != nil {
 		return identity.Session{}, identity.Person{}, notFound(err)
 	}
@@ -187,6 +189,13 @@ func (s *Store) SaveSettings(ctx context.Context, personID string, chosen settin
 			return err
 		}
 		return saveDefaults(ctx, tx, chosen)
+	})
+}
+
+func (s *Store) SaveAppearance(ctx context.Context, personID string, chosen settings.Appearance) error {
+	return s.change(ctx, personID, "appearance.changed", "success", func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "UPDATE person SET theme = ?, scheme = ? WHERE id = ?", chosen.Theme, chosen.Scheme, personID)
+		return err
 	})
 }
 

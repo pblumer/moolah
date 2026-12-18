@@ -28,7 +28,7 @@ import {
   today,
   translated,
 } from "./content.ts";
-import { accountName, categoryName, loadNames, type Names, noNames } from "./names.ts";
+import { accountName, categoryColor, categoryName, loadNames, type Names, noNames } from "./names.ts";
 import { attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage, visit } from "./pages.ts";
 import { currentSpace, onForget, openInSpace, otherSpaces, spaceName } from "./spaces.ts";
@@ -234,6 +234,7 @@ function offerFrequent(select: HTMLSelectElement, options: readonly HTMLOptionEl
       const button = text("button", option.text) as HTMLButtonElement;
       button.type = "button";
       button.value = option.value;
+      button.dataset["color"] = categoryColor(names, option.value);
       button.addEventListener("click", () => {
         select.value = option.value;
         markChosen(select);

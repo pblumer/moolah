@@ -1,5 +1,6 @@
 import { describeAccounts } from "./accounts.ts";
 import { ApiError, api, type Owner, type State } from "./api.ts";
+import { useAppearance } from "./appearance.ts";
 import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts";
 import { isLocale, type Locale, type Messages, negotiate } from "./i18n.ts";
 import "./month.ts";
@@ -116,6 +117,7 @@ async function show(state: State): Promise<void> {
     confirmation = "";
     recoveryKey.textContent = "";
     if (isLocale(state.person?.locale)) await useLocale(state.person.locale);
+    if (state.person) useAppearance(state.person);
     const settings = await api.settings();
     const suggested = suggest();
     setChoices(settingsForm, {

@@ -51,6 +51,7 @@ func (e RateError) Error() string { return "too many attempts" }
 type Person struct {
 	ID, LoginName, PasswordHash string
 	Locale, TimeZone            string
+	Appearance                  settings.Appearance
 }
 
 // TokenHash is what the store knows of a session token.
@@ -83,6 +84,7 @@ type Store interface {
 	// Settings returns zero values for instance defaults nobody chose yet.
 	Settings(ctx context.Context, personID string) (settings.Settings, error)
 	SaveSettings(ctx context.Context, personID string, chosen settings.Settings) error
+	SaveAppearance(ctx context.Context, personID string, chosen settings.Appearance) error
 	AuditRefusedSignIn(ctx context.Context) error
 }
 
@@ -202,6 +204,7 @@ func (o Owner) prepare() (Person, space.Space, error) {
 	return Person{
 		ID: uuid.NewV7().String(), LoginName: name, PasswordHash: hashPassword(o.Password),
 		Locale: o.Settings.Locale, TimeZone: o.Settings.TimeZone,
+		Appearance: settings.Appearance{Theme: settings.Themes[0], Scheme: settings.Schemes[0]},
 	}, first, nil
 }
 
@@ -217,6 +220,14 @@ func (s *Service) SaveSettings(ctx context.Context, p Person, chosen settings.Se
 		return err
 	}
 	return s.store.SaveSettings(ctx, p.ID, chosen)
+}
+
+// SaveAppearance changes how the interface looks for this person only.
+func (s *Service) SaveAppearance(ctx context.Context, p Person, chosen settings.Appearance) error {
+	if err := chosen.Validate(); err != nil {
+		return err
+	}
+	return s.store.SaveAppearance(ctx, p.ID, chosen)
 }
 
 // SignIn checks a password and starts a session. The previous token of the

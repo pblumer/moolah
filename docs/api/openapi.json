@@ -402,6 +402,39 @@
         }
       }
     },
+    "/api/v1/appearance": {
+      "put": {
+        "summary": "Choose how the interface looks for the person",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Appearance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Appearance"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/spaces": {
       "get": {
         "summary": "Spaces of the person",
@@ -1943,6 +1976,31 @@
           }
         }
       },
+      "Appearance": {
+        "type": "object",
+        "required": [
+          "theme",
+          "scheme"
+        ],
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": [
+              "mountains",
+              "ledger",
+              "colors"
+            ]
+          },
+          "scheme": {
+            "type": "string",
+            "enum": [
+              "device",
+              "light",
+              "dark"
+            ]
+          }
+        }
+      },
       "State": {
         "type": "object",
         "required": [
@@ -1964,7 +2022,9 @@
             "required": [
               "id",
               "login_name",
-              "locale"
+              "locale",
+              "theme",
+              "scheme"
             ],
             "properties": {
               "id": {
@@ -1975,6 +2035,22 @@
               },
               "locale": {
                 "type": "string"
+              },
+              "theme": {
+                "type": "string",
+                "enum": [
+                  "mountains",
+                  "ledger",
+                  "colors"
+                ]
+              },
+              "scheme": {
+                "type": "string",
+                "enum": [
+                  "device",
+                  "light",
+                  "dark"
+                ]
               }
             }
           },

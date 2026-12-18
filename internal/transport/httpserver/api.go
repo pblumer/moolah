@@ -58,6 +58,7 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.public("POST /api/v1/owner", a.createOwner)
 	a.private("GET /api/v1/settings", a.settings)
 	a.private("PUT /api/v1/settings", a.saveSettings)
+	a.private("PUT /api/v1/appearance", a.saveAppearance)
 	a.private("GET /api/v1/spaces", a.listSpaces)
 	a.private("POST /api/v1/spaces", a.createSpace)
 	a.space("GET /api/v1/spaces/{space}", space.View, a.getSpace)
@@ -162,6 +163,7 @@ type personView struct {
 	ID        string `json:"id"`
 	LoginName string `json:"login_name"`
 	Locale    string `json:"locale"`
+	settings.Appearance
 }
 
 type stateView struct {
@@ -172,7 +174,7 @@ type stateView struct {
 }
 
 func signedInView(p identity.Person) stateView {
-	return stateView{State: "signed_in", Person: &personView{p.ID, p.LoginName, p.Locale}}
+	return stateView{State: "signed_in", Person: &personView{p.ID, p.LoginName, p.Locale, p.Appearance}}
 }
 
 // state tells the page what to show. It is public and reveals nothing else.
@@ -319,6 +321,18 @@ func (a *api) settings(w http.ResponseWriter, r *http.Request, c caller) {
 		return
 	}
 	reply(w, http.StatusOK, current)
+}
+
+func (a *api) saveAppearance(w http.ResponseWriter, r *http.Request, c caller) {
+	var in settings.Appearance
+	if !a.read(w, r, &in) {
+		return
+	}
+	if err := c.identity.SaveAppearance(r.Context(), c.person, in); err != nil {
+		a.fail(w, err)
+		return
+	}
+	reply(w, http.StatusOK, in)
 }
 
 func (a *api) saveSettings(w http.ResponseWriter, r *http.Request, c caller) {
