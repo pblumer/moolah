@@ -115,7 +115,7 @@ Acceptance: an automated browser test completes setup in English and German, res
 
 ## Concept questions to settle before M1
 
-These do not block M0.
+These did not block M0. The product owner accepted all three proposals on 2026-12-18; see the [M1 plan](m1-plan.md).
 
 1. **Movements between private and shared spaces.** Cross-space postings are forbidden, yet paying into a household account is routine. Proposal: an ADR for paired entries, one per space, each balanced against a clearing account and linked without revealing the other side's details.
 2. **Recategorization.** Changing a category on a posted entry requires reversal and rebooking. Proposal: review categories in import staging before posting, and group corrections in the user-facing history.

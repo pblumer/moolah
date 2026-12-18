@@ -18,6 +18,7 @@ A user can download one packaged binary, initialize their private finance space,
 - **Exit gate**: native local binary can initialize a fresh data directory and serve original UI without Node, Docker or DB service; restart preserves data; tests and release build verified. No real financial import before appropriate privacy protections.
 
 ### M1 — Financial spaces and ledger (V0.2)
+Plan: [M1 plan](m1-plan.md), proposed.
 - [ ] Financial spaces, membership policy, personal/shared visibility and account lifecycle.
 - [ ] Account types, exact amount currency/scale, chart of accounts and journal/postings storage, typed domain commands.
 - [ ] Resolve FX/valuation convention via ADR; implement multi-currency bookkeeping and reporting with explicit missing-rate handling (initially manual rates if needed).
@@ -30,7 +31,7 @@ A user can download one packaged binary, initialize their private finance space,
 - [ ] Provider-specific adapters for PostFinance, Migros Bank, UBS, Viseca; prioritize available verified CSV/XML and Viseca text PDF. Document supported variants and reject unsupported scans safely.
 - [ ] Local controlled PDF text parser feasibility spike compatible with single binary (no mandatory OCR tool); derive fixture coverage and clear supported-version report.
 - [ ] Source/retention settings, protected original document storage, idempotency and duplicate review; match transfers and card settlements, reconciliation report with closing balances.
-- [ ] Rule engine, inbox, user-reviewed corrections and local statistical baseline; optional AI provider contract with explicit opt-in/redaction and validated suggestions, only after privacy design gate.
+- [ ] Rule engine, inbox, user-reviewed corrections and local statistical baseline. Optional AI follows in M5 (product owner, 2026-12-18).
 - **Exit gate**: synthetic plus irreversibly anonymized fixture profiles for each advertised provider; repeated/overlapping inputs do not double-count; ambiguous rows surfaced; known opening/closing balances reconcile or flagged. Bank passwords and real statements never committed or uploaded to external AI.
 
 ### M3 — Budgeting (V0.4)
