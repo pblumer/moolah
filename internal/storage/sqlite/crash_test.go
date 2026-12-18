@@ -150,7 +150,7 @@ func TestKillDuringMigration(t *testing.T) {
 		var copies, big int
 		_ = s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name='copy'").Scan(&copies)
 		_ = s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name LIKE 'big%'").Scan(&big)
-		steps := len(applied) - 1
+		steps := len(applied) - (len(withSlowStep(t)) - 1)
 		if big != 0 || copies != steps || done > steps {
 			t.Fatalf("half a migration: applied=%d copy=%d big=%d done=%d", steps, copies, big, done)
 		}

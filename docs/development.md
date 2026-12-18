@@ -1,6 +1,6 @@
 # Development
 
-Status: M0.3. The program has an encrypted data directory with backup and restore, but no sign-in and no finance features. Do not enter or import real financial data.
+Status: M0.4. The program has an encrypted data directory with backup and restore, and password sign-in, but no finance features. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -25,6 +25,7 @@ The server accepts loopback connections only, and there is no option to change t
 ## Structure
 
 - `cmd/moolah`: command line.
+- `internal/identity`: people, passwords, sessions and limits on guessing.
 - `internal/vault`: passphrase, recovery key and encryption of keys and backups.
 - `internal/storage/sqlite`: encrypted database and migrations.
 - `internal/instance`: data directory, setup, backup and restore.
@@ -33,7 +34,7 @@ The server accepts loopback connections only, and there is no option to change t
 - `web`: TypeScript, styles and the `en`/`de` catalogs. `web/dist` is generated and embedded.
 - `test/smoke`: tests a finished executable.
 
-Development-only npm packages are TypeScript, Biome (lint and format) and the Node.js type definitions. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, and `golang.org/x/sys` and `x/term`.
+Development-only npm packages are TypeScript, Biome (lint and format) and the Node.js type definitions. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`.
 
 ## Data directory
 
@@ -58,6 +59,18 @@ moolah passphrase --recovery  # set a new one after forgetting it
 - Without a terminal, use `--passphrase-file`, `--new-passphrase-file` and `--recovery-key-file`. These files must be readable by you only and are as sensitive as the data. `init` without a terminal prints the recovery key to standard output, where logs may capture it.
 - Before a schema change the program writes a backup to `backups/` in the data directory. It does not delete old ones.
 - On Windows, the program relies on the access rights of your user profile and does not check them.
+
+## Sign-in
+
+On the first start after `init`, the program shows a link for creating the owner. It works once and for 30 minutes; restart the program to get a new one. If standard output is not a terminal, the link is in the file `setup-link` in the data directory.
+
+```sh
+moolah password --login anna   # set a new password after forgetting it; asks for the passphrase
+```
+
+The passphrase unlocks the data when the program starts. The password identifies a person in the browser. See [ADR-0008](adr/0008-authentication.md) for sessions, limits and known risks.
+
+In `internal/transport/httpserver/api.go`, register a route with `private` unless strangers may use it. A test compares the public routes with a fixed list.
 
 ## Migrations
 

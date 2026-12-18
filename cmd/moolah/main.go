@@ -10,6 +10,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	"golang.org/x/term"
+
 	"github.com/pblumer/moolah/internal/branding"
 	"github.com/pblumer/moolah/internal/buildinfo"
 	"github.com/pblumer/moolah/internal/instance"
@@ -23,6 +25,7 @@ Commands:
   backup      write an encrypted backup to a new file
   restore     create a data directory from a backup
   passphrase  change the passphrase, or reset it with the recovery key
+  password    set a new sign-in password for a person
   version     show the version
 
 Use "%[1]s COMMAND -h" for the options of a command.
@@ -34,13 +37,15 @@ var errUsage = errors.New("invalid usage")
 type app struct {
 	stdout, stderr io.Writer
 	ask            prompter
+	visible        bool // stdout is a terminal, so secrets do not end in a log
 }
 
 func main() {
 	instance.RestrictFileModes()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	a := app{stdout: os.Stdout, stderr: os.Stderr, ask: newTerminal(os.Stdin, os.Stderr)}
+	a := app{stdout: os.Stdout, stderr: os.Stderr, ask: newTerminal(os.Stdin, os.Stderr),
+		visible: term.IsTerminal(int(os.Stdout.Fd()))}
 	switch err := a.run(ctx, os.Args[1:]); {
 	case err == nil:
 	case errors.Is(err, errUsage):
@@ -67,6 +72,8 @@ func (a app) run(ctx context.Context, args []string) error {
 		return a.restore(ctx, args)
 	case "passphrase":
 		return a.passphrase(args)
+	case "password":
+		return a.password(ctx, args)
 	case "version":
 		a.printf("%s %s\n", branding.Name, buildinfo.String())
 		return nil

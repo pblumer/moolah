@@ -1,6 +1,6 @@
 # M0 implementation plan
 
-Status: approved by the product owner on 2026-12-18. ADR-0007 is accepted; ADR-0008 still needs its own decision. Scope is work package M0 of the [beta program](beta-program.md); accepted ADRs remain binding.
+Status: approved by the product owner on 2026-12-18. ADR-0007 and ADR-0008 are accepted. Scope is work package M0 of the [beta program](beta-program.md); accepted ADRs remain binding.
 
 ## Outcome
 
@@ -68,7 +68,7 @@ Acceptance: fresh start, restart, interrupted migration, changed checksum, newer
 
 ### M0.4 - Authentication and bootstrap
 
-ADR-0008 compares password hashing (Argon2id) with passkeys. Recommendation to review: password first, passkeys later, because passkeys depend on a stable secure origin, which self-hosted access by IP address does not provide.
+Decided in [ADR-0008](../adr/0008-authentication.md): password first, passkeys later.
 
 - Single-use, expiring bootstrap token shown only to the launching user and never written to logs.
 - Server-side sessions with hashed tokens, `HttpOnly` and `SameSite` cookies, idle and absolute expiry, rotation at login, and revocation.
@@ -109,7 +109,7 @@ Acceptance: an automated browser test completes setup in English and German, res
 | Decided 2026-12-18 | License variant | `AGPL-3.0-only` |
 | Decided 2026-12-18 | Passphrase at every start | Yes; OS credential store may follow as opt-in |
 | Decided 2026-12-18 | Passphrase and recovery key both lost | Data is unrecoverable, stated clearly during setup |
-| ADR-0008 | Password or passkey first | Password first |
+| Decided 2026-12-18 | Password or passkey first | Password first |
 
 ## Concept questions to settle before M1
 

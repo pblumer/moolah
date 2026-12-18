@@ -146,11 +146,7 @@ func (s *Store) InstanceID(ctx context.Context) (string, error) {
 
 // AuditSystem records an action of the program itself.
 func (s *Store) AuditSystem(ctx context.Context, action string) error {
-	_, err := s.db.ExecContext(ctx,
-		"INSERT INTO audit_event (id, occurred_at, actor_kind, action, outcome) VALUES (?, ?, 'system', ?, 'success')",
-		uuid.NewV7().String(), now(), action)
-	return err
+	return s.change(ctx, "", action, "success", func(*sql.Tx) error { return nil })
 }
 
-// now has a fixed width, so that text order is time order.
-func now() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }
+func now() string { return stamp(time.Now()) }

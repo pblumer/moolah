@@ -7,6 +7,7 @@
 //	instance/keys.json key data, see package vault
 //	instance/data.db   encrypted database
 //	backups/           backups made before a schema change
+//	setup-link         address for creating the owner, only while it is needed
 //
 // A new instance is prepared in .setup and appears through one rename, so an
 // interrupted setup or restore never leaves a half-finished instance.
@@ -32,6 +33,7 @@ const (
 	instanceName = "instance"
 	setupName    = ".setup"
 	backupsName  = "backups"
+	linkName     = "setup-link"
 	keysName     = "keys.json"
 	databaseName = "data.db"
 )
@@ -104,7 +106,7 @@ func Acquire(path string) (*Dir, error) {
 	}
 	for _, e := range entries {
 		switch e.Name() {
-		case lockName, instanceName, setupName, backupsName:
+		case lockName, instanceName, setupName, backupsName, linkName:
 		default:
 			return nil, fmt.Errorf("%s: %w", path, ErrNotEmpty)
 		}
@@ -218,8 +220,29 @@ func (d *Dir) Open(ctx context.Context, passphrase string) (*Instance, error) {
 	return i, nil
 }
 
+// WriteSetupLink stores the address for creating the owner in a private file
+// and returns its path.
+func (i *Instance) WriteSetupLink(link string) (string, error) {
+	path := i.dir.file(linkName)
+	if err := removeIfExists(path); err != nil {
+		return "", err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return "", err
+	}
+	_, err = f.WriteString(link + "\n")
+	return path, errors.Join(err, f.Close())
+}
+
+// RemoveSetupLink removes that file if it exists.
+func (i *Instance) RemoveSetupLink() error { return removeIfExists(i.dir.file(linkName)) }
+
 // Close closes the database. The directory stays locked.
 func (i *Instance) Close() error { return i.store.Close() }
+
+// Store gives the application access to the data.
+func (i *Instance) Store() *sqlite.Store { return i.store }
 
 // ID returns the stable identity of the instance.
 func (i *Instance) ID(ctx context.Context) (string, error) { return i.store.InstanceID(ctx) }

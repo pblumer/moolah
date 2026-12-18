@@ -49,18 +49,22 @@ func (a app) readSecret(file, option, prompt string) (string, error) {
 	return a.ask.secret(prompt)
 }
 
-// newPassphrase asks twice, because a typing error would lock the owner out.
 func (a app) newPassphrase(file, option string) (string, error) {
-	first, err := a.readSecret(file, option, "New passphrase")
+	return a.newSecret(file, option, "passphrase")
+}
+
+// newSecret asks twice, because a typing error would lock the person out.
+func (a app) newSecret(file, option, kind string) (string, error) {
+	first, err := a.readSecret(file, option, "New "+kind)
 	if err != nil || file != "" {
 		return first, err
 	}
-	second, err := a.ask.secret("Repeat the new passphrase")
+	second, err := a.ask.secret("Repeat the new " + kind)
 	if err != nil {
 		return "", err
 	}
 	if first != second {
-		return "", errors.New("the passphrases differ")
+		return "", errors.New("the two entries differ")
 	}
 	return first, nil
 }

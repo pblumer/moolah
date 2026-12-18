@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -93,6 +94,48 @@ func stop(t *testing.T, cmd *exec.Cmd) {
 	}
 }
 
+// browser keeps cookies and sends the headers a page of the instance would.
+type browser struct {
+	t      *testing.T
+	client *http.Client
+	base   string
+}
+
+func newBrowser(t *testing.T, base string) browser {
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return browser{t, &http.Client{Jar: jar}, base}
+}
+
+func (b browser) call(method, path, body string) (int, string) {
+	b.t.Helper()
+	req, err := http.NewRequest(method, b.base+path, strings.NewReader(body))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	req.Header.Set("Origin", b.base)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := b.client.Do(req)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	out, err := io.ReadAll(res.Body)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return res.StatusCode, string(out)
+}
+
+func (b browser) expectState(state string) {
+	b.t.Helper()
+	if status, body := b.call("GET", "/api/v1/session", ""); status != 200 || !strings.Contains(body, `"state":"`+state+`"`) {
+		b.t.Fatalf("state: %d %s, want %s", status, body, state)
+	}
+}
+
 func get(t *testing.T, url, host string) (int, string) {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodGet, url, nil)
@@ -113,6 +156,7 @@ func get(t *testing.T, url, host string) (int, string) {
 }
 
 func TestInterface(t *testing.T) {
+	t.Parallel()
 	data := filepath.Join(t.TempDir(), "data")
 	cmd, base := start(t, "--data-dir", data)
 	if status, _ := get(t, base+"/healthz", ""); status != 200 {
@@ -145,6 +189,7 @@ func TestInterface(t *testing.T) {
 // TestData follows the life of an instance, including a crash and a restore
 // into an empty directory with each of the two secrets.
 func TestData(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	path := func(name string) string { return filepath.Join(root, name) }
 	write := func(name, content string) string {
@@ -186,4 +231,58 @@ func TestData(t *testing.T) {
 	stop(t, cmd)
 	cmd, _ = start(t, "--data-dir", path("r2"), "--passphrase-file", wrong)
 	stop(t, cmd)
+}
+
+// TestSignIn creates the owner with the setup link, which is written to a
+// private file because standard output is not a terminal here.
+func TestSignIn(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	secret := filepath.Join(root, "passphrase")
+	password := filepath.Join(root, "password")
+	for path, content := range map[string]string{secret: passphrase, password: "another password"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data := []string{"--data-dir", filepath.Join(root, "data"), "--passphrase-file", secret}
+	must(t, append([]string{"init"}, data...)...)
+
+	cmd, base := start(t, data...)
+	linkFile := filepath.Join(root, "data", "setup-link")
+	link, err := os.ReadFile(linkFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, token, ok := strings.Cut(strings.TrimSpace(string(link)), "#setup=")
+	if !ok {
+		t.Fatalf("unexpected link %q", link)
+	}
+	b := newBrowser(t, base)
+	b.expectState("needs_owner")
+	if status, body := b.call("POST", "/api/v1/owner",
+		`{"setup_token":"`+token+`","login_name":"Anna","password":"synthetic password"}`); status != 201 {
+		t.Fatalf("create owner: %d %s", status, body)
+	}
+	if _, err := os.Stat(linkFile); !os.IsNotExist(err) {
+		t.Errorf("setup link still there: %v", err)
+	}
+	b.expectState("signed_in")
+	stop(t, cmd)
+
+	must(t, append([]string{"password", "--login", "anna", "--new-password-file", password}, data...)...)
+	cmd, base = start(t, data...)
+	b.base = base // another port; browsers share cookies between ports
+	b.expectState("signed_out")
+	if status, _ := b.call("POST", "/api/v1/session", `{"login_name":"anna","password":"synthetic password"}`); status != 401 {
+		t.Errorf("old password: %d", status)
+	}
+	if status, _ := b.call("POST", "/api/v1/session", `{"login_name":"anna","password":"another password"}`); status != 200 {
+		t.Errorf("new password: %d", status)
+	}
+	_ = cmd.Process.Kill()
+	_ = cmd.Wait()
+	_, base = start(t, data...)
+	b.base = base
+	b.expectState("signed_in") // the session survives a crash
 }

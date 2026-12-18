@@ -1,4 +1,4 @@
-// Package httpserver delivers the embedded UI on the loopback interface.
+// Package httpserver delivers the embedded UI and the API on the loopback interface.
 package httpserver
 
 import (
@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/pblumer/moolah/internal/branding"
+	"github.com/pblumer/moolah/internal/identity"
 )
 
 const (
@@ -46,14 +47,23 @@ func Listen(port int) (net.Listener, error) {
 	return net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 }
 
+// Config says what to serve.
+type Config struct {
+	Assets fs.FS
+	// Identity is nil while the instance has no data.
+	Identity *identity.Service
+	// OnOwnerCreated runs after the first owner was created. Optional.
+	OnOwnerCreated func()
+}
+
 // Serve handles requests until ctx is cancelled, then shuts down gracefully.
-func Serve(ctx context.Context, ln net.Listener, assets fs.FS) error {
+func Serve(ctx context.Context, ln net.Listener, config Config) error {
 	addr, ok := ln.Addr().(*net.TCPAddr)
 	if !ok || !addr.IP.IsLoopback() {
 		_ = ln.Close()
 		return fmt.Errorf("refusing to serve on non-loopback address %s", ln.Addr())
 	}
-	handler, err := NewHandler(assets, addr.Port)
+	handler, err := NewHandler(config, addr.Port)
 	if err != nil {
 		_ = ln.Close()
 		return err
@@ -89,8 +99,10 @@ func Serve(ctx context.Context, ln net.Listener, assets fs.FS) error {
 
 // NewHandler registers one exact route per embedded file, so directories are
 // never listed. The port is needed to validate the Host header.
-func NewHandler(assets fs.FS, port int) (http.Handler, error) {
+func NewHandler(config Config, port int) (http.Handler, error) {
+	assets, hosts := config.Assets, localHosts(port)
 	mux := http.NewServeMux()
+	mux.Handle("/api/", newAPI(config.Identity, hosts, config.OnOwnerCreated))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -121,7 +133,7 @@ func NewHandler(assets fs.FS, port int) (http.Handler, error) {
 		return nil, fmt.Errorf("read embedded frontend: %w", err)
 	}
 
-	return secureHeaders(requireLocalHost(port, http.MaxBytesHandler(mux, maxBodyBytes))), nil
+	return secureHeaders(requireHost(hosts, http.MaxBytesHandler(mux, maxBodyBytes))), nil
 }
 
 func renderIndex(assets fs.FS) ([]byte, error) {
@@ -155,14 +167,19 @@ func staticFile(name string, data []byte) http.Handler {
 	})
 }
 
-// requireLocalHost defeats DNS rebinding: a foreign site that resolves to
-// 127.0.0.1 still sends its own name in the Host header.
-func requireLocalHost(port int, next http.Handler) http.Handler {
+// localHosts lists the names under which a browser may address the instance.
+func localHosts(port int) map[string]bool {
 	p := strconv.Itoa(port)
 	allowed := map[string]bool{"localhost:" + p: true, "127.0.0.1:" + p: true}
 	if port == 80 { // browsers omit the default port
 		allowed["localhost"], allowed["127.0.0.1"] = true, true
 	}
+	return allowed
+}
+
+// requireHost defeats DNS rebinding: a foreign site that resolves to
+// 127.0.0.1 still sends its own name in the Host header.
+func requireHost(allowed map[string]bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !allowed[r.Host] {
 			http.Error(w, "unknown host", http.StatusMisdirectedRequest)
