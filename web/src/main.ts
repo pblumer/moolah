@@ -2,6 +2,8 @@ import { describeAccounts } from "./accounts.ts";
 import { ApiError, api, type Owner, type State } from "./api.ts";
 import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts";
 import { isLocale, type Locale, type Messages, negotiate } from "./i18n.ts";
+import "./month.ts";
+import { mountains } from "./mountains.ts";
 import {
   find,
   onSubmit,
@@ -28,6 +30,7 @@ const settingsForm = find<HTMLFormElement>("#settings");
 const recoveryKey = find<HTMLElement>("#recovery-key");
 const copyButton = find<HTMLButtonElement>("#copy-key");
 const language = find<HTMLSelectElement>("#language");
+mountains(find("#scenery"));
 
 for (const place of document.querySelectorAll(".choices")) {
   place.append(find<HTMLTemplateElement>("#choices").content.cloneNode(true));
@@ -84,10 +87,14 @@ function open(view: string): void {
     element.hidden = element.dataset["view"] !== view;
   }
   // Do not keep secrets in hidden fields.
-  for (const input of document.querySelectorAll("input")) input.value = "";
+  for (const input of document.querySelectorAll("input:not([type=radio])")) {
+    (input as HTMLInputElement).value = "";
+  }
   for (const id of ["#language-choice", "#welcome"]) {
     find<HTMLElement>(id).hidden = view === "signed_in";
   }
+  find<HTMLElement>("#scenery").toggleAttribute("hidden", view === "signed_in");
+  document.body.dataset["state"] = view;
   if (view !== "signed_in") closeSpaces();
   render();
   document.querySelector<HTMLElement>(`form[data-view="${view}"] input`)?.focus();

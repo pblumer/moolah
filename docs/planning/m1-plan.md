@@ -80,6 +80,15 @@ As in ADR-0010: accounts in any supported currency, exchange between own account
 
 Acceptance: property tests for rounding and overflow; a report without a rate is marked as incomplete and never treats it as 1:1.
 
+### Interface - decided on 2026-12-18, before M1.7
+
+All pages share one layout: accounts and a line to record beside the pages on wide screens, navigation at the bottom on phones, buttons for frequent categories, the net worth over six months and a comparison of six months. Each person will choose one of three themes.
+
+1. Layout with the theme "Bergpanorama" for light and dark.
+2. The themes "Kontobuch" and "Farbfelder", and the choice of theme and of light or dark in the settings.
+
+The net worth history and the comparison read several months; M1.7 measures them with many entries.
+
 ### M1.7 - Labels, search and gate evidence
 
 - Notes, tags and counterparties. They can change without a reversal, and each change is kept.

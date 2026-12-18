@@ -2,5 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": { "includes": ["**", "!dist", "!package-lock.json", "!static/icon.svg"] },
   "formatter": { "indentStyle": "space", "lineWidth": 110 },
-  "linter": { "rules": { "complexity": { "useLiteralKeys": "off" } } }
+  "linter": {
+    "rules": { "complexity": { "useLiteralKeys": "off" }, "style": { "noDescendingSpecificity": "off" } }
+  }
 }

@@ -1,6 +1,6 @@
 // What the pages for the content of a space share.
 
-import { formatAmount, regional } from "./amount.ts";
+import { formatAmount, formatDecimal, regional } from "./amount.ts";
 import { ApiError } from "./api.ts";
 import { find } from "./page.ts";
 import { visit } from "./pages.ts";
@@ -14,6 +14,34 @@ export function setText(selector: string, text: string): void {
   find<HTMLElement>(selector).textContent = text;
 }
 
+export function text(tag: string, content: string, className = ""): HTMLElement {
+  const element = document.createElement(tag);
+  element.textContent = content;
+  if (className) element.className = className;
+  return element;
+}
+
+/** Sets a translated text with values, or none. */
+export function setMessage(selector: string, key: string, values: Record<string, string> = {}): void {
+  const element = find<HTMLElement>(selector);
+  element.textContent = "";
+  delete element.dataset["i18n"];
+  if (!key) return;
+  element.dataset["i18n"] = key;
+  element.dataset["i18nValues"] = JSON.stringify(values);
+}
+
+export function icon(name: string): SVGElement {
+  const space = "http://www.w3.org/2000/svg";
+  const element = document.createElementNS(space, "svg");
+  const use = document.createElementNS(space, "use");
+  use.setAttribute("href", `#icon-${name}`);
+  element.setAttribute("class", "icon");
+  element.ariaHidden = "true";
+  element.append(use);
+  return element;
+}
+
 export function translated(tag: string, key: string): HTMLElement {
   const element = document.createElement(tag);
   element.dataset["i18n"] = key;
@@ -22,6 +50,18 @@ export function translated(tag: string, key: string): HTMLElement {
 
 export function money(amount: string, currency: string): string {
   return formatAmount(amount, currency, regional(document.documentElement.lang, navigator.languages));
+}
+
+/** Without the currency, for lists in one currency; what arrives has a plus. */
+export function signed(amount: string): string {
+  return (/^[0.]+$/.test(amount) || amount.startsWith("-") ? "" : "+") + formatDecimal(amount, locale());
+}
+
+/** For charts: without decimals, and shortened if it is long. */
+export function rounded(amount: string): string {
+  const whole = new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 });
+  const short = new Intl.NumberFormat(locale(), { notation: "compact", maximumSignificantDigits: 3 });
+  return (amount.replace(/\D/g, "").length > 8 ? short : whole).format(amount as `${number}`);
 }
 
 /** Loads something of the current space; nothing if another page or space is shown meanwhile. */

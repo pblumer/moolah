@@ -110,6 +110,14 @@ Reports (`internal/ledger/report.go`) convert other currencies posting by postin
 
 `testdata/household.py` calculates the expected values of `TestHousehold` without using code of the program. Run it again after changing a step.
 
+## Interface
+
+Every page has a band with its title and the content below. Wide screens show the navigation and the accounts beside the pages, phones have the navigation at the bottom. `web/static/style.css` uses cascade layers: the layer `theme` holds everything that makes up the look (colors for light and dark, fonts, corners), the other layers only use these values. Do not write a color anywhere else; further themes will replace this layer only.
+
+The fonts Figtree and Outfit are part of the program (`web/static/fonts`, SIL Open Font License); nothing is loaded from the internet. `TestNotices` puts their licenses into the notices.
+
+Charts turn amounts into numbers only to place lines and bars. Texts beside them are formatted from the exact decimal strings.
+
 ## Adding a route
 
 1. Register it in `internal/transport/httpserver/api.go`. Use `a.space` for everything that belongs to a space; the handler then gets a `space.Scope`, which storage functions require.

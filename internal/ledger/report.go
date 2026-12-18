@@ -305,7 +305,60 @@ func (s *Service) Worth(ctx context.Context, scope space.Scope, date Date) (Wort
 	if err != nil {
 		return Worth{}, err
 	}
-	out := Worth{Date: date, Accounts: map[string]money.Amount{}}
+	return conv.worth(accounts, balances, date)
+}
+
+// WorthAt is the value of all accounts at the end of a month, or today for the
+// current month.
+type WorthAt struct {
+	Date     Date
+	Total    money.Amount
+	Complete bool // no rate is missing
+}
+
+// WorthHistory values all accounts at the end of the last months, oldest first.
+// It leaves out the months before the first money was recorded.
+func (s *Service) WorthHistory(ctx context.Context, scope space.Scope, today Date, months int) ([]WorthAt, error) {
+	end, err := time.Parse(time.DateOnly, string(today))
+	if err != nil {
+		return nil, ErrDate
+	}
+	conv, err := s.converter(ctx, scope, today)
+	if err != nil {
+		return nil, err
+	}
+	accounts, err := s.store.Accounts(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	out := []WorthAt{}
+	for i := range months {
+		date := today
+		if back := months - 1 - i; back > 0 {
+			// The day before the first of the following month.
+			date = Date(time.Date(end.Year(), end.Month()-time.Month(back)+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly))
+		}
+		balances, err := s.store.Balances(ctx, scope, date)
+		if err != nil {
+			return nil, err
+		}
+		holds := slices.ContainsFunc(accounts, func(a Account) bool {
+			return a.holdsMoney() && slices.ContainsFunc(balances[a.ID], func(b money.Amount) bool { return b.Sign() != 0 })
+		})
+		if len(out) == 0 && !holds {
+			continue
+		}
+		worth, err := conv.worth(accounts, balances, date)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, WorthAt{date, worth.Total, len(worth.Unconverted) == 0})
+	}
+	return out, nil
+}
+
+func (conv *converter) worth(accounts []Account, balances map[string][]money.Amount, date Date) (out Worth, err error) {
+	out = Worth{Date: date, Accounts: map[string]money.Amount{}}
 	if out.Total, err = money.New(0, conv.home); err != nil {
 		return Worth{}, err
 	}

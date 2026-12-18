@@ -41,7 +41,15 @@ async function arrive(page: Page, view: string): Promise<void> {
       if (![...e.labels].some((l) => l.innerText.trim())) found.push("no label: " + e.name);
     }
     for (const e of [...document.querySelectorAll("a, button, input, select")].filter(visible)) {
-      if (e.getBoundingClientRect().height < 44) found.push("small target: " + (e.name || e.id));
+      // In some lists the link covers its whole row.
+      const area = e.closest(".accounts li, .transactions li") ?? e;
+      const { left, right, top, bottom } = area.getBoundingClientRect();
+      if (bottom - top < 44) found.push("small target: " + (e.name || e.id || e.innerText));
+      const y = (top + bottom) / 2;
+      const free = area !== e && y > 130 && y < innerHeight - 100;
+      if (free && [left + 5, right - 5].some((x) => document.elementFromPoint(x, y)?.closest("a") !== e)) {
+        found.push("not the whole row: " + e.innerText);
+      }
       if (e.tagName === "BUTTON" && !e.innerText.trim()) found.push("button without text");
     }
     for (const e of [...document.querySelectorAll("[data-i18n]")].filter(visible)) {
@@ -65,6 +73,12 @@ async function openPage(page: Page, name: string): Promise<void> {
 const spaceTitle = "document.querySelector('#overview-title').textContent";
 const focused = "document.activeElement.name";
 
+/** Opens a page of the navigation; a phone has some of them below "More". */
+async function openFromMenu(page: Page, name: string): Promise<void> {
+  await openPage(page, "more");
+  await openPage(page, name);
+}
+
 const balances = (page: Page) =>
   page.evaluate<string[]>(
     `[...document.querySelectorAll("#accounts .amount")].map((e) => e.innerText.replace(/\\s/g, " ").replaceAll("’", "'"))`,
@@ -75,6 +89,10 @@ async function fill(page: Page, form: string, fields: Record<string, string>): P
   for (const [name, text] of Object.entries(fields)) {
     const isSelect = await page.evaluate<boolean>(`(() => {
       const field = document.querySelector('${form} [name=${name}]');
+      if (field.type === "radio") {
+        [...document.querySelectorAll('${form} [name=${name}]')].find((e) => e.value === ${JSON.stringify(text)}).click();
+        return true;
+      }
       field.focus();
       if (field.tagName !== "SELECT") return field.select(), false;
       field.value = ${JSON.stringify(text)};
@@ -96,7 +114,10 @@ async function createAccounts(
   expectedBalances: readonly string[],
   groceries: string,
 ): Promise<void> {
-  await openPage(page, "new-account");
+  // Without an account there is nothing to record, so the button leads to the first one.
+  await page.waitFor(`document.querySelector("#no-accounts").checkVisibility()`);
+  await click(page, "#record");
+  await page.waitFor(isOpen("new-account"));
   await fill(page, "#new-account", { name: "Main account", opening: "1.234", institution: "Test bank" });
   await page.waitFor(hasError); // could be 1 or 1234
   await fill(page, "#new-account", { opening: "1'234.50", reference: "4242" });
@@ -164,9 +185,9 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
   const firstCategory = `[...document.querySelectorAll("#parts select option")].map((o) => o.text)`;
   const spent = async () => {
     await page.evaluate(`document.querySelector('a[href="#/month"]').click()`);
-    await page.waitFor(`${isOpen("month")} && document.querySelector("#month dl")`);
+    await page.waitFor(`${isOpen("month")} && document.querySelector("#month-totals dl")`);
     await arrive(page, "signed_in");
-    return plain(await page.evaluate<string>(`document.querySelectorAll("#month dd")[1].innerText`));
+    return plain(await page.evaluate<string>(`document.querySelectorAll("#month-totals dd")[1].innerText`));
   };
   const openMain = async () => {
     await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
@@ -181,7 +202,16 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
   await page.waitFor(
     `${isOpen("entry")} && ${form}.checkVisibility() && ${firstCategory}.includes("${groceries}")`,
   );
+  await page.waitFor(`document.querySelectorAll("#parts .quick button").length === 7`);
   await fillPart(page, 0, groceries, "60");
+  // A button chooses the same as the list.
+  await page.evaluate(`document.querySelector("#parts .quick button").click()`);
+  assert.equal(
+    await page.evaluate(`document.querySelector("#parts select").selectedOptions[0].text`),
+    await page.evaluate(`document.querySelector("#parts [aria-pressed=true]").innerText`),
+  );
+  await fillPart(page, 0, groceries, "60");
+  assert.match(await page.evaluate<string>(`document.querySelector("#after-amount").innerText`), /1.174.50/);
   await click(page, "#add-part");
   await page.waitFor(count("#parts .part", 2));
   await arrive(page, "signed_in");
@@ -193,6 +223,10 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
 
   await click(page, "#transactions a");
   await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 1)}`);
+  assert.equal(
+    await page.evaluate(`document.querySelector("#transaction-account").innerText`),
+    "Main account",
+  );
   // The last form must not be usable while the next one is loading.
   assert.equal(
     await page.evaluate(`new Promise((resolve) => {
@@ -261,7 +295,7 @@ async function moveBetweenSpaces(page: Page, privateSpace: string): Promise<void
   const form = `document.querySelector("#transaction-form")`;
   const openForm = async () => {
     await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
-    await click(page, "#record a");
+    await click(page, "#record");
     await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility()`);
   };
 
@@ -318,8 +352,11 @@ async function moveBetweenSpaces(page: Page, privateSpace: string): Promise<void
   await click(page, "#unlink");
   await click(page, "#find-other");
   await page.evaluate(`document.querySelector('a[href="#/month"]').click()`);
-  await page.waitFor(`${isOpen("month")} && ${count("#month dd", 4)}`);
-  assert.match(await page.evaluate<string>(`document.querySelectorAll("#month dd")[3].innerText`), /31.00/);
+  await page.waitFor(`${isOpen("month")} && ${count("#month-totals dd", 4)}`);
+  assert.match(
+    await page.evaluate<string>(`document.querySelectorAll("#month-totals dd")[3].innerText`),
+    /31.00/,
+  );
   await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
   await change("Home");
 }
@@ -340,7 +377,7 @@ async function useCurrencies(page: Page, home: string, groceries: string): Promi
   };
   const record = async (fields: Record<string, string>) => {
     await overview();
-    await click(page, "#record a");
+    await click(page, "#record");
     await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility()`);
     await fill(page, "#transaction-form", fields);
   };
@@ -351,7 +388,7 @@ async function useCurrencies(page: Page, home: string, groceries: string): Promi
   await page.waitFor(`${isOpen("overview")} && ${count("#accounts li", 2)}`);
 
   await overview();
-  await click(page, "#record a");
+  await click(page, "#record");
   await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility()`);
   await fill(page, "#transaction-form", {
     account_id: await option("account_id", "Joint purse"),
@@ -392,14 +429,14 @@ async function useCurrencies(page: Page, home: string, groceries: string): Promi
   await page.press("Enter");
   await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 2)}`);
   await page.evaluate(`document.querySelector('a[href="#/month"]').click()`);
-  await page.waitFor(`${isOpen("month")} && document.querySelector("#month dl")`);
+  await page.waitFor(`${isOpen("month")} && document.querySelector("#month-totals dl")`);
   await arrive(page, "signed_in");
-  const sums = `[...document.querySelectorAll("#month dd")].map((e) => e.innerText.replace(/[^\\d.-]/g, ""))`;
+  const sums = `[...document.querySelectorAll("#month-totals dd")].map((e) => e.innerText.replace(/[^\\d.-]/g, ""))`;
   // Income, expenses, net, received, and -10.00 + 9.00 from the exchange
   assert.deepEqual(await page.evaluate(sums), ["0.00", "3.00", "-3.00", "30.00", "-1.00"]);
 
   await overview();
-  await click(page, "#record a");
+  await click(page, "#record");
   await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility()`);
   await page.evaluate(`document.querySelector("#original").open = true`);
   await fillPart(page, 0, groceries, "5");
@@ -424,6 +461,48 @@ async function useCurrencies(page: Page, home: string, groceries: string): Promi
   await click(page, "#confirm-delete-rate");
   await page.waitFor(`${isOpen("rates")} && document.querySelector("#no-rates").checkVisibility()`);
   await arrive(page, "signed_in");
+}
+
+/** Uses what only a wide screen has: the accounts beside the pages and the line to record. */
+async function useWideScreen(page: Page, groceries: string): Promise<void> {
+  const size = (width: number, height: number, mobile: boolean) =>
+    page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
+  const digits = (selector: string) =>
+    page.evaluate<string>(`document.querySelector('${selector}').innerText.replace(/[^\\d.-]/g, "")`);
+  await size(1280, 800, false);
+  await openPage(page, "overview");
+  await page.waitFor(count("#side-accounts li", 2));
+  assert.equal(await page.evaluate(`document.querySelector("#navigation .narrow").checkVisibility()`), false);
+  assert.equal(await page.evaluate(`document.querySelector("#worth-points").innerText.length > 0`), true);
+  await page.evaluate(
+    `[...document.querySelectorAll("#side-accounts a")].find((a) => a.innerText.includes("Joint purse")).click()`,
+  );
+  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 3)}`);
+  await arrive(page, "signed_in");
+  const before = Number(await digits("#account-balance"));
+  const expense = await page.evaluate<string>(
+    `[...document.querySelectorAll("#quick option")].find((o) => o.text === "${groceries}").value`,
+  );
+  await fill(page, "#quick", { category: expense, quick_amount: "1.234" });
+  await page.waitFor(hasError);
+  await fill(page, "#quick", { quick_amount: "1.25" });
+  await page.waitFor(count("#transactions li", 4));
+  await page.idle();
+  assert.equal(Number(await digits("#account-balance")), before - 1.25);
+  assert.equal(Number(await digits("#side-accounts [aria-current] .amount")), before - 1.25);
+  assert.equal(await page.evaluate(focused), "quick_amount");
+  const income = await page.evaluate<string>(
+    `[...document.querySelectorAll("#quick option")].find((o) => o.value.startsWith("income")).value`,
+  );
+  await fill(page, "#quick", { category: income, quick_amount: "2" });
+  await page.waitFor(count("#transactions li", 5));
+  await page.idle();
+  assert.equal(Number(await digits("#account-balance")), before + 0.75);
+  await openPage(page, "month");
+  await page.waitFor(`document.querySelector("#month-totals dl")`);
+  await arrive(page, "signed_in");
+  for (const name of ["categories", "rates", "space", "settings"]) await openPage(page, name);
+  await size(320, 640, true);
 }
 
 // Each test has its own program, data directory and browser.
@@ -522,7 +601,7 @@ describe("setup", { concurrency: true }, () => {
       await arrive(page, "signed_in");
       assert.equal(
         await page.evaluate(
-          "[...document.querySelectorAll('input:not([name=name]):not([type=date])')].some((i) => i.value)",
+          "[...document.querySelectorAll('input:not([name=name]):not([type=date]):not([type=radio])')].some((i) => i.value)",
         ),
         false,
         "secrets must not stay in the page",
@@ -532,7 +611,7 @@ describe("setup", { concurrency: true }, () => {
       await page.waitFor(`${spaceTitle} === "${expected.space}"`);
       await createAccounts(page, expected.balances, expected.groceries);
       await recordTransactions(page, expected.groceries, expected.months);
-      await openPage(page, "space");
+      await openFromMenu(page, "space");
       assert.equal(await choice("#edit-space", "currency"), expected.currency);
       assert.equal(await choice("#edit-space", "fiscal_year_start_month"), "4");
       await openPage(page, "new-space");
@@ -542,7 +621,7 @@ describe("setup", { concurrency: true }, () => {
       await page.type("Home <b>& garden</b>");
       await page.press("Enter");
       await page.waitFor(`${spaceTitle} === "Home <b>& garden</b>"`);
-      await openPage(page, "space");
+      await openFromMenu(page, "space");
       await page.evaluate("document.querySelector('#edit-space [name=name]').select()");
       await page.type("Home");
       await page.press("Enter");
@@ -550,7 +629,8 @@ describe("setup", { concurrency: true }, () => {
       assert.equal(await page.evaluate("document.querySelector('#space').selectedOptions[0].text"), "Home");
       await moveBetweenSpaces(page, expected.space);
       await useCurrencies(page, expected.currency, expected.groceries);
-      await openPage(page, "settings");
+      await useWideScreen(page, expected.groceries);
+      await openFromMenu(page, "settings");
       await page.evaluate("document.querySelector('#settings [name=currency]').value = 'SEK'");
       await page.idle();
       await page.evaluate("document.querySelector('#settings').requestSubmit()");
@@ -599,7 +679,7 @@ describe("setup", { concurrency: true }, () => {
       );
       await page.waitFor(count("#accounts li", 2));
       assert.deepEqual(await balances(page), expected.final, "balances after a restart");
-      await openPage(page, "settings");
+      await openFromMenu(page, "settings");
       assert.equal(await choice("#settings", "currency"), "SEK");
       assert.equal(await choice("#settings", "time_zone"), "Europe/Zurich");
       assert.equal(await choice("#settings", "fiscal_year_start_month"), "4");

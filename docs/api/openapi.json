@@ -1506,6 +1506,41 @@
         }
       }
     },
+    "/api/v1/spaces/{space}/worth/history": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Value of all accounts at the end of the last six months",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorthAt"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "Oldest first; the last entry is today. Months before the first money was recorded are left out."
+      }
+    },
     "/api/v1/spaces/{space}/rates": {
       "parameters": [
         {
@@ -2508,6 +2543,31 @@
             "items": {
               "$ref": "#/components/schemas/UsedRate"
             }
+          }
+        }
+      },
+      "WorthAt": {
+        "type": "object",
+        "required": [
+          "date",
+          "currency",
+          "total",
+          "complete"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False if an amount is left out because there is no rate."
           }
         }
       }

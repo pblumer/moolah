@@ -1,25 +1,32 @@
 // Pages for accounts and categories of the current space.
 
-import { decimals, negate, parseAmount } from "./amount.ts";
-import { type Account, ApiError, api, type Category } from "./api.ts";
+import { addAmounts, decimals, negate, parseAmount } from "./amount.ts";
+import { type Account, ApiError, api, type Category, type Worth, type WorthAt } from "./api.ts";
 import { describeCurrencies } from "./choices.ts";
 import {
   allowChanges,
   change,
+  day,
   field,
+  icon,
   item,
   load,
   money,
+  month,
+  rounded,
+  setMessage,
   setText,
   spaceId,
   today,
   translated,
 } from "./content.ts";
-import { find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
-import { go, onPage } from "./pages.ts";
+import { shortMonth, showThisMonth } from "./month.ts";
+import { mountains } from "./mountains.ts";
+import { attempt, find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
+import { go, onEveryPage, onPage } from "./pages.ts";
 import { describeUse } from "./rates.ts";
 import { currentSpace, onForget } from "./spaces.ts";
-import { showTransactions } from "./transactions.ts";
+import { showTransactions, whenRecorded } from "./transactions.ts";
 
 const newAccount = find<HTMLFormElement>("#new-account");
 const editAccount = find<HTMLFormElement>("#edit-account");
@@ -38,22 +45,32 @@ export function describeAccounts(locale: string, currencies: readonly string[]):
 
 // Accounts
 
+const worthArea = find<HTMLElement>("#worth");
+const open = find<HTMLElement>("#accounts");
+const closed = find<HTMLElement>("#closed-accounts");
+const side = find<HTMLElement>("#side-accounts");
+const drawWorth = mountains(find("#worth-chart"));
+
 onPage("overview", async () => {
-  const worthArea = find<HTMLElement>("#worth");
-  const open = find<HTMLElement>("#accounts");
-  const closed = find<HTMLElement>("#closed-accounts");
   // The accounts of the last space must not appear under the name of this one.
   worthArea.hidden = true;
+  find<HTMLElement>("#no-accounts").hidden = true;
+  find<HTMLElement>("#this-month").hidden = true;
   open.replaceChildren();
   closed.replaceChildren();
-  const loaded = await load((space) => Promise.all([api.accounts(space), api.worth(space)]));
+  drawWorth([]);
+  const loaded = await load((space) =>
+    Promise.all([api.accounts(space), api.worth(space), api.worthHistory(space)]),
+  );
   if (!loaded) return;
-  const [accounts, worth] = loaded;
+  const [accounts, worth, history] = loaded;
   open.replaceChildren();
   closed.replaceChildren();
   for (const one of accounts) {
     const entry = item(`account/${one.id}`, one.name);
+    entry.prepend(icon(one.kind));
     const kind = translated("span", `account.${one.kind}`);
+    kind.className = "hint";
     const balance = document.createElement("span");
     balance.className = "amount";
     balance.textContent = money(one.balance, one.currency);
@@ -67,18 +84,78 @@ onPage("overview", async () => {
     }
     (one.closed ? closed : open).append(entry);
   }
+  describeWorth(worth, history);
   worthArea.hidden = accounts.length === 0;
-  setText("#worth-total", money(worth.total, worth.currency));
+  find<HTMLElement>("#no-accounts").hidden = accounts.length > 0;
   const uses = find<HTMLElement>("#worth-rates");
   uses.replaceChildren();
   if (accounts.some((one) => one.currency !== worth.currency))
     describeUse(uses, worth.rates, worth.unconverted.length > 0);
-  find<HTMLElement>("#no-accounts").hidden = open.childElementCount > 0;
-  find<HTMLElement>("#record").hidden = open.childElementCount === 0;
   find<HTMLElement>("#closed").hidden = closed.childElementCount === 0;
   allowChanges();
   render();
+  if (accounts.length > 0) await showThisMonth();
 });
+
+function describeWorth(worth: Worth, history: readonly WorthAt[]): void {
+  setMessage("#worth-date", "worth.on", { date: day(worth.date) });
+  setText("#worth-total", money(worth.total, worth.currency));
+  find<HTMLElement>("#worth-incomplete").hidden = worth.unconverted.length === 0;
+  const before = history.at(-2);
+  const change = find<HTMLElement>("#worth-change");
+  change.hidden = true;
+  if (before?.complete && history.at(-1)?.complete) {
+    const difference = addAmounts([worth.total, negate(before.total)], decimals(worth.currency));
+    const less = difference.startsWith("-");
+    change.hidden = /^[0.]+$/.test(difference);
+    setMessage("#worth-change", less ? "worth.less" : "worth.more", {
+      amount: money(less ? negate(difference) : difference, worth.currency),
+      month: month(before.date.slice(0, 7)),
+    });
+  }
+  const points = history.map(({ date, total }) => ({
+    month: shortMonth(date),
+    text: rounded(total),
+    value: Number(total), // only for the drawing
+  }));
+  setMessage("#worth-points", points.length > 0 ? "worth.chart" : "", {
+    points: points.map((point) => `${point.month} ${point.text}`).join(", "),
+  });
+  drawWorth(points);
+}
+
+// The list beside the pages, only on wide screens
+
+const wide = matchMedia("(min-width: 60rem)");
+let listedSpace = "";
+
+async function listAccounts(): Promise<void> {
+  const space = currentSpace()?.id ?? "";
+  if (space !== listedSpace) side.hidden = true;
+  if (!wide.matches) return;
+  const loaded = await load((id) => Promise.all([api.accounts(id), api.worth(id)]));
+  if (!loaded) return;
+  const [accounts, worth] = loaded;
+  listedSpace = space;
+  side.querySelector("ul")?.replaceChildren(
+    ...accounts
+      .filter((one) => !one.closed)
+      .map((one) => {
+        const entry = item(`account/${one.id}`, one.name);
+        const link = entry.querySelector("a");
+        if (link && link.hash === location.hash) link.ariaCurrent = "page";
+        const balance = document.createElement("span");
+        balance.className = "amount";
+        balance.textContent = money(one.balance, one.currency);
+        link?.append(balance);
+        return entry;
+      }),
+  );
+  setText("#side-total", (worth.unconverted.length > 0 ? "≈ " : "") + money(worth.total, worth.currency));
+  side.hidden = accounts.length === 0;
+}
+onEveryPage(listAccounts);
+wide.addEventListener("change", () => void attempt(listAccounts));
 
 function describeOpening(): void {
   const card = field(newAccount, "kind").value === "card";
@@ -121,6 +198,13 @@ function showAccount(shown: Account): void {
   setText("#account-title", shown.name);
   setText("#account-balance", money(shown.balance, shown.currency));
   find<HTMLElement>("#account-kind").dataset["i18n"] = `account.${shown.kind}`;
+  const details = find<HTMLElement>("#account-details");
+  details.replaceChildren(shown.institution ? `, ${shown.institution}` : "");
+  if (shown.reference) {
+    const number = translated("span", "account.number");
+    number.dataset["i18nValues"] = JSON.stringify({ digits: shown.reference });
+    details.append(", ", number);
+  }
   for (const name of ["name", "institution", "reference"] as const) {
     field<HTMLInputElement>(editAccount, name).value = shown[name];
   }
@@ -149,7 +233,11 @@ onPage("account", async (id) => {
   body.hidden = true;
   await loadAccount(id);
   body.hidden = !account;
-  if (account) await showTransactions(account.id);
+  if (account) await showTransactions(account);
+});
+whenRecorded(async () => {
+  if (account) await loadAccount(account.id);
+  await listAccounts();
 });
 
 onSubmit(editAccount, async () => {
@@ -166,6 +254,7 @@ onSubmit(editAccount, async () => {
       () => loadAccount(shown.id),
     ),
   );
+  await listAccounts();
   showSaved("settings.saved");
 });
 
@@ -185,6 +274,7 @@ async function setAccountState(confirmed: boolean): Promise<void> {
     }
     throw error;
   }
+  await listAccounts();
   showSaved("settings.saved");
 }
 onClick("#toggle-account", () => setAccountState(false));
@@ -316,7 +406,18 @@ onForget(() => {
   for (const id of ["accounts", "closed-accounts", "expense-categories", "income-categories"]) {
     find<HTMLElement>(`#${id}`).replaceChildren();
   }
-  for (const id of ["account-title", "account-balance", "category-title", "worth-total"])
+  side.hidden = true;
+  side.querySelector("ul")?.replaceChildren();
+  for (const id of [
+    "account-title",
+    "account-balance",
+    "account-details",
+    "category-title",
+    "worth-total",
+    "side-total",
+  ])
     setText(`#${id}`, "");
+  for (const id of ["worth-date", "worth-change", "worth-points"]) setMessage(`#${id}`, "");
+  drawWorth([]);
   field(newCategory, "parent_id").replaceChildren();
 });

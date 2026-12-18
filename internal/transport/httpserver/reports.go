@@ -99,6 +99,33 @@ func (a *api) getWorth(w http.ResponseWriter, r *http.Request, c caller, scope s
 	reply(w, http.StatusOK, out)
 }
 
+// historyMonths is how many months the overview shows.
+const historyMonths = 6
+
+func (a *api) getWorthHistory(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	day, err := today(c)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	history, err := c.ledger.WorthHistory(r.Context(), scope, day, historyMonths)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	type view struct {
+		Date     ledger.Date `json:"date"`
+		Currency string      `json:"currency"`
+		Total    string      `json:"total"`
+		Complete bool        `json:"complete"`
+	}
+	out := []view{}
+	for _, at := range history {
+		out = append(out, view{at.Date, at.Total.Currency(), at.Total.Decimal(), at.Complete})
+	}
+	reply(w, http.StatusOK, out)
+}
+
 func (a *api) listRates(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
 	rates, err := c.ledger.Rates(r.Context(), scope)
 	if err != nil {

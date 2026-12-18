@@ -82,6 +82,15 @@ func TestNotices(t *testing.T) {
 	// The Go distribution is not always installed with its license file; the
 	// text is the same as that of golang.org/x/crypto.
 	section("Go standard library and runtime", "BSD-3-Clause", modules["golang.org/x/crypto"][1])
+	// The fonts of the interface.
+	fonts, err := filepath.Glob("../../web/static/fonts/*/latin.woff2")
+	if err != nil || len(fonts) == 0 {
+		t.Fatal("no fonts", err)
+	}
+	for _, font := range fonts {
+		dir := filepath.Dir(font)
+		section("Font "+filepath.Base(dir), "OFL-1.1", dir)
+	}
 	for _, path := range slices.Sorted(maps.Keys(modules)) {
 		if reviewed[path] == "" {
 			t.Errorf("review the license of %s and add it to the list", path)
