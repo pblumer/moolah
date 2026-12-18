@@ -66,7 +66,7 @@ export async function change<T>(request: () => Promise<T>, reload: () => Promise
 
 // Dates are calendar days; only moments have a time zone.
 
-const locale = () => regional(document.documentElement.lang, navigator.languages);
+export const locale = () => regional(document.documentElement.lang, navigator.languages);
 
 export function today(): string {
   const now = new Date();

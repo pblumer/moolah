@@ -8,7 +8,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/pblumer/moolah/internal/app"
@@ -70,7 +72,7 @@ func newHousehold(t *testing.T) household {
 }
 
 // spaceCases has one valid request for every route below a space. {account},
-// {category}, {transaction} and {movement} are new in the shared space,
+// {category}, {transaction}, {rate} and {movement} are new in the shared space,
 // {operation} is a new operation ID. {counterpart} fits the movement; it is in
 // {other}, a space of the person who asks.
 var spaceCases = map[string]string{
@@ -90,6 +92,11 @@ var spaceCases = map[string]string{
 	"PUT /api/v1/spaces/{space}/transactions/{transaction}":            `{"operation":"{operation}","version":"{transaction}",` + spending,
 	"POST /api/v1/spaces/{space}/transactions/{transaction}/deletion":  `{"operation":"{operation}","version":"{transaction}"}`,
 	"GET /api/v1/spaces/{space}/months/{month}":                        "",
+	"GET /api/v1/spaces/{space}/worth":                                 "",
+	"GET /api/v1/spaces/{space}/rates":                                 "",
+	"POST /api/v1/spaces/{space}/rates":                                `{"operation":"{operation}","date":"{day}","base":"EUR","quote":"CHF","value":"0.95","source":"Bank"}`,
+	"PUT /api/v1/spaces/{space}/rates/{rate}":                          `{"operation":"{operation}","value":"0.96","source":"Bank"}`,
+	"POST /api/v1/spaces/{space}/rates/{rate}/deletion":                `{"operation":"{operation}"}`,
 	"GET /api/v1/spaces/{space}/transactions/{transaction}/candidates": "",
 	"PUT /api/v1/spaces/{space}/transactions/{transaction}/link": `{"operation":"{operation}","version":"{movement}","confirmed":false,
 		"other":{"space_id":"{other}","transaction_id":"{counterpart}","version":"{counterpart}"}}`,
@@ -98,6 +105,9 @@ var spaceCases = map[string]string{
 
 const spending = `"kind":"expense","date":"2026-01-02","account_id":"{account}","to_account_id":"","amount":"",
 	"parts":[{"category_id":"{category}","amount":"5.5"}],"refunds":""}`
+
+// rateDays makes sure that every rate has its own day.
+var rateDays atomic.Int64
 
 // fill replaces the placeholders with new content of the shared space.
 func (h household) fill(t *testing.T, who string) func(string) string {
@@ -112,6 +122,11 @@ func (h household) fill(t *testing.T, who string) func(string) string {
 	if !ok {
 		t.Fatal(created)
 	}
+	day := func() string {
+		return time.Date(2000, 1, int(rateDays.Add(1)), 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	}
+	rate := h.post(t, "owner", path+"/rates", `{"operation":"{operation}","date":"`+day()+`","base":"EUR","quote":"CHF","value":"0.9","source":"Bank"}`)
+	values = append(values, "{rate}", rate["id"].(string), "{day}", day())
 	return strings.NewReplacer(append(values, "{transaction}", id, "{other}", other,
 		"{movement}", h.movement(t, "owner", h.shared, "sent"), "{counterpart}", h.movement(t, who, other, "received"))...).Replace
 }
@@ -189,7 +204,8 @@ func TestSpaceRoutes(t *testing.T) {
 			t.Errorf("%s reveals a shared space: %d %v", pattern, status, got)
 		}
 		// The owner of both spaces cannot reach content through the wrong one.
-		for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found"} {
+		for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
+			"{rate}": "rate_not_found"} {
 			if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions")) {
 				continue
 			}

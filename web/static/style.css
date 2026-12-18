@@ -232,6 +232,11 @@ label[hidden] {
   padding-bottom: 0.5rem;
 }
 
+/* The rate above, its day and source below */
+.rates li {
+  grid-template-columns: 1fr;
+}
+
 .versions li {
   display: block;
 }
@@ -270,11 +275,17 @@ dd {
 }
 
 #month dd {
-  white-space: nowrap;
+  overflow-wrap: normal;
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
 #month li {
   padding: 0.5rem 0;
+}
+
+/* Below the balance, which is already at the end of its line */
+.converted {
+  flex-basis: 100%;
+  text-align: end;
 }

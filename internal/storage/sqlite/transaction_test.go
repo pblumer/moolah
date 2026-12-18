@@ -138,17 +138,17 @@ func TestHousehold(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(expected.Categories) == 0 {
-			if len(totals) != 0 {
+			if len(totals.Categories) != 0 || totals.Income.Sign() != 0 || totals.Expenses.Sign() != 0 {
 				t.Errorf("%s: %v", month, totals)
 			}
 			continue
 		}
-		if len(totals) != 1 || totals[0].Income.Decimal() != expected.Income ||
-			totals[0].Expenses.Decimal() != expected.Expenses || totals[0].Net.Decimal() != expected.Net {
+		if totals.Foreign || totals.Difference != nil || totals.Income.Decimal() != expected.Income ||
+			totals.Expenses.Decimal() != expected.Expenses || totals.Net.Decimal() != expected.Net {
 			t.Fatalf("%s: %+v, want %+v", month, totals, expected)
 		}
 		got := map[string]string{}
-		for _, c := range totals[0].Categories {
+		for _, c := range totals.Categories {
 			got[c.CategoryID] = c.Amount.Decimal()
 		}
 		categories := map[string]string{}
@@ -380,7 +380,7 @@ func TestRefusedTransactions(t *testing.T) {
 	if _, err := other.Record(t.Context(), other.scope, uuid.New().String(), refund); !errors.Is(err, ledger.ErrNotFound) {
 		t.Error("refunded from another space:", err)
 	}
-	if totals, err := other.Month(t.Context(), other.scope, "2026-01"); err != nil || len(totals) != 0 {
+	if totals, err := other.Month(t.Context(), other.scope, "2026-01"); err != nil || len(totals.Categories) != 0 {
 		t.Error("totals of another space:", totals, err)
 	}
 	for _, month := range []string{"", "2026", "2026-13", "2026-01-01"} {
@@ -513,7 +513,7 @@ func TestRandomTransactions(t *testing.T) {
 			}
 		}
 		totals, err := b.Month(t.Context(), b.scope, month)
-		if err != nil || totals[0].Income.Minor() != want[0] || totals[0].Expenses.Minor() != want[1] || totals[0].Net.Minor() != want[0]-want[1] {
+		if err != nil || totals.Income.Minor() != want[0] || totals.Expenses.Minor() != want[1] || totals.Net.Minor() != want[0]-want[1] {
 			t.Errorf("%s: %+v, want %v, %v", month, totals, want, err)
 		}
 	}

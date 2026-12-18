@@ -17,6 +17,7 @@ import {
 } from "./content.ts";
 import { find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
+import { describeUse } from "./rates.ts";
 import { currentSpace, onForget } from "./spaces.ts";
 import { showTransactions } from "./transactions.ts";
 
@@ -38,10 +39,16 @@ export function describeAccounts(locale: string, currencies: readonly string[]):
 // Accounts
 
 onPage("overview", async () => {
-  const accounts = await load(api.accounts);
-  if (!accounts) return;
+  const worthArea = find<HTMLElement>("#worth");
   const open = find<HTMLElement>("#accounts");
   const closed = find<HTMLElement>("#closed-accounts");
+  // The accounts of the last space must not appear under the name of this one.
+  worthArea.hidden = true;
+  open.replaceChildren();
+  closed.replaceChildren();
+  const loaded = await load((space) => Promise.all([api.accounts(space), api.worth(space)]));
+  if (!loaded) return;
+  const [accounts, worth] = loaded;
   open.replaceChildren();
   closed.replaceChildren();
   for (const one of accounts) {
@@ -51,8 +58,21 @@ onPage("overview", async () => {
     balance.className = "amount";
     balance.textContent = money(one.balance, one.currency);
     entry.append(kind, balance);
+    const converted = worth.accounts[one.id];
+    if (one.currency !== worth.currency && converted !== undefined) {
+      const about = document.createElement("span");
+      about.className = "converted hint";
+      about.textContent = `≈ ${money(converted, worth.currency)}`;
+      entry.append(about);
+    }
     (one.closed ? closed : open).append(entry);
   }
+  worthArea.hidden = accounts.length === 0;
+  setText("#worth-total", money(worth.total, worth.currency));
+  const uses = find<HTMLElement>("#worth-rates");
+  uses.replaceChildren();
+  if (accounts.some((one) => one.currency !== worth.currency))
+    describeUse(uses, worth.rates, worth.unconverted.length > 0);
   find<HTMLElement>("#no-accounts").hidden = open.childElementCount > 0;
   find<HTMLElement>("#record").hidden = open.childElementCount === 0;
   find<HTMLElement>("#closed").hidden = closed.childElementCount === 0;
@@ -203,6 +223,7 @@ function showCategories(loaded: Category[]): void {
 }
 
 onPage("categories", async () => {
+  for (const type of ["expense", "income"]) find<HTMLElement>(`#${type}-categories`).replaceChildren();
   const loaded = await load(api.categories);
   if (loaded) showCategories(loaded);
 });
@@ -295,6 +316,7 @@ onForget(() => {
   for (const id of ["accounts", "closed-accounts", "expense-categories", "income-categories"]) {
     find<HTMLElement>(`#${id}`).replaceChildren();
   }
-  for (const id of ["account-title", "account-balance", "category-title"]) setText(`#${id}`, "");
+  for (const id of ["account-title", "account-balance", "category-title", "worth-total"])
+    setText(`#${id}`, "");
   field(newCategory, "parent_id").replaceChildren();
 });

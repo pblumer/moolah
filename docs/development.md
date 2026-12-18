@@ -1,6 +1,6 @@
 # Development
 
-Status: M1.5. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary and movements between spaces. Exchanges between currencies cannot be entered yet. Do not enter or import real financial data.
+Status: M1.6. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, and several currencies with exchange rates entered by hand. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -29,7 +29,7 @@ The server accepts loopback connections only, and there is no option to change t
 - `cmd/moolah`: command line.
 - `internal/app`: from no data or locked to open.
 - `internal/ledger`: accounts and balanced entries that never change, only get reversed.
-- `internal/money`: exact amounts.
+- `internal/money`: exact amounts and rates. `Rate.Convert` is the only place that rounds.
 - `internal/notices`: licenses of all components in the executable. Its test fails for components nobody reviewed.
 - `internal/space`: private and shared spaces, roles, and the only place that grants access to them.
 - `internal/settings`: supported languages, time zones and currencies.
@@ -105,6 +105,8 @@ Amounts travel as decimal strings. The browser reads several notations (`web/src
 A transaction is what a person sees; `entry.transaction_id` joins its versions. A correction adds a reversal on the old date and a new entry, a deletion only the reversal, so the sums of every day are right. Lists show the current version. In the entries of the forms, the first posting always belongs to the account. Refunds point to their expense and may not exceed it in any category; this is checked after every change of either one.
 
 A movement between spaces has one entry per space against its clearing account. `movement_link` is the only table that knows both spaces; `Store.Link` is internal, and the service asks for access to the other space before it reads or returns anything from there. `TestOneSideOfAMovement` compares every field that a person with access to one side receives.
+
+Reports (`internal/ledger/report.go`) convert other currencies posting by posting and keep what has no rate apart. `TestConvertedMonth` has results calculated by hand, and `TestRandomCurrencies` compares with a model that uses fractions.
 
 `testdata/household.py` calculates the expected values of `TestHousehold` without using code of the program. Run it again after changing a step.
 

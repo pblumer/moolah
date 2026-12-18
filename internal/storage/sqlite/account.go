@@ -97,7 +97,7 @@ func insertCategories(ctx context.Context, tx *sql.Tx, spaceID string, categorie
 func (s *Store) UpdateAccount(ctx context.Context, scope space.Scope, id string, version int64, d ledger.Details) error {
 	return s.record(ctx, event{person: scope.PersonID(), action: "account.changed", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE account SET name = ?, institution = ?, reference = ?, version = version + 1
-			WHERE space_id = ? AND id = ? AND version = ? AND kind NOT IN ('opening', 'clearing')`,
+			WHERE space_id = ? AND id = ? AND version = ? AND kind NOT IN ('opening', 'clearing', 'exchange')`,
 			d.Name, d.Institution, d.Reference, scope.SpaceID(), id, version)
 		return expectOne(res, err, ledger.ErrConflict)
 	})
@@ -110,7 +110,7 @@ func (s *Store) SetClosed(ctx context.Context, scope space.Scope, id string, ver
 	}
 	return s.record(ctx, event{person: scope.PersonID(), action: action, space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE account SET closed = ?, version = version + 1
-			WHERE space_id = ? AND id = ? AND version = ? AND kind NOT IN ('opening', 'clearing')`, closed, scope.SpaceID(), id, version)
+			WHERE space_id = ? AND id = ? AND version = ? AND kind NOT IN ('opening', 'clearing', 'exchange')`, closed, scope.SpaceID(), id, version)
 		if err := expectOne(res, err, ledger.ErrConflict); err != nil {
 			return err
 		}

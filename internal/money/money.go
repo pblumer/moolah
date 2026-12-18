@@ -1,6 +1,6 @@
 // Package money calculates with exact amounts. It never uses floating point,
-// never rounds, and reports an error instead of overflowing or mixing
-// currencies. Converting between currencies needs its own ADR (M1).
+// rounds only when converting with a Rate, and reports an error instead of
+// overflowing or mixing currencies (ADR-0010).
 package money
 
 import (

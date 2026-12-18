@@ -7,10 +7,12 @@ import {
   api,
   type Candidate,
   type Category,
+  type MonthTotals,
   type Transaction,
   type TransactionHistory,
   type TransactionKind,
 } from "./api.ts";
+import { describeCurrencies } from "./choices.ts";
 import {
   allowChanges,
   change,
@@ -28,9 +30,15 @@ import {
 } from "./content.ts";
 import { attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage, visit } from "./pages.ts";
+import { describeUse } from "./rates.ts";
 import { onForget, openInSpace, otherSpaces, spaceName } from "./spaces.ts";
 
 const form = find<HTMLFormElement>("#transaction-form");
+
+export function describeTransactions(language: string, currencies: readonly string[]): void {
+  describeCurrencies(field(form, "original_currency"), language, currencies);
+}
+
 const parts = find<HTMLElement>("#parts");
 const partTemplate = find<HTMLTemplateElement>("#part");
 const list = find<HTMLElement>("#transactions");
@@ -74,7 +82,7 @@ let next = "";
 
 /** A title for the list: the categories, or where a transfer goes. */
 function title(names: Names, one: Transaction, accountId: string): (Node | string)[] {
-  if (one.kind === "transfer") {
+  if (one.kind === "transfer" || one.kind === "exchange") {
     const outgoing = one.account_id === accountId;
     const other = outgoing ? (one.to_account_id ?? "") : one.account_id;
     return [
@@ -216,7 +224,7 @@ function describeParts(): void {
 parts.addEventListener("input", describeParts);
 
 /** Kinds with one amount instead of categories. */
-const withoutParts = () => ["transfer", "opening", "sent", "received"].includes(kind);
+const withoutParts = () => ["transfer", "exchange", "opening", "sent", "received"].includes(kind);
 
 /** Fills the accounts of the chosen other space, which has to be loaded first. */
 async function describeOther(): Promise<void> {
@@ -249,8 +257,10 @@ function describeForm(): void {
   };
   show("#kind-field", !editing && !refunded && !isOpening);
   show("#account-field", !isOpening);
-  show("#to-field", kind === "transfer");
+  show("#to-field", kind === "transfer" || kind === "exchange");
   show("#amount-field", simple);
+  show("#to-amount-field", kind === "exchange");
+  find<HTMLElement>("#exchange-note").hidden = kind !== "exchange";
   show("#other-field", movement && !editing && otherSpaces().length > 0);
   const note = find<HTMLElement>("#other-note");
   note.hidden = !movement || editing?.link !== "linked";
@@ -262,13 +272,19 @@ function describeForm(): void {
   find<HTMLElement>("#account-label").dataset["i18n"] = `field.account_${kind}`;
   const debt = names.accounts.get(field(form, "account_id").value)?.kind === "card";
   find<HTMLElement>("#amount-label").dataset["i18n"] = !isOpening
-    ? "field.amount"
+    ? kind === "exchange"
+      ? "field.amount_out"
+      : "field.amount"
     : debt
       ? "field.opening_debt"
       : "field.opening";
   fillAccounts("account_id", () => true);
   const from = field(form, "account_id").value;
-  fillAccounts("to_account_id", (one) => one.id !== from && (!from || one.currency === currency()));
+  fillAccounts("to_account_id", (one) =>
+    kind === "exchange"
+      ? one.id !== from && one.currency !== currency()
+      : one.id !== from && (!from || one.currency === currency()),
+  );
   for (const select of parts.querySelectorAll("select")) fillCategories(select);
   describeParts();
 }
@@ -316,6 +332,13 @@ async function openForm(path: string): Promise<void> {
   );
   describeForm();
 
+  const currencies = new Set(
+    [...names.accounts.values()].filter((one) => !one.closed).map((one) => one.currency),
+  );
+  for (const option of field(form, "kind").options) {
+    option.hidden = option.value === "exchange" && currencies.size < 2;
+    option.disabled = option.hidden;
+  }
   const account = editing?.account_id ?? (mode === "refund" ? other?.account_id : id);
   const only = [...names.accounts.values()].filter((one) => !one.closed);
   field(form, "account_id").value = account || (only.length === 1 ? (only[0]?.id ?? "") : "");
@@ -328,13 +351,17 @@ async function openForm(path: string): Promise<void> {
     const debt = kind === "opening" && names.accounts.get(editing.account_id)?.kind === "card";
     input("amount").value = debt ? negate(editing.amount) : editing.amount;
   }
+  input("to_amount").value = editing?.to_amount?.amount ?? "";
+  input("original_amount").value = editing?.original?.amount ?? "";
+  field(form, "original_currency").value = editing?.original?.currency ?? "";
+  find<HTMLDetailsElement>("#original").open = Boolean(editing?.original);
   await describeOther();
   form.hidden = false;
 }
 onPage("entry", openForm);
 
-function readAmount(content: string): string {
-  const amount = parseAmount(content, decimals(currency()));
+function readAmount(content: string, code = currency()): string {
+  const amount = parseAmount(content, decimals(code));
   if (amount === undefined) throw new ApiError("amount_unclear");
   return amount;
 }
@@ -346,11 +373,15 @@ onSubmit(form, async () => {
   const otherSpace = value(form, "other_space_id");
   let amount = simple ? readAmount(input("amount").value) : "";
   if (kind === "opening" && account.kind === "card") amount = negate(amount);
+  const arriving = names.accounts.get(value(form, "to_account_id"))?.currency;
+  const original = simple ? "" : input("original_amount").value.trim();
+  const originalCurrency = value(form, "original_currency");
+  if (original && !originalCurrency) throw new ApiError("original_unclear");
   const content = {
     kind,
     date: value(form, "date"),
     account_id: account.id,
-    to_account_id: kind === "transfer" ? value(form, "to_account_id") : "",
+    to_account_id: kind === "transfer" || kind === "exchange" ? value(form, "to_account_id") : "",
     amount,
     parts: simple
       ? []
@@ -359,6 +390,10 @@ onSubmit(form, async () => {
           amount: readAmount(row.querySelector("input")?.value ?? ""),
         })),
     refunds: kind === "refund" ? (refunded?.id ?? "") : "",
+    ...(kind === "exchange" ? { to_amount: readAmount(input("to_amount").value, arriving) } : {}),
+    ...(original
+      ? { original_amount: readAmount(original, originalCurrency), original_currency: originalCurrency }
+      : {}),
     ...(otherSpace && !editing
       ? { other_space_id: otherSpace, other_account_id: value(form, "other_account_id") }
       : {}),
@@ -389,9 +424,11 @@ function describe(all: Names, one: Transaction): HTMLElement {
     details.append(translated("dt", key), text("dd", content));
   };
   add("field.date", day(one.date));
-  add("field.amount", money(one.amount, one.currency));
+  add(one.kind === "exchange" ? "field.amount_out" : "field.amount", money(one.amount, one.currency));
   add(`field.account_${one.kind}`, accountName(all, one.account_id));
   if (one.to_account_id) add("field.to_account", accountName(all, one.to_account_id));
+  if (one.to_amount) add("field.amount_in", money(one.to_amount.amount, one.to_amount.currency));
+  if (one.original) add("field.original", money(one.original.amount, one.original.currency));
   for (const part of one.parts) {
     const amount = one.parts.length > 1 ? `: ${money(part.amount, one.currency)}` : "";
     add("field.category", categoryName(all, part.category_id) + amount);
@@ -553,44 +590,76 @@ function neighbour(current: string, step: number): string {
   return new Date(Date.UTC(year, number - 1 + step, 1)).toISOString().slice(0, 7);
 }
 
+/** The sums and categories of one currency. */
+function describeTotals(all: Names, total: MonthTotals): HTMLElement[] {
+  const summary = document.createElement("dl");
+  for (const [key, amount] of [
+    ["category.income", total.income],
+    ["category.expense", total.expenses],
+    ["month.net", total.net],
+    ["month.sent", total.sent],
+    ["month.received", total.received],
+  ] as const) {
+    // Most months have no movements between spaces.
+    if ((key === "month.sent" || key === "month.received") && isZero(amount)) continue;
+    summary.append(translated("dt", key), text("dd", money(amount, total.currency)));
+  }
+  const out: HTMLElement[] = [summary];
+  for (const type of ["expense", "income"] as const) {
+    const ofType = total.categories.filter((part) => all.categories.get(part.category_id)?.type === type);
+    if (ofType.length === 0) continue;
+    const entries = document.createElement("ul");
+    entries.className = "list";
+    for (const part of ofType.toSorted((a, b) => Number(b.amount) - Number(a.amount))) {
+      const entry = text("li", categoryName(all, part.category_id));
+      entry.append(text("span", money(part.amount, total.currency), "amount"));
+      entries.append(entry);
+    }
+    out.push(translated("h3", `category.${type}`), entries);
+  }
+  return out;
+}
+
+const isZero = (amount: string) => /^-?[0.]+$/.test(amount);
+
 onPage("month", async (wanted) => {
   const current = /^\d{4}-\d{2}$/.test(wanted) ? wanted : today().slice(0, 7);
   const content = find<HTMLElement>("#month");
   content.replaceChildren();
   const all = await loadNames();
-  const totals = await load((space) => api.month(space, current));
-  if (!all || !totals) return;
+  const report = await load((space) => api.month(space, current));
+  if (!all || !report) return;
   setText("#month-title", month(current));
   find<HTMLAnchorElement>("#previous-month").href = `#/month/${neighbour(current, -1)}`;
   find<HTMLAnchorElement>("#next-month").href = `#/month/${neighbour(current, 1)}`;
-  find<HTMLElement>("#empty-month").hidden = totals.length > 0;
-  content.replaceChildren();
-  for (const total of totals) {
-    const summary = document.createElement("dl");
-    for (const [key, amount] of [
-      ["category.income", total.income],
-      ["category.expense", total.expenses],
-      ["month.net", total.net],
-      ["month.sent", total.sent],
-      ["month.received", total.received],
-    ] as const) {
-      // Most months have no movements between spaces.
-      if ((key === "month.sent" || key === "month.received") && /^[0.]+$/.test(amount)) continue;
-      summary.append(translated("dt", key), text("dd", money(amount, total.currency)));
+  const { unconverted, difference } = report;
+  const empty =
+    report.categories.length === 0 &&
+    unconverted.length === 0 &&
+    [report.sent, report.received, difference ?? "0"].every(isZero);
+  find<HTMLElement>("#empty-month").hidden = !empty;
+  if (!empty) {
+    const [summary, ...categories] = describeTotals(all, report);
+    if (report.foreign) {
+      summary?.append(
+        translated("dt", "month.difference"),
+        difference === undefined
+          ? translated("dd", "month.unknown")
+          : text("dd", money(difference, report.currency)),
+      );
     }
-    if (totals.length > 1) content.append(text("h2", total.currency));
-    content.append(summary);
-    for (const type of ["expense", "income"] as const) {
-      const ofType = total.categories.filter((part) => all.categories.get(part.category_id)?.type === type);
-      if (ofType.length === 0) continue;
-      const entries = document.createElement("ul");
-      entries.className = "list";
-      for (const part of ofType.toSorted((a, b) => Number(b.amount) - Number(a.amount))) {
-        const entry = text("li", categoryName(all, part.category_id));
-        entry.append(text("span", money(part.amount, total.currency), "amount"));
-        entries.append(entry);
-      }
-      content.append(translated("h3", `category.${type}`), entries);
+    if (summary) content.append(summary);
+    if (report.foreign) {
+      const uses = document.createElement("div");
+      describeUse(uses, report.rates, unconverted.length > 0);
+      content.append(uses);
+    }
+    content.append(...categories);
+    for (const total of unconverted) {
+      const heading = translated("span", "month.unconverted");
+      const title = document.createElement("h2");
+      title.append(heading, ` ${total.currency}`);
+      content.append(title, ...describeTotals(all, total));
     }
   }
   render();

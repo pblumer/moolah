@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addAmounts, formatAmount, negate, parseAmount, regional } from "../src/amount.ts";
+import { addAmounts, formatAmount, formatDecimal, negate, parseAmount, regional } from "../src/amount.ts";
 
 test("amounts are read in common notations", () => {
   for (const [text, expected] of [
@@ -53,4 +53,12 @@ test("amounts are added exactly", () => {
   assert.equal(addAmounts(["0.05", "-0.10"], 2), "-0.05");
   assert.equal(addAmounts(["5", "7"], 0), "12");
   assert.equal(addAmounts([], 3), "0.000");
+});
+
+test("rates keep all digits", () => {
+  assert.equal(formatDecimal("0.0058", "de-CH"), "0.0058");
+  assert.equal(formatDecimal("0.950", "de-DE"), "0,950");
+  assert.equal(formatDecimal("123456789012345.678", "en"), "123,456,789,012,345.678");
+  assert.equal(parseAmount("1.234", 12), "1.234");
+  assert.equal(parseAmount("0,95", 12), "0.95");
 });

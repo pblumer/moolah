@@ -37,6 +37,10 @@ var (
 	ErrDiffers     = errors.New("the amounts or dates of the two movements differ")
 	ErrRefund      = errors.New("more is refunded than was spent in a category")
 	ErrOpening     = errors.New("the account already has an opening balance")
+	ErrRateExists  = errors.New("there is already a rate for this day")
+	ErrNoRate      = errors.New("no such rate")
+	ErrRate        = errors.New("a rate needs a day, two currencies, a positive number and a source")
+	ErrTooLarge    = errors.New("an amount is too large after converting it")
 	ErrReversed    = errors.New("the entry is already reversed or is itself a reversal")
 )
 
@@ -112,11 +116,12 @@ type Entry struct {
 	Kind          EntryKind
 	Refunds       string // transaction of the expense, for refunds
 	Draft
-	Link       LinkState // of current movements, when read
-	Reverses   string    // ID of the entry this one cancels, if any
-	ReversedBy string    // ID of the entry that cancels this one, if any
-	CreatedBy  string    // person
-	Author     string    // login name of that person, when read
+	Original   money.Amount // paid abroad, for information; usually none
+	Link       LinkState    // of current movements, when read
+	Reverses   string       // ID of the entry this one cancels, if any
+	ReversedBy string       // ID of the entry that cancels this one, if any
+	CreatedBy  string       // person
+	Author     string       // login name of that person, when read
 	CreatedAt  time.Time
 }
 
@@ -165,6 +170,16 @@ type Store interface {
 	OpenMovements(ctx context.Context, scope space.Scope, kind EntryKind, near Date, amount money.Amount, limit int) ([]Entry, error)
 	// MovementSums has the keys "sent" (positive) and "received" (negative).
 	MovementSums(ctx context.Context, scope space.Scope, from, to Date) (map[string][]money.Amount, error)
+	// ForeignPostings returns those of current entries in other currencies, on
+	// all accounts except those that hold money or belong to exchanges.
+	ForeignPostings(ctx context.Context, scope space.Scope, home string, from, to Date) ([]DatedPosting, error)
+	// Rates returns the current ones until a day, oldest first.
+	Rates(ctx context.Context, scope space.Scope, until Date) ([]Rate, error)
+	// Rate also finds those that were replaced, or returns ErrNoRate.
+	Rate(ctx context.Context, scope space.Scope, id string) (Rate, error)
+	// SaveRate ends the old rate, if any, and adds the new one, if any. It
+	// returns ErrRateExists, or ErrConflict if the old one is not current.
+	SaveRate(ctx context.Context, scope space.Scope, op Operation, oldID string, r *Rate) (id string, err error)
 	// Transaction returns all entries, oldest first, or ErrNotFound.
 	Transaction(ctx context.Context, scope space.Scope, id string) ([]Entry, error)
 	// Refunds returns the current refunds of an expense.

@@ -15,7 +15,9 @@ import {
   value,
   whenSignedOut,
 } from "./page.ts";
+import { describeRates } from "./rates.ts";
 import { closeSpaces, describeSpaces, openSpaces, setDefaults } from "./spaces.ts";
+import { describeTransactions } from "./transactions.ts";
 
 const passphraseForm = find<HTMLFormElement>("#passphrase");
 const recoveryForm = find<HTMLFormElement>("#recovery");
@@ -49,6 +51,8 @@ async function useLocale(locale: Locale): Promise<void> {
   for (const form of [ownerForm, settingsForm]) describeChoices(form, locale, currencies);
   describeSpaces(locale, currencies);
   describeAccounts(locale, currencies);
+  describeRates(locale, currencies);
+  describeTransactions(locale, currencies);
   render();
 }
 

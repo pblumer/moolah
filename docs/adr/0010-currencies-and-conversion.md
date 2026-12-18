@@ -1,7 +1,7 @@
 # ADR-0010 — Several currencies and conversion
 
 Date: 2026-12-18
-Status: Accepted by the product owner on 2026-12-18. Not implemented yet (M1.6).
+Status: Accepted by the product owner on 2026-12-18. Implemented in M1.6.
 
 ## Context
 
@@ -49,3 +49,12 @@ A short trial with SQLite 3.55.0 confirmed that triggers can refuse entries that
 - Reports depend on rates. They state the rates used, and change if a rate is corrected.
 - Invariant 1 becomes: "Signed postings sum to exactly zero in every currency of the entry."
 - Not suitable for tax reporting of currency gains, which is out of scope.
+
+## Implementation notes (M1.6)
+
+- Rates belong to a space. There is one per day and pair of currencies, in whichever direction. A correction ends a rate and adds a new one, so earlier values and who changed them remain in the database.
+- The monthly summary shows the difference from changed rates: the change in value of all accounts, minus what postings on other accounts explain at the rate of their day. It includes what an exchange gained or lost against the recorded rates, and roundings. If a rate is missing, the difference is shown as unknown.
+- An entry before the first rate makes its month incomplete until there is a rate for that time.
+- A fee of an exchange is recorded as a separate expense, not within the exchange.
+- Both sides of a movement between spaces can be recorded at once only in the same currency.
+- A converted amount that does not fit is an error, never a wrong number.

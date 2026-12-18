@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/pblumer/moolah/internal/ledger"
+	"github.com/pblumer/moolah/internal/money"
 	"github.com/pblumer/moolah/internal/space"
 )
 
@@ -23,6 +24,8 @@ type transactionView struct {
 	ToAccountID string           `json:"to_account_id,omitempty"`
 	Currency    string           `json:"currency"`
 	Amount      string           `json:"amount"`
+	ToAmount    *moneyView       `json:"to_amount,omitempty"` // of an exchange
+	Original    *moneyView       `json:"original,omitempty"`  // paid abroad
 	Parts       []partView       `json:"parts"`
 	Refunds     string           `json:"refunds,omitempty"`
 	Corrected   bool             `json:"corrected"`
@@ -64,6 +67,19 @@ type candidateView struct {
 	AccountName string `json:"account_name"`
 }
 
+type moneyView struct {
+	Currency string `json:"currency"`
+	Amount   string `json:"amount"`
+}
+
+// viewMoney returns nil if there is no amount.
+func viewMoney(a money.Amount) *moneyView {
+	if a.Currency() == "" {
+		return nil
+	}
+	return &moneyView{a.Currency(), a.Decimal()}
+}
+
 func viewParts(parts []ledger.Part) []partView {
 	out := []partView{}
 	for _, p := range parts {
@@ -74,7 +90,7 @@ func viewParts(parts []ledger.Part) []partView {
 
 func viewTransaction(t ledger.Transaction) transactionView {
 	return transactionView{t.ID, t.Version, t.Kind, t.Date, t.AccountID, t.ToAccountID, t.Amount.Currency(), t.Amount.Decimal(),
-		viewParts(t.Parts), t.Refunds, t.Corrected, t.Deleted, t.Link}
+		viewMoney(t.ToAmount), viewMoney(t.Original), viewParts(t.Parts), t.Refunds, t.Corrected, t.Deleted, t.Link}
 }
 
 func (a *api) replyTransaction(w http.ResponseWriter, status int, h ledger.History, err error) {
@@ -216,29 +232,6 @@ func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c caller,
 	}
 	if next != nil {
 		out.Next = string(next.Date) + "/" + next.TransactionID
-	}
-	reply(w, http.StatusOK, out)
-}
-
-func (a *api) getMonth(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
-	totals, err := c.ledger.Month(r.Context(), scope, r.PathValue("month"))
-	if err != nil {
-		a.fail(w, err)
-		return
-	}
-	type totalsView struct {
-		Currency   string     `json:"currency"`
-		Income     string     `json:"income"`
-		Expenses   string     `json:"expenses"`
-		Net        string     `json:"net"`
-		Sent       string     `json:"sent"`     // to other spaces
-		Received   string     `json:"received"` // from other spaces
-		Categories []partView `json:"categories"`
-	}
-	out := []totalsView{}
-	for _, t := range totals {
-		out = append(out, totalsView{t.Currency, t.Income.Decimal(), t.Expenses.Decimal(), t.Net.Decimal(),
-			t.Sent.Decimal(), t.Received.Decimal(), viewParts(t.Categories)})
 	}
 	reply(w, http.StatusOK, out)
 }

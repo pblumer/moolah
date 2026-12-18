@@ -2,9 +2,7 @@ package ledger
 
 import (
 	"context"
-	"maps"
 	"slices"
-	"strings"
 	"time"
 	"uuid"
 
@@ -25,6 +23,7 @@ const (
 	OpeningBalance EntryKind = "opening"
 	Sent           EntryKind = "sent"     // to another space
 	Received       EntryKind = "received" // from another space
+	Exchange       EntryKind = "exchange" // between accounts with different currencies
 	Journal        EntryKind = "journal"  // posted directly, without a form
 )
 
@@ -35,10 +34,15 @@ type Input struct {
 	Kind        EntryKind   `json:"kind"`
 	Date        Date        `json:"date"`
 	AccountID   string      `json:"account_id"`
-	ToAccountID string      `json:"to_account_id"` // of a transfer
-	Amount      string      `json:"amount"`        // of a transfer, movement or opening balance
+	ToAccountID string      `json:"to_account_id"` // of a transfer or exchange
+	Amount      string      `json:"amount"`        // of a transfer, exchange, movement or opening balance
 	Parts       []InputPart `json:"parts"`         // of the other kinds
 	Refunds     string      `json:"refunds"`       // the expense that a refund belongs to
+	// ToAmount is what arrives in an exchange, as the bank states it.
+	ToAmount string `json:"to_amount,omitempty"`
+	// What was paid abroad can be kept for information.
+	OriginalAmount   string `json:"original_amount,omitempty"`
+	OriginalCurrency string `json:"original_currency,omitempty"`
 	// Both are set to record the two sides of a movement at once.
 	OtherSpaceID   string `json:"other_space_id,omitempty"`
 	OtherAccountID string `json:"other_account_id,omitempty"`
@@ -65,6 +69,8 @@ type Transaction struct {
 	AccountID   string
 	ToAccountID string
 	Amount      money.Amount // total; signed for opening balances
+	ToAmount    money.Amount // of an exchange
+	Original    money.Amount // without a currency if there is none
 	Parts       []Part
 	Refunds     string
 	Corrected   bool      // is not the first version
@@ -104,13 +110,15 @@ type Cursor struct {
 func (e Entry) view() Transaction {
 	first := e.Postings[0]
 	t := Transaction{ID: e.TransactionID, Version: e.ID, Kind: e.Kind, Date: e.Date, AccountID: first.AccountID,
-		Amount: first.Amount, Refunds: e.Refunds, Corrected: e.ID != e.TransactionID, Link: e.Link}
-	if e.Kind == Spending || e.Kind == Transfer || e.Kind == Sent {
+		Amount: first.Amount, Refunds: e.Refunds, Corrected: e.ID != e.TransactionID, Link: e.Link, Original: e.Original}
+	if e.Kind == Spending || e.Kind == Transfer || e.Kind == Sent || e.Kind == Exchange {
 		t.Amount = first.Amount.Neg()
 	}
 	switch e.Kind {
 	case Transfer:
 		t.ToAccountID = e.Postings[1].AccountID
+	case Exchange:
+		t.ToAccountID, t.ToAmount = e.Postings[1].AccountID, e.Postings[1].Amount
 	case Spending, Earning, Refund:
 		for _, p := range e.Postings[1:] {
 			if e.Kind != Spending {
@@ -132,7 +140,7 @@ func (s *Service) entry(ctx context.Context, scope space.Scope, in Input) (Entry
 	single := map[Kind]string{}
 	for _, a := range all {
 		accounts[a.ID] = a
-		if a.Kind == Opening || a.Kind == Clearing {
+		if a.Kind == Opening || a.Kind == Clearing || a.Kind == Exchanging {
 			single[a.Kind] = a.ID
 		}
 	}
@@ -140,16 +148,20 @@ func (s *Service) entry(ctx context.Context, scope space.Scope, in Input) (Entry
 	if !account.holdsMoney() {
 		return Entry{}, ErrAccount
 	}
-	parse := func(text string) (money.Amount, error) {
-		a, err := money.Parse(text, account.Currency)
+	parseIn := func(text, currency string) (money.Amount, error) {
+		a, err := money.Parse(text, currency)
 		if err == nil && (a.Sign() == 0 || a.Sign() < 0 && in.Kind != OpeningBalance) {
 			err = ErrPostings
 		}
 		return a, err
 	}
+	parse := func(text string) (money.Amount, error) { return parseIn(text, account.Currency) }
 	e := Entry{Kind: in.Kind, Refunds: in.Refunds, Draft: Draft{Date: in.Date}}
-	simple := in.Kind == Transfer || in.Kind == OpeningBalance || in.Kind.movement()
-	if simple == (in.Amount == "") || simple != (len(in.Parts) == 0) || (in.Kind == Transfer) != (in.ToAccountID != "") ||
+	between := in.Kind == Transfer || in.Kind == Exchange
+	simple := between || in.Kind == OpeningBalance || in.Kind.movement()
+	if simple == (in.Amount == "") || simple != (len(in.Parts) == 0) || between != (in.ToAccountID != "") ||
+		(in.Kind == Exchange) != (in.ToAmount != "") || (in.OriginalAmount == "") != (in.OriginalCurrency == "") ||
+		in.OriginalAmount != "" && simple ||
 		(in.Kind == Refund) != (in.Refunds != "") || (in.OtherSpaceID == "") != (in.OtherAccountID == "") ||
 		in.OtherSpaceID != "" && !in.Kind.movement() {
 		return Entry{}, ErrTransaction
@@ -174,8 +186,17 @@ func (s *Service) entry(ctx context.Context, scope space.Scope, in Input) (Entry
 		if !to.holdsMoney() {
 			return Entry{}, ErrAccount
 		}
-		if to.ID == account.ID || to.Currency != account.Currency {
+		if to.ID == account.ID || (to.Currency != account.Currency) != (in.Kind == Exchange) {
 			return Entry{}, ErrTransaction
+		}
+		if in.Kind == Exchange {
+			arrived, err := parseIn(in.ToAmount, to.Currency)
+			if err != nil {
+				return Entry{}, err
+			}
+			e.Postings = []Posting{{account.ID, amount.Neg()}, {to.ID, arrived},
+				{single[Exchanging], amount}, {single[Exchanging], arrived.Neg()}}
+			return e, e.validate()
 		}
 		e.Postings = []Posting{{account.ID, amount.Neg()}, {to.ID, amount}}
 		return e, e.validate()
@@ -188,6 +209,17 @@ func (s *Service) entry(ctx context.Context, scope space.Scope, in Input) (Entry
 		categoryType = Income
 	default:
 		return Entry{}, ErrTransaction
+	}
+	if in.OriginalAmount != "" {
+		if e.Original, err = parseIn(in.OriginalAmount, in.OriginalCurrency); err != nil {
+			return Entry{}, err
+		}
+		if in.OriginalCurrency == account.Currency {
+			return Entry{}, ErrTransaction
+		}
+		if e.Original.Minor() > MaxMinor {
+			return Entry{}, ErrPostings
+		}
 	}
 	total, err := money.New(0, account.Currency)
 	if err != nil {
@@ -290,7 +322,7 @@ func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id,
 		e.Kind == OpeningBalance && e.Postings[0].AccountID != old.Postings[0].AccountID {
 		return History{}, ErrTransaction
 	}
-	unchanged := old.ReversedBy == "" && e.Date == old.Date && slices.Equal(e.Postings, old.Postings)
+	unchanged := old.ReversedBy == "" && e.Date == old.Date && e.Original == old.Original && slices.Equal(e.Postings, old.Postings)
 	if !unchanged {
 		e.TransactionID = id
 		other, theirs, err := s.counterpart(ctx, scope, old)
@@ -432,88 +464,4 @@ func (s *Service) Transactions(ctx context.Context, scope space.Scope, accountID
 		items = append(items, item)
 	}
 	return items, nil, nil
-}
-
-// Totals are the income and expenses of a period in one currency.
-type Totals struct {
-	Currency              string
-	Income, Expenses, Net money.Amount
-	// Movements to and from other spaces are neither income nor expenses.
-	Sent, Received money.Amount
-	Categories     []Part // income and expenses are both positive
-}
-
-// Month adds up a month such as "2026-12", one result per currency. Transfers
-// and opening balances are left out.
-func (s *Service) Month(ctx context.Context, scope space.Scope, month string) ([]Totals, error) {
-	first, err := ParseDate(month + "-01")
-	if err != nil {
-		return nil, err
-	}
-	accounts, err := s.store.Accounts(ctx, scope)
-	if err != nil {
-		return nil, err
-	}
-	sums, err := s.store.CategorySums(ctx, scope, first, Date(month+"-31"))
-	if err != nil {
-		return nil, err
-	}
-	movements, err := s.store.MovementSums(ctx, scope, first, Date(month+"-31"))
-	if err != nil {
-		return nil, err
-	}
-	totals := map[string]*Totals{}
-	in := func(currency string) (*Totals, error) {
-		if totals[currency] == nil {
-			zero, err := money.New(0, currency)
-			if err != nil {
-				return nil, err
-			}
-			totals[currency] = &Totals{Currency: currency, Income: zero, Expenses: zero, Net: zero, Sent: zero, Received: zero}
-		}
-		return totals[currency], nil
-	}
-	for kind, sums := range movements {
-		for _, sum := range sums {
-			if sum.Sign() == 0 {
-				continue
-			}
-			t, err := in(sum.Currency())
-			if err != nil {
-				return nil, err
-			}
-			if kind == string(Sent) {
-				t.Sent = sum
-			} else {
-				t.Received = sum.Neg()
-			}
-		}
-	}
-	for _, a := range accounts {
-		for _, sum := range sums[a.ID] {
-			if sum.Sign() == 0 {
-				continue
-			}
-			t, err := in(sum.Currency())
-			if err != nil {
-				return nil, err
-			}
-			if t.Net, err = t.Net.Sub(sum); err != nil {
-				return nil, err
-			}
-			total := &t.Expenses
-			if a.Type == Income {
-				total, sum = &t.Income, sum.Neg()
-			}
-			if *total, err = total.Add(sum); err != nil {
-				return nil, err
-			}
-			t.Categories = append(t.Categories, Part{a.ID, sum})
-		}
-	}
-	out := []Totals{}
-	for _, t := range slices.SortedFunc(maps.Values(totals), func(a, b *Totals) int { return strings.Compare(a.Currency, b.Currency) }) {
-		out = append(out, *t)
-	}
-	return out, nil
 }
