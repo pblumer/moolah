@@ -1,6 +1,6 @@
 # Development
 
-Status: M0.4. The program has an encrypted data directory with backup and restore, and password sign-in, but no finance features. Do not enter or import real financial data.
+Status: M0.5. The program has a setup assistant, an encrypted data directory with backup and restore, and password sign-in, but no finance features. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -11,11 +11,12 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | Command | Effect |
 | --- | --- |
 | `make build` | Compile the frontend and build `bin/moolah` |
-| `./bin/moolah init` | Create the encrypted data directory and show the recovery key |
-| `./bin/moolah` | Start on `http://127.0.0.1:7420/`; stop with Ctrl+C |
+| `./bin/moolah` | Start on `http://127.0.0.1:7420/`; the first time, open the setup link it shows; stop with Ctrl+C |
+| `./bin/moolah init` | Create the encrypted data directory in the terminal instead |
 | `./bin/moolah serve --port 0` | Start on a free port and print the address |
 | `./bin/moolah version` | Show version, commit and platform |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
+| `make browser` | Test setup and sign-in in Chrome or Chromium; set `BROWSER` if it is not found |
 | `make smoke` | Launch the built executable without PATH in an empty directory |
 | `make release` | Cross-compile all targets into `bin/release/` |
 | `npm --prefix web run format` | Format the frontend |
@@ -25,6 +26,8 @@ The server accepts loopback connections only, and there is no option to change t
 ## Structure
 
 - `cmd/moolah`: command line.
+- `internal/app`: from no data or locked to open.
+- `internal/settings`: supported languages, time zones and currencies.
 - `internal/identity`: people, passwords, sessions and limits on guessing.
 - `internal/vault`: passphrase, recovery key and encryption of keys and backups.
 - `internal/storage/sqlite`: encrypted database and migrations.
@@ -60,9 +63,11 @@ moolah passphrase --recovery  # set a new one after forgetting it
 - Before a schema change the program writes a backup to `backups/` in the data directory. It does not delete old ones.
 - On Windows, the program relies on the access rights of your user profile and does not check them.
 
-## Sign-in
+## Setup and sign-in
 
-On the first start after `init`, the program shows a link for creating the owner. It works once and for 30 minutes; restart the program to get a new one. If standard output is not a terminal, the link is in the file `setup-link` in the data directory.
+On the first start the program shows a setup link. It works once and for 30 minutes; restart the program to get a new one. If standard output is not a terminal, the link is in the file `setup-link` in the data directory. The assistant chooses the passphrase, shows the recovery key and creates your account. Nothing is stored before the last step. If you leave the page earlier, open the link again and start over; the earlier recovery key is then useless.
+
+Later, the browser asks for the passphrase after each start. For unattended starts use `serve --passphrase-file`.
 
 ```sh
 moolah password --login anna   # set a new password after forgetting it; asks for the passphrase

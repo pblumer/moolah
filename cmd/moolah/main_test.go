@@ -116,7 +116,7 @@ func TestInteractiveLifecycle(t *testing.T) {
 		"passphrase", "--recovery", "--data-dir", data); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := run(t, []func(string) string{text(pass)}, "serve", "--port", "0", "--data-dir", data); !errors.Is(err, vault.ErrWrongSecret) {
+	if _, _, err := run(t, nil, "serve", "--port", "0", "--data-dir", data, "--passphrase-file", secretFile(t, pass)); !errors.Is(err, vault.ErrWrongSecret) {
 		t.Errorf("serve with the old passphrase: %v", err)
 	}
 	restored := filepath.Join(root, "restored")

@@ -13,7 +13,7 @@ PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 win
 STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
-.PHONY: build web release smoke check fmt vet staticcheck vuln test web-check clean
+.PHONY: build web release smoke browser check fmt vet staticcheck vuln test web-check clean
 
 build: web
 	$(GOBUILD) -o bin/$(NAME) ./cmd/moolah
@@ -35,10 +35,15 @@ release: web
 smoke: build
 	SMOKE_BINARY=$(CURDIR)/bin/$(NAME) go test -count=1 -v ./test/smoke
 
+# Needs Chrome or Chromium; set BROWSER if it is not found.
+browser: build
+	APP_BINARY=$(CURDIR)/bin/$(NAME) npm --prefix web run test:browser
+
 # The independent checks run in parallel; smoke rebuilds web/dist afterwards.
 check:
 	$(MAKE) -j4 --output-sync=target fmt vet staticcheck vuln test web-check
-	$(MAKE) smoke
+	$(MAKE) build
+	$(MAKE) -j2 --output-sync=target -o build smoke browser
 
 fmt:
 	@out=$$(gofmt -l cmd internal test web/*.go); [ -z "$$out" ] || { echo "gofmt needed:"; echo "$$out"; exit 1; }

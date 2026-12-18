@@ -2,15 +2,17 @@ package httpserver
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/pblumer/moolah/internal/identity"
-	"github.com/pblumer/moolah/internal/storage/sqlite"
+	"github.com/pblumer/moolah/internal/app"
+	"github.com/pblumer/moolah/internal/instance"
 	"github.com/pblumer/moolah/internal/vault"
 )
 
@@ -62,28 +64,71 @@ func code(body map[string]any) any {
 	return nil
 }
 
-// newInstance returns a browser and the setup token of an empty instance.
-func newInstance(t *testing.T) (*client, string, *sqlite.Store) {
-	t.Helper()
-	store, err := sqlite.Create(t.Context(), filepath.Join(t.TempDir(), "a.db"), vault.NewDatabaseKey())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	service := identity.NewService(store)
-	token, err := service.BeginSetup(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := NewHandler(Config{Assets: testAssets, Identity: service}, 7420)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &client{t: t, handler: h}, token, store
+func TestMain(m *testing.M) {
+	vault.WorkFactor = 8
+	instance.RestrictFileModes()
+	os.Exit(m.Run())
 }
 
+const passphrase = "synthetic passphrase"
+
+func newApp(t *testing.T) *app.App {
+	t.Helper()
+	dir, err := instance.Acquire(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := app.New(dir)
+	t.Cleanup(func() { _ = a.Close() })
+	return a
+}
+
+// newBrowser returns a browser and the setup token of a program without data.
+func newBrowser(t *testing.T) (*client, string, *app.App) {
+	t.Helper()
+	a := newApp(t)
+	token, err := a.SetupToken(t.Context())
+	if err != nil || token == "" {
+		t.Fatal(err)
+	}
+	h, err := NewHandler(Config{Assets: testAssets, App: a}, 7420)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &client{t: t, handler: h}, token, a
+}
+
+// newInstance is like newBrowser for an open instance without owner.
+func newInstance(t *testing.T) (*client, string, *app.App) {
+	t.Helper()
+	dir, err := instance.Acquire(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _, err := vault.New(passphrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dir.Setup(t.Context(), v, nil); err != nil {
+		t.Fatal(err)
+	}
+	a := app.New(dir)
+	t.Cleanup(func() { _ = a.Close() })
+	token, err := a.Unlock(t.Context(), passphrase)
+	if err != nil || token == "" {
+		t.Fatal(err)
+	}
+	h, err := NewHandler(Config{Assets: testAssets, App: a}, 7420)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &client{t: t, handler: h}, token, a
+}
+
+const chosen = `"settings":{"locale":"de","time_zone":"Europe/Zurich","currency":"CHF","fiscal_year_start_month":4}`
+
 func owner(token string) string {
-	return `{"setup_token":"` + token + `","login_name":"Anna","password":"` + password + `"}`
+	return `{"setup_token":"` + token + `","login_name":"Anna","password":"` + password + `",` + chosen + `}`
 }
 
 const signIn = `{"login_name":"anna","password":"` + password + `"}`
@@ -128,9 +173,10 @@ func TestSignInFlow(t *testing.T) {
 }
 
 func TestRoutesAreDeniedByDefault(t *testing.T) {
-	a := newAPI(nil, localHosts(7420), nil)
+	a := newAPI(newApp(t), localHosts(7420))
 	// Extend this list only deliberately.
-	want := []string{"GET /api/v1/session", "POST /api/v1/session", "POST /api/v1/owner"}
+	want := []string{"GET /api/v1/session", "POST /api/v1/session", "GET /api/v1/currencies",
+		"POST /api/v1/setup/prepare", "POST /api/v1/setup/finish", "POST /api/v1/unlock", "POST /api/v1/owner"}
 	if !slices.Equal(a.publicRoutes, want) {
 		t.Fatalf("public routes: %v", a.publicRoutes)
 	}
@@ -199,28 +245,133 @@ func TestRateLimitResponse(t *testing.T) {
 	}
 }
 
-func TestWithoutData(t *testing.T) {
-	h, err := NewHandler(Config{Assets: testAssets}, 7420)
+func TestWizard(t *testing.T) {
+	c, token, _ := newBrowser(t)
+	expect := func(wantStatus int, wantCode any, method, path, body string) map[string]any {
+		t.Helper()
+		status, got, _ := c.do(method, "/api/v1/"+path, body)
+		if status != wantStatus || code(got) != wantCode {
+			t.Fatalf("%s %s: %d %v, want %d %v", method, path, status, got, wantStatus, wantCode)
+		}
+		return got
+	}
+	prepare := func(token, passphrase string) string {
+		return `{"setup_token":"` + token + `","passphrase":"` + passphrase + `"}`
+	}
+	finish := func(confirmation string) string {
+		return strings.TrimSuffix(owner(token), "}") + `,"confirmation":"` + confirmation + `"}`
+	}
+	if got := expect(200, nil, "GET", "session", ""); got["state"] != "no_data" {
+		t.Fatal(got)
+	}
+	expect(409, "wrong_state", "POST", "session", signIn)
+	expect(409, "wrong_state", "POST", "unlock", `{"passphrase":"x"}`)
+	expect(409, "wrong_state", "POST", "owner", owner(token))
+	expect(401, "not_signed_in", "GET", "settings", "")
+	expect(403, "setup_link_invalid", "POST", "setup/prepare", prepare("wrong", passphrase))
+	expect(422, "passphrase_length", "POST", "setup/prepare", prepare(token, "short"))
+	expect(409, "wrong_state", "POST", "setup/finish", finish("123456"))
+	first := expect(200, nil, "POST", "setup/prepare", prepare(token, passphrase))["recovery_key"].(string)
+	key := expect(200, nil, "POST", "setup/prepare", prepare(token, passphrase))["recovery_key"].(string)
+	expect(422, "recovery_key_mismatch", "POST", "setup/finish", finish(app.Confirmation(first)))
+	last := app.Confirmation(key)
+	expect(422, "settings_invalid", "POST", "setup/finish", strings.Replace(finish(last), "CHF", "XXX", 1))
+	expect(422, "password_length", "POST", "setup/finish", strings.Replace(finish(last), password, "short", 1))
+	if got := expect(200, nil, "GET", "session", ""); got["state"] != "no_data" {
+		t.Fatal("refused setup left data", got)
+	}
+	if got := expect(201, nil, "POST", "setup/finish", finish(last)); got["state"] != "signed_in" {
+		t.Fatal(got)
+	}
+	if got := expect(200, nil, "GET", "settings", ""); got["currency"] != "CHF" || got["time_zone"] != "Europe/Zurich" || got["fiscal_year_start_month"] != 4.0 {
+		t.Fatal(got)
+	}
+	expect(422, "settings_invalid", "PUT", "settings", `{"locale":"de"}`)
+	expect(200, nil, "PUT", "settings", `{"locale":"en","time_zone":"UTC","currency":"EUR","fiscal_year_start_month":1}`)
+	if got := expect(200, nil, "GET", "session", ""); got["person"].(map[string]any)["locale"] != "en" {
+		t.Fatal(got)
+	}
+	expect(403, "setup_link_invalid", "POST", "setup/prepare", prepare(token, passphrase))
+	expect(409, "wrong_state", "POST", "unlock", `{"passphrase":"`+passphrase+`"}`)
+}
+
+func TestUnlock(t *testing.T) {
+	dir, err := instance.Acquire(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _, err := vault.New(passphrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dir.Setup(t.Context(), v, nil); err != nil {
+		t.Fatal(err)
+	}
+	a := app.New(dir)
+	defer func() { _ = a.Close() }()
+	if token, err := a.SetupToken(t.Context()); token != "" || err != nil {
+		t.Fatalf("a locked instance must not offer setup: %v", err)
+	}
+	h, err := NewHandler(Config{Assets: testAssets, App: a}, 7420)
 	if err != nil {
 		t.Fatal(err)
 	}
 	c := &client{t: t, handler: h}
-	if status, body, _ := c.do("GET", "/api/v1/session", ""); status != 200 || body["state"] != "no_data" {
-		t.Error(status, body)
+	if _, body, _ := c.do("GET", "/api/v1/session", ""); body["state"] != "locked" {
+		t.Fatal(body)
 	}
-	if status, _, _ := c.do("POST", "/api/v1/session", signIn); status != 409 {
-		t.Error(status)
+	if status, body, _ := c.do("POST", "/api/v1/unlock", `{"passphrase":"wrong passphrase"}`); status != 401 || code(body) != "wrong_passphrase" {
+		t.Fatal(status, body)
 	}
-	if status, _, _ := c.do("DELETE", "/api/v1/session", ""); status != 401 {
-		t.Error(status)
+	_, body, _ := c.do("POST", "/api/v1/unlock", `{"passphrase":"`+passphrase+`"}`)
+	token, _ := body["setup_token"].(string)
+	if body["state"] != "needs_owner" || token == "" {
+		t.Fatal(body)
+	}
+	if _, body, _ := c.do("GET", "/api/v1/session", ""); body["state"] != "needs_owner" || body["setup_token"] != nil {
+		t.Fatal("others must not get the token", body)
+	}
+	if status, body, _ := c.do("POST", "/api/v1/owner", owner(token)); status != 201 {
+		t.Fatal(status, body)
+	}
+}
+
+func TestSetupGuessesAreLimited(t *testing.T) {
+	c, _, _ := newBrowser(t)
+	guess := `{"setup_token":"guess","passphrase":"` + passphrase + `"}`
+	for range 5 {
+		if status, _, _ := c.do("POST", "/api/v1/setup/prepare", guess); status != 403 {
+			t.Fatal(status)
+		}
+	}
+	if status, _, header := c.do("POST", "/api/v1/setup/prepare", guess); status != 429 || header.Get("Retry-After") == "" {
+		t.Fatal(status)
+	}
+}
+
+func TestUnlockAttemptsAreLimited(t *testing.T) {
+	_, _, a := newInstance(t)
+	_ = a.Close() // locked again
+	h, err := NewHandler(Config{Assets: testAssets, App: a}, 7420)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &client{t: t, handler: h}
+	for range 5 {
+		if status, _, _ := c.do("POST", "/api/v1/unlock", `{"passphrase":"wrong passphrase"}`); status != 401 {
+			t.Fatal(status)
+		}
+	}
+	if status, body, _ := c.do("POST", "/api/v1/unlock", `{"passphrase":"`+passphrase+`"}`); status != 429 {
+		t.Fatal(status, body)
 	}
 }
 
 func TestInternalErrorsStayInternal(t *testing.T) {
-	c, _, store := newInstance(t)
-	_ = store.Close()
-	status, body, _ := c.do("GET", "/api/v1/session", "")
-	if status != 500 || code(body) != "internal" || len(body) != 1 {
-		t.Fatal(status, body)
+	a := newAPI(newApp(t), localHosts(7420))
+	w := httptest.NewRecorder()
+	a.fail(w, errors.New("secret detail"))
+	if w.Code != 500 || strings.Contains(w.Body.String(), "secret") || !strings.Contains(w.Body.String(), `"internal"`) {
+		t.Fatal(w.Code, w.Body.String())
 	}
 }

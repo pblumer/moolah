@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -16,6 +15,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 	"uuid"
+
+	"github.com/pblumer/moolah/internal/settings"
 )
 
 const (
@@ -47,6 +48,7 @@ func (e RateError) Error() string { return "too many attempts" }
 // Person is somebody who can sign in.
 type Person struct {
 	ID, LoginName, PasswordHash string
+	Locale, TimeZone            string
 }
 
 // TokenHash is what the store knows of a session token.
@@ -64,7 +66,7 @@ type Session struct {
 type Store interface {
 	HasPerson(ctx context.Context) (bool, error)
 	// CreateFirstPerson fails with ErrOwnerExists if anybody exists.
-	CreateFirstPerson(ctx context.Context, p Person, s Session) error
+	CreateFirstPerson(ctx context.Context, p Person, s Session, chosen settings.Settings) error
 	PersonByLogin(ctx context.Context, loginName string) (Person, error)
 	// CreateSession also removes the replaced and all expired sessions.
 	CreateSession(ctx context.Context, s Session, replaced TokenHash, idleSince time.Time) error
@@ -73,6 +75,9 @@ type Store interface {
 	DeleteSession(ctx context.Context, t TokenHash, personID string) error
 	DeleteSessions(ctx context.Context, personID string) error
 	SetPassword(ctx context.Context, personID, hash string) error
+	// Settings returns zero values for instance defaults nobody chose yet.
+	Settings(ctx context.Context, personID string) (settings.Settings, error)
+	SaveSettings(ctx context.Context, personID string, chosen settings.Settings) error
 	AuditRefusedSignIn(ctx context.Context) error
 }
 
@@ -80,18 +85,17 @@ type Store interface {
 type Service struct {
 	store   Store
 	now     func() time.Time
-	limiter *limiter
+	limiter *Limiter
 	decoy   func() string
 
-	mu         sync.Mutex // guards the setup token
-	setup      TokenHash
-	setupUntil time.Time
+	mu    sync.Mutex // guards setup
+	setup SetupToken
 }
 
 // NewService returns a service without a setup token.
 func NewService(store Store) *Service {
 	return &Service{
-		store: store, now: time.Now, limiter: newLimiter(),
+		store: store, now: time.Now, limiter: NewLimiter(),
 		decoy: sync.OnceValue(func() string { return hashPassword("nobody has this password") }),
 	}
 }
@@ -102,11 +106,9 @@ func (s *Service) BeginSetup(ctx context.Context) (string, error) {
 	if exists, err := s.store.HasPerson(ctx); exists || err != nil {
 		return "", err
 	}
-	token, hash := newToken()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.setup, s.setupUntil = hash, s.now().Add(SetupLifetime)
-	return token, nil
+	return s.setup.Begin(s.now()), nil
 }
 
 // NeedsOwner reports whether nobody exists yet.
@@ -115,33 +117,75 @@ func (s *Service) NeedsOwner(ctx context.Context) (bool, error) {
 	return !exists, err
 }
 
+// Owner is the input for creating the first person.
+type Owner struct {
+	LoginName, Password string
+	Settings            settings.Settings
+}
+
+// Validate checks the input without creating anything.
+func (o Owner) Validate() error {
+	if _, err := normalize(o.LoginName); err != nil {
+		return err
+	}
+	if err := checkPassword(o.Password); err != nil {
+		return err
+	}
+	return o.Settings.Validate()
+}
+
 // CreateOwner uses the setup token and signs the new owner in. Invalid input
 // does not use up the token.
-func (s *Service) CreateOwner(ctx context.Context, setupToken, loginName, password string) (token string, p Person, err error) {
+func (s *Service) CreateOwner(ctx context.Context, setupToken string, o Owner) (token string, p Person, err error) {
 	// Held to the end, so that the token works once.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	if wait := s.limiter.take("", now); wait > 0 {
+	if wait := s.limiter.Take("", now); wait > 0 {
 		return "", Person{}, RateError{wait}
 	}
-	given := sha256.Sum256([]byte(setupToken))
-	if !now.Before(s.setupUntil) || subtle.ConstantTimeCompare(given[:], s.setup[:]) != 1 {
+	if !s.setup.Check(setupToken, now) {
 		return "", Person{}, ErrSetupToken
 	}
-	if loginName, err = normalize(loginName); err != nil {
+	if token, p, err = s.AddOwner(ctx, o); err == nil {
+		s.setup.End()
+	}
+	return token, p, err
+}
+
+// AddOwner creates the first person without a setup token. The caller must
+// have authorized it.
+func (s *Service) AddOwner(ctx context.Context, o Owner) (token string, p Person, err error) {
+	if err := o.Validate(); err != nil {
 		return "", Person{}, err
 	}
-	if err := checkPassword(password); err != nil {
+	name, err := normalize(o.LoginName)
+	if err != nil {
 		return "", Person{}, err
 	}
-	p = Person{ID: uuid.NewV7().String(), LoginName: loginName, PasswordHash: hashPassword(password)}
+	p = Person{
+		ID: uuid.NewV7().String(), LoginName: name, PasswordHash: hashPassword(o.Password),
+		Locale: o.Settings.Locale, TimeZone: o.Settings.TimeZone,
+	}
 	token, session := s.newSession(p.ID)
-	if err := s.store.CreateFirstPerson(ctx, p, session); err != nil {
+	if err := s.store.CreateFirstPerson(ctx, p, session, o.Settings); err != nil {
 		return "", Person{}, err
 	}
-	s.setupUntil = time.Time{}
 	return token, p, nil
+}
+
+// Settings returns the choices of a person and the instance defaults.
+func (s *Service) Settings(ctx context.Context, p Person) (settings.Settings, error) {
+	return s.store.Settings(ctx, p.ID)
+}
+
+// SaveSettings replaces them. Only owners exist so far, so everybody may
+// change the instance defaults; roles follow in M1.
+func (s *Service) SaveSettings(ctx context.Context, p Person, chosen settings.Settings) error {
+	if err := chosen.Validate(); err != nil {
+		return err
+	}
+	return s.store.SaveSettings(ctx, p.ID, chosen)
 }
 
 // SignIn checks a password and starts a session. The previous token of the
@@ -155,7 +199,7 @@ func (s *Service) SignIn(ctx context.Context, loginName, password, previous stri
 		}
 		known = err == nil
 	}
-	if wait := s.limiter.take(p.LoginName, s.now()); wait > 0 {
+	if wait := s.limiter.Take(p.LoginName, s.now()); wait > 0 {
 		return "", Person{}, RateError{wait}
 	}
 	hash := p.PasswordHash
@@ -177,7 +221,7 @@ func (s *Service) SignIn(ctx context.Context, loginName, password, previous stri
 	if err := s.store.CreateSession(ctx, session, hashToken(previous), s.now().Add(-SessionIdle)); err != nil {
 		return "", Person{}, err
 	}
-	s.limiter.clear(p.LoginName)
+	s.limiter.Clear(p.LoginName)
 	return token, p, nil
 }
 

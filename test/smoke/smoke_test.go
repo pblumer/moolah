@@ -181,8 +181,9 @@ func TestInterface(t *testing.T) {
 		t.Errorf("foreign host: status %d", status)
 	}
 	stop(t, cmd)
-	if _, err := os.Stat(data); !os.IsNotExist(err) {
-		t.Error("serve created a data directory without being asked")
+	entries, err := os.ReadDir(data)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "lock" {
+		t.Errorf("only the lock file should remain without setup: %v %v", entries, err)
 	}
 }
 
@@ -261,7 +262,8 @@ func TestSignIn(t *testing.T) {
 	b := newBrowser(t, base)
 	b.expectState("needs_owner")
 	if status, body := b.call("POST", "/api/v1/owner",
-		`{"setup_token":"`+token+`","login_name":"Anna","password":"synthetic password"}`); status != 201 {
+		`{"setup_token":"`+token+`","login_name":"Anna","password":"synthetic password",
+		"settings":{"locale":"de","time_zone":"Europe/Zurich","currency":"CHF","fiscal_year_start_month":1}}`); status != 201 {
 		t.Fatalf("create owner: %d %s", status, body)
 	}
 	if _, err := os.Stat(linkFile); !os.IsNotExist(err) {

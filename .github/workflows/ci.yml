@@ -27,7 +27,9 @@ jobs:
           node-version: 26
       - name: Independent checks in parallel
         run: make -j4 --output-sync=target fmt vet staticcheck vuln test web-check
-      - run: make smoke
+      - run: make build
+      - name: Smoke and browser tests in parallel
+        run: make -j2 --output-sync=target -o build smoke browser
       - name: Build all targets
         run: make release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
