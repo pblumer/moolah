@@ -1,0 +1,256 @@
+// Package identity knows who may use the instance: the first owner, password
+// sign-in and sessions. See ADR-0008.
+package identity
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+	"unicode/utf8"
+	"uuid"
+)
+
+const (
+	SessionIdle     = time.Hour
+	SessionLifetime = 12 * time.Hour
+	SetupLifetime   = 30 * time.Minute
+
+	maxLoginLength = 64
+	// touchInterval avoids one write per request.
+	touchInterval = time.Minute
+)
+
+var (
+	ErrLoginName      = fmt.Errorf("the name needs 1 to %d characters without control characters", maxLoginLength)
+	ErrPasswordLength = fmt.Errorf("the password needs %d to %d characters", minPasswordLength, maxPasswordLength)
+	ErrCredentials    = errors.New("wrong name or password")
+	ErrSetupToken     = errors.New("the setup link is wrong, used or expired")
+	ErrOwnerExists    = errors.New("an owner already exists")
+	ErrNoSession      = errors.New("not signed in")
+	// ErrNotFound is returned by a Store.
+	ErrNotFound = errors.New("not found")
+)
+
+// RateError asks the caller to wait.
+type RateError struct{ Wait time.Duration }
+
+func (e RateError) Error() string { return "too many attempts" }
+
+// Person is somebody who can sign in.
+type Person struct {
+	ID, LoginName, PasswordHash string
+}
+
+// TokenHash is what the store knows of a session token.
+type TokenHash [sha256.Size]byte
+
+// Session is an entry in the store.
+type Session struct {
+	Token                    TokenHash
+	PersonID                 string
+	Created, LastSeen, Until time.Time
+}
+
+// Store persists identities. Methods that change something record an audit
+// event in the same transaction.
+type Store interface {
+	HasPerson(ctx context.Context) (bool, error)
+	// CreateFirstPerson fails with ErrOwnerExists if anybody exists.
+	CreateFirstPerson(ctx context.Context, p Person, s Session) error
+	PersonByLogin(ctx context.Context, loginName string) (Person, error)
+	// CreateSession also removes the replaced and all expired sessions.
+	CreateSession(ctx context.Context, s Session, replaced TokenHash, idleSince time.Time) error
+	SessionByToken(ctx context.Context, t TokenHash) (Session, Person, error)
+	TouchSession(ctx context.Context, t TokenHash, seen time.Time) error
+	DeleteSession(ctx context.Context, t TokenHash, personID string) error
+	DeleteSessions(ctx context.Context, personID string) error
+	SetPassword(ctx context.Context, personID, hash string) error
+	AuditRefusedSignIn(ctx context.Context) error
+}
+
+// Service implements the rules.
+type Service struct {
+	store   Store
+	now     func() time.Time
+	limiter *limiter
+	decoy   func() string
+
+	mu         sync.Mutex // guards the setup token
+	setup      TokenHash
+	setupUntil time.Time
+}
+
+// NewService returns a service without a setup token.
+func NewService(store Store) *Service {
+	return &Service{
+		store: store, now: time.Now, limiter: newLimiter(),
+		decoy: sync.OnceValue(func() string { return hashPassword("nobody has this password") }),
+	}
+}
+
+// BeginSetup returns a token for creating the owner, or "" if one exists.
+// It replaces an earlier token.
+func (s *Service) BeginSetup(ctx context.Context) (string, error) {
+	if exists, err := s.store.HasPerson(ctx); exists || err != nil {
+		return "", err
+	}
+	token, hash := newToken()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.setup, s.setupUntil = hash, s.now().Add(SetupLifetime)
+	return token, nil
+}
+
+// NeedsOwner reports whether nobody exists yet.
+func (s *Service) NeedsOwner(ctx context.Context) (bool, error) {
+	exists, err := s.store.HasPerson(ctx)
+	return !exists, err
+}
+
+// CreateOwner uses the setup token and signs the new owner in. Invalid input
+// does not use up the token.
+func (s *Service) CreateOwner(ctx context.Context, setupToken, loginName, password string) (token string, p Person, err error) {
+	// Held to the end, so that the token works once.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	if wait := s.limiter.take("", now); wait > 0 {
+		return "", Person{}, RateError{wait}
+	}
+	given := sha256.Sum256([]byte(setupToken))
+	if !now.Before(s.setupUntil) || subtle.ConstantTimeCompare(given[:], s.setup[:]) != 1 {
+		return "", Person{}, ErrSetupToken
+	}
+	if loginName, err = normalize(loginName); err != nil {
+		return "", Person{}, err
+	}
+	if err := checkPassword(password); err != nil {
+		return "", Person{}, err
+	}
+	p = Person{ID: uuid.NewV7().String(), LoginName: loginName, PasswordHash: hashPassword(password)}
+	token, session := s.newSession(p.ID)
+	if err := s.store.CreateFirstPerson(ctx, p, session); err != nil {
+		return "", Person{}, err
+	}
+	s.setupUntil = time.Time{}
+	return token, p, nil
+}
+
+// SignIn checks a password and starts a session. The previous token of the
+// same browser, if any, stops working.
+func (s *Service) SignIn(ctx context.Context, loginName, password, previous string) (token string, p Person, err error) {
+	known := false
+	if name, err := normalize(loginName); err == nil {
+		p, err = s.store.PersonByLogin(ctx, name)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return "", Person{}, err
+		}
+		known = err == nil
+	}
+	if wait := s.limiter.take(p.LoginName, s.now()); wait > 0 {
+		return "", Person{}, RateError{wait}
+	}
+	hash := p.PasswordHash
+	if !known {
+		hash = s.decoy() // take the same time as for a known name
+	}
+	// A longer password cannot be valid and would only cost time.
+	if utf8.RuneCountInString(password) > maxPasswordLength {
+		password = ""
+	}
+	match, err := verifyPassword(hash, password)
+	if err != nil {
+		return "", Person{}, err
+	}
+	if !known || !match {
+		return "", Person{}, errors.Join(ErrCredentials, s.store.AuditRefusedSignIn(context.WithoutCancel(ctx)))
+	}
+	token, session := s.newSession(p.ID)
+	if err := s.store.CreateSession(ctx, session, hashToken(previous), s.now().Add(-SessionIdle)); err != nil {
+		return "", Person{}, err
+	}
+	s.limiter.clear(p.LoginName)
+	return token, p, nil
+}
+
+// Authenticate returns the person behind a session token.
+func (s *Service) Authenticate(ctx context.Context, token string) (Person, error) {
+	if token == "" {
+		return Person{}, ErrNoSession
+	}
+	session, p, err := s.store.SessionByToken(ctx, hashToken(token))
+	if errors.Is(err, ErrNotFound) {
+		return Person{}, ErrNoSession
+	}
+	if err != nil {
+		return Person{}, err
+	}
+	now := s.now()
+	if !now.Before(session.Until) || now.Sub(session.LastSeen) >= SessionIdle {
+		return Person{}, ErrNoSession
+	}
+	if now.Sub(session.LastSeen) >= touchInterval {
+		if err := s.store.TouchSession(ctx, session.Token, now); err != nil {
+			return Person{}, err
+		}
+	}
+	return p, nil
+}
+
+// SignOut ends one session, or all sessions of the person.
+func (s *Service) SignOut(ctx context.Context, p Person, token string, everywhere bool) error {
+	if everywhere {
+		return s.store.DeleteSessions(ctx, p.ID)
+	}
+	return s.store.DeleteSession(ctx, hashToken(token), p.ID)
+}
+
+// ResetPassword sets a password without the old one and ends all sessions of
+// the person. The caller must have authorized it, see the password command.
+func (s *Service) ResetPassword(ctx context.Context, loginName, password string) error {
+	name, err := normalize(loginName)
+	if err != nil {
+		return err
+	}
+	p, err := s.store.PersonByLogin(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := checkPassword(password); err != nil {
+		return err
+	}
+	return s.store.SetPassword(ctx, p.ID, hashPassword(password))
+}
+
+func (s *Service) newSession(personID string) (string, Session) {
+	token, hash := newToken()
+	now := s.now()
+	return token, Session{Token: hash, PersonID: personID, Created: now, LastSeen: now, Until: now.Add(SessionLifetime)}
+}
+
+func newToken() (string, TokenHash) {
+	raw := make([]byte, 32)
+	_, _ = rand.Read(raw) // never fails; see crypto/rand
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	return token, hashToken(token)
+}
+
+// hashToken needs no salt or cost: tokens are random and 256 bits long.
+func hashToken(token string) TokenHash { return sha256.Sum256([]byte(token)) }
+
+func normalize(loginName string) (string, error) {
+	name := strings.ToLower(strings.TrimSpace(loginName))
+	if n := utf8.RuneCountInString(name); n == 0 || n > maxLoginLength || !utf8.ValidString(loginName) ||
+		strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return "", ErrLoginName
+	}
+	return name, nil
+}

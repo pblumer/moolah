@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/pblumer/moolah/internal/branding"
+	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/instance"
 	"github.com/pblumer/moolah/internal/transport/httpserver"
 	"github.com/pblumer/moolah/web"
@@ -80,17 +81,39 @@ func (a app) serve(ctx context.Context, args []string) (err error) {
 	}
 	defer func() { _ = ln.Close() }()
 
+	config := httpserver.Config{Assets: web.Assets()}
+	address, link := "http://"+ln.Addr().String()+"/", ""
 	if ready {
 		i, release, err := a.open(ctx, o)
 		if err != nil {
 			return err
 		}
-		defer func() { err = errors.Join(err, i.Close(), release()) }()
+		defer func() { err = errors.Join(err, i.RemoveSetupLink(), i.Close(), release()) }()
+		config.Identity = identity.NewService(i.Store())
+		config.OnOwnerCreated = func() { _ = i.RemoveSetupLink() } // also removed at exit
+		token, err := config.Identity.BeginSetup(ctx)
+		if err != nil {
+			return err
+		}
+		if token != "" {
+			// The fragment is not sent to servers, so it cannot end up in logs.
+			link = address + "#setup=" + token
+			if !a.visible {
+				if link, err = i.WriteSetupLink(link); err != nil {
+					return err
+				}
+			}
+		}
 	} else {
 		_, _ = fmt.Fprintf(a.stderr, "No data in %s yet. Create it with: %s init\n", o.dataDir, branding.Command)
 	}
-	a.printf("%s is running at http://%s/\n", branding.Name, ln.Addr())
-	return httpserver.Serve(ctx, ln, web.Assets())
+	a.printf("%s is running at %s\n", branding.Name, address)
+	if link != "" && a.visible {
+		a.printf("Create the owner within 30 minutes: %s\n", link)
+	} else if link != "" {
+		a.printf("The link for creating the owner is in %s for 30 minutes.\n", link)
+	}
+	return httpserver.Serve(ctx, ln, config)
 }
 
 // open locks the data directory and unlocks the instance.
@@ -267,5 +290,37 @@ func (a app) passphrase(args []string) (err error) {
 		return err
 	}
 	a.printf("The passphrase was changed. Earlier backups still open with the previous one.\n")
+	return nil
+}
+
+// password sets a forgotten sign-in password. Whoever can unlock the data may
+// do this; see ADR-0008.
+func (a app) password(ctx context.Context, args []string) (err error) {
+	o := a.options("password")
+	name := o.String("login", "", "name of the person")
+	newFile := o.String("new-password-file", "", "read the new password from this file")
+	if ok, err := a.parse(o, args); !ok {
+		return err
+	}
+	if err := a.required(*name, "--login"); err != nil {
+		return err
+	}
+	i, release, err := a.open(ctx, o)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, i.Close(), release()) }()
+	password, err := a.newSecret(*newFile, "--new-password-file", "password")
+	if err != nil {
+		return err
+	}
+	err = identity.NewService(i.Store()).ResetPassword(ctx, *name, password)
+	if errors.Is(err, identity.ErrNotFound) {
+		return fmt.Errorf("nobody has the name %q", *name)
+	}
+	if err != nil {
+		return err
+	}
+	a.printf("The password was changed and all sessions of this person ended.\n")
 	return nil
 }
