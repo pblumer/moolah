@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -181,9 +182,22 @@ func TestInterface(t *testing.T) {
 		t.Errorf("foreign host: status %d", status)
 	}
 	stop(t, cmd)
+	want := []string{"lock"}
+	if runtime.GOOS == "windows" {
+		// stop kills the program there, so it cannot remove the link. The link
+		// is useless by then: its token existed only in memory.
+		want = append(want, "setup-link")
+	}
 	entries, err := os.ReadDir(data)
-	if err != nil || len(entries) != 1 || entries[0].Name() != "lock" {
-		t.Errorf("only the lock file should remain without setup: %v %v", entries, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("without setup, got files %v, want %v", got, want)
 	}
 }
 
