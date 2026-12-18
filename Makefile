@@ -35,7 +35,10 @@ release: web
 smoke: build
 	SMOKE_BINARY=$(CURDIR)/bin/$(NAME) go test -count=1 -v ./test/smoke
 
-check: fmt vet staticcheck vuln test web-check smoke
+# The independent checks run in parallel; smoke rebuilds web/dist afterwards.
+check:
+	$(MAKE) -j4 --output-sync=target fmt vet staticcheck vuln test web-check
+	$(MAKE) smoke
 
 fmt:
 	@out=$$(gofmt -l cmd internal test web/*.go); [ -z "$$out" ] || { echo "gofmt needed:"; echo "$$out"; exit 1; }

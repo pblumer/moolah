@@ -1,6 +1,6 @@
 # Development
 
-Status: M0.1. The program serves a start page and stores nothing. Do not enter or import real financial data.
+Status: M0.3. The program has an encrypted data directory with backup and restore, but no sign-in and no finance features. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -11,6 +11,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | Command | Effect |
 | --- | --- |
 | `make build` | Compile the frontend and build `bin/moolah` |
+| `./bin/moolah init` | Create the encrypted data directory and show the recovery key |
 | `./bin/moolah` | Start on `http://127.0.0.1:7420/`; stop with Ctrl+C |
 | `./bin/moolah serve --port 0` | Start on a free port and print the address |
 | `./bin/moolah version` | Show version, commit and platform |
@@ -24,16 +25,47 @@ The server accepts loopback connections only, and there is no option to change t
 ## Structure
 
 - `cmd/moolah`: command line.
+- `internal/vault`: passphrase, recovery key and encryption of keys and backups.
+- `internal/storage/sqlite`: encrypted database and migrations.
+- `internal/instance`: data directory, setup, backup and restore.
 - `internal/branding`: the only definition of the product name. The executable name is also set in the Makefile and CI workflow.
 - `internal/transport/httpserver`: UI delivery, Host validation and security headers.
 - `web`: TypeScript, styles and the `en`/`de` catalogs. `web/dist` is generated and embedded.
 - `test/smoke`: tests a finished executable.
 
-Development-only npm packages are TypeScript, Biome (lint and format) and the Node.js type definitions. There is no bundler and no runtime dependency in Go or JavaScript.
+Development-only npm packages are TypeScript, Biome (lint and format) and the Node.js type definitions. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, and `golang.org/x/sys` and `x/term`.
+
+## Data directory
+
+| System | Default |
+| --- | --- |
+| Linux | `$XDG_DATA_HOME/moolah` or `~/.local/share/moolah` |
+| macOS | `~/Library/Application Support/Moolah` |
+| Windows | `%LOCALAPPDATA%\Moolah` |
+
+Use `--data-dir` to choose another one. Only one process can use it at a time, so stop the server before `backup` or `passphrase`.
+
+```sh
+moolah backup --output /media/usb/2026-12-18.backup
+moolah restore --input /media/usb/2026-12-18.backup             # asks for the passphrase
+moolah restore --input /media/usb/2026-12-18.backup --recovery  # asks for the recovery key
+moolah passphrase             # change it
+moolah passphrase --recovery  # set a new one after forgetting it
+```
+
+- Restore works only where no instance exists yet. It never replaces data.
+- A backup opens with the passphrase that was valid when it was made, or with the recovery key. Changing the passphrase does not change earlier backups.
+- Without a terminal, use `--passphrase-file`, `--new-passphrase-file` and `--recovery-key-file`. These files must be readable by you only and are as sensitive as the data. `init` without a terminal prints the recovery key to standard output, where logs may capture it.
+- Before a schema change the program writes a backup to `backups/` in the data directory. It does not delete old ones.
+- On Windows, the program relies on the access rights of your user profile and does not check them.
+
+## Migrations
+
+Files in `internal/storage/sqlite/migrations` are numbered without gaps. Never change one after it was released: the program compares checksums and refuses to start. Each file runs in one transaction with foreign keys checked at its end.
 
 ## Platforms
 
-CI builds Linux, macOS and Windows for amd64 and arm64. It launches linux/amd64, darwin/arm64 and windows/amd64. The other three targets are built but not launched, so they are not verified.
+CI builds Linux, macOS and Windows for amd64 and arm64. It runs the Go tests and launches the binary on linux/amd64, darwin/arm64 and windows/amd64. The other three targets are built but not launched, so they are not verified.
 
 ## Test data
 

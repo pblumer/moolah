@@ -1,0 +1,283 @@
+// Package instance manages the data directory: setup, unlocking, backup and
+// restore.
+//
+// Layout:
+//
+//	lock               held while a process uses the directory
+//	instance/keys.json key data, see package vault
+//	instance/data.db   encrypted database
+//	backups/           backups made before a schema change
+//
+// A new instance is prepared in .setup and appears through one rename, so an
+// interrupted setup or restore never leaves a half-finished instance.
+package instance
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"time"
+	"uuid"
+
+	"github.com/pblumer/moolah/internal/branding"
+	"github.com/pblumer/moolah/internal/storage/sqlite"
+	"github.com/pblumer/moolah/internal/vault"
+)
+
+const (
+	lockName     = "lock"
+	instanceName = "instance"
+	setupName    = ".setup"
+	backupsName  = "backups"
+	keysName     = "keys.json"
+	databaseName = "data.db"
+)
+
+var (
+	ErrInUse       = errors.New("the data directory is in use by another process")
+	ErrNotPrivate  = errors.New("other users can access the data directory; restrict it with: chmod 700")
+	ErrNotEmpty    = errors.New("the directory contains other files; choose an empty or new one")
+	ErrExists      = errors.New("the data directory already contains an instance")
+	ErrNotSetUp    = errors.New("the data directory contains no instance")
+	errNoDirectory = errors.New("no default data directory on this system; use --data-dir")
+)
+
+// DefaultPath returns the usual place for application data on this system.
+func DefaultPath() (string, error) {
+	var base, name string
+	switch runtime.GOOS {
+	case "windows":
+		base, name = os.Getenv("LOCALAPPDATA"), branding.Name
+	case "darwin":
+		name = branding.Name
+		if home, err := os.UserHomeDir(); err == nil {
+			base = filepath.Join(home, "Library", "Application Support")
+		}
+	default:
+		name = branding.Command
+		base = os.Getenv("XDG_DATA_HOME")
+		if home, err := os.UserHomeDir(); err == nil && !filepath.IsAbs(base) {
+			base = filepath.Join(home, ".local", "share")
+		}
+	}
+	if !filepath.IsAbs(base) {
+		return "", errNoDirectory
+	}
+	return filepath.Join(base, name), nil
+}
+
+// IsSetUp reports whether path contains an instance, without changing anything.
+func IsSetUp(path string) (bool, error) {
+	_, err := os.Stat(filepath.Join(path, instanceName, keysName))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// Dir is a data directory locked by this process.
+type Dir struct {
+	path string
+	lock *os.File
+}
+
+// Acquire locks a data directory and creates it if necessary. It refuses a
+// directory with unrelated content.
+func Acquire(path string) (*Dir, error) {
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		return nil, fmt.Errorf("create data directory: %w", err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		switch e.Name() {
+		case lockName, instanceName, setupName, backupsName:
+		default:
+			return nil, fmt.Errorf("%s: %w", path, ErrNotEmpty)
+		}
+	}
+	if err := checkPrivate(info); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	f, err := os.OpenFile(filepath.Join(path, lockName), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("lock data directory: %w", err)
+	}
+	if err := lockFile(f); err != nil {
+		return nil, errors.Join(fmt.Errorf("%s: %w", path, err), f.Close())
+	}
+	return &Dir{path: path, lock: f}, nil
+}
+
+// Release lets other processes use the directory. The lock file stays: removing
+// it could let two processes hold different locks.
+func (d *Dir) Release() error { return d.lock.Close() }
+
+func (d *Dir) file(parts ...string) string {
+	return filepath.Join(append([]string{d.path}, parts...)...)
+}
+
+// Setup creates a new instance. confirm receives the recovery key before
+// anything becomes permanent; its error cancels the setup.
+func (d *Dir) Setup(ctx context.Context, passphrase string, confirm func(recoveryKey string) error) error {
+	return d.build(func(stage string) error {
+		v, recoveryKey, err := vault.New(passphrase)
+		if err != nil {
+			return err
+		}
+		store, err := sqlite.Create(ctx, filepath.Join(stage, databaseName), v.DatabaseKey())
+		if err != nil {
+			return err
+		}
+		err = errors.Join(
+			store.SetInstanceID(ctx, uuid.New()),
+			store.AuditSystem(ctx, "instance.created"),
+			store.Close(),
+		)
+		if err != nil {
+			return err
+		}
+		if err := writeKeys(stage, v); err != nil {
+			return err
+		}
+		return confirm(recoveryKey)
+	})
+}
+
+// build runs prepare in an empty staging directory and publishes the result.
+func (d *Dir) build(prepare func(stage string) error) error {
+	if _, err := os.Lstat(d.file(instanceName)); !errors.Is(err, os.ErrNotExist) {
+		return ErrExists
+	}
+	stage := d.file(setupName)
+	if err := os.RemoveAll(stage); err != nil { // left by an interrupted attempt
+		return err
+	}
+	if err := os.Mkdir(stage, 0o700); err != nil {
+		return err
+	}
+	err := prepare(stage)
+	if err == nil {
+		err = syncDir(stage)
+	}
+	if err == nil {
+		err = os.Rename(stage, d.file(instanceName))
+	}
+	if err != nil {
+		return errors.Join(err, os.RemoveAll(stage))
+	}
+	return syncDir(d.path)
+}
+
+// Instance is an unlocked instance.
+type Instance struct {
+	dir   *Dir
+	vault *vault.Vault
+	store *sqlite.Store
+}
+
+// Open unlocks the instance and updates its schema. Existing data is backed up
+// before the schema changes.
+func (d *Dir) Open(ctx context.Context, passphrase string) (*Instance, error) {
+	data, err := d.readKeys()
+	if err != nil {
+		return nil, err
+	}
+	v, err := vault.Unlock(data, passphrase)
+	if err != nil {
+		return nil, err
+	}
+	store, err := sqlite.Open(ctx, d.file(instanceName, databaseName), v.DatabaseKey())
+	if err != nil {
+		return nil, err
+	}
+	i := &Instance{dir: d, vault: v, store: store}
+	err = store.Migrate(ctx, func() error {
+		if err := os.MkdirAll(d.file(backupsName), 0o700); err != nil {
+			return err
+		}
+		name := "before-migration-" + time.Now().UTC().Format("20060102T150405.000Z") + ".backup"
+		return i.Backup(ctx, d.file(backupsName, name))
+	})
+	if err != nil {
+		return nil, errors.Join(err, store.Close())
+	}
+	return i, nil
+}
+
+// Close closes the database. The directory stays locked.
+func (i *Instance) Close() error { return i.store.Close() }
+
+// ID returns the stable identity of the instance.
+func (i *Instance) ID(ctx context.Context) (string, error) { return i.store.InstanceID(ctx) }
+
+// ChangePassphrase replaces the passphrase, authorized by the current one.
+func (d *Dir) ChangePassphrase(current, replacement string) error {
+	data, err := d.readKeys()
+	if err != nil {
+		return err
+	}
+	v, err := vault.Unlock(data, current)
+	if err != nil {
+		return err
+	}
+	if v, err = v.ChangePassphrase(replacement); err != nil {
+		return err
+	}
+	return writeKeys(d.file(instanceName), v)
+}
+
+// ResetPassphrase replaces a forgotten passphrase, authorized by the recovery key.
+func (d *Dir) ResetPassphrase(recoveryKey, replacement string) error {
+	data, err := d.readKeys()
+	if err != nil {
+		return err
+	}
+	v, err := vault.Recover(data, recoveryKey, replacement)
+	if err != nil {
+		return err
+	}
+	return writeKeys(d.file(instanceName), v)
+}
+
+func (d *Dir) readKeys() ([]byte, error) {
+	data, err := os.ReadFile(d.file(instanceName, keysName))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("%s: %w", d.path, ErrNotSetUp)
+	}
+	return data, err
+}
+
+// writeKeys replaces the key data in one step: losing it would lose the data.
+func writeKeys(dir string, v *vault.Vault) error {
+	data, err := v.Marshal()
+	if err != nil {
+		return err
+	}
+	target := filepath.Join(dir, keysName)
+	f, err := os.OpenFile(target+".new", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if err := errors.Join(err, f.Sync(), f.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(target+".new", target); err != nil {
+		return err
+	}
+	return syncDir(dir)
+}

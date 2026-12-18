@@ -4,10 +4,12 @@ package smoke
 
 import (
 	"bufio"
+	"bytes"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -15,16 +17,45 @@ import (
 	"time"
 )
 
-func TestBinary(t *testing.T) {
+const passphrase = "synthetic passphrase"
+
+// command prepares a run without PATH or HOME: the program must not depend on
+// Node or any other tool, nor write outside the given data directory.
+func command(t *testing.T, args ...string) *exec.Cmd {
+	t.Helper()
 	binary := os.Getenv("SMOKE_BINARY")
 	if binary == "" {
 		t.Skip("SMOKE_BINARY is not set")
 	}
-
-	cmd := exec.Command(binary, "serve", "--port", "0")
+	cmd := exec.Command(binary, args...)
 	cmd.Dir = t.TempDir()
-	// No PATH: the program must not depend on Node or any other tool.
 	cmd.Env = []string{"SYSTEMROOT=" + os.Getenv("SYSTEMROOT")}
+	return cmd
+}
+
+// finish runs a command to its end.
+func finish(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	cmd := command(t, args...)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	return out.String(), err
+}
+
+func must(t *testing.T, args ...string) string {
+	t.Helper()
+	out, err := finish(t, args...)
+	if err != nil {
+		t.Fatalf("%v: %v\n%s", args, err, out)
+	}
+	return out
+}
+
+// start launches the server and returns its address.
+func start(t *testing.T, args ...string) (*exec.Cmd, string) {
+	t.Helper()
+	cmd := command(t, append([]string{"serve", "--port", "0"}, args...)...)
 	cmd.Stderr = os.Stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -34,9 +65,7 @@ func TestBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	watchdog := time.AfterFunc(30*time.Second, func() { _ = cmd.Process.Kill() })
-	defer watchdog.Stop()
-	defer func() { _ = cmd.Process.Kill() }()
-
+	t.Cleanup(func() { watchdog.Stop(); _ = cmd.Process.Kill() })
 	line, err := bufio.NewReader(stdout).ReadString('\n')
 	if err != nil {
 		t.Fatalf("no startup message: %v", err)
@@ -45,30 +74,51 @@ func TestBinary(t *testing.T) {
 	if base == "" {
 		t.Fatalf("no loopback address in %q", line)
 	}
+	return cmd, base
+}
 
-	get := func(target, host string) (int, string) {
-		t.Helper()
-		req, err := http.NewRequest(http.MethodGet, base+target, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Host = host
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() { _ = res.Body.Close() }()
-		body, err := io.ReadAll(res.Body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res.StatusCode, string(body)
+// stop ends the server the way a user would, where the system allows it.
+func stop(t *testing.T, cmd *exec.Cmd) {
+	t.Helper()
+	if runtime.GOOS == "windows" { // no portable interrupt for a child process
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return
 	}
+	if err := cmd.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("did not exit cleanly: %v", err)
+	}
+}
 
-	if status, _ := get("/healthz", ""); status != 200 {
+func get(t *testing.T, url, host string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = host
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.StatusCode, string(body)
+}
+
+func TestInterface(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	cmd, base := start(t, "--data-dir", data)
+	if status, _ := get(t, base+"/healthz", ""); status != 200 {
 		t.Errorf("health: status %d", status)
 	}
-	status, page := get("/", "")
+	status, page := get(t, base+"/", "")
 	if status != 200 || strings.Contains(page, "{{") {
 		t.Errorf("page: status %d, body %q", status, page)
 	}
@@ -77,25 +127,63 @@ func TestBinary(t *testing.T) {
 	if len(refs) < 2 {
 		t.Errorf("page refers to %d assets, expected script and stylesheet", len(refs))
 	}
-	for _, target := range []string{"/locales/en.json", "/locales/de.json"} {
-		refs = append(refs, []string{"", target})
-	}
+	refs = append(refs, []string{"", "/locales/en.json"}, []string{"", "/locales/de.json"})
 	for _, ref := range refs {
-		if status, _ := get(ref[1], ""); status != 200 {
+		if status, _ := get(t, base+ref[1], ""); status != 200 {
 			t.Errorf("%s: status %d", ref[1], status)
 		}
 	}
-	if status, _ := get("/", "attacker.example"); status != http.StatusMisdirectedRequest {
+	if status, _ := get(t, base+"/", "attacker.example"); status != http.StatusMisdirectedRequest {
 		t.Errorf("foreign host: status %d", status)
 	}
+	stop(t, cmd)
+	if _, err := os.Stat(data); !os.IsNotExist(err) {
+		t.Error("serve created a data directory without being asked")
+	}
+}
 
-	if runtime.GOOS == "windows" {
-		return // no portable interrupt for a child process; killed above
+// TestData follows the life of an instance, including a crash and a restore
+// into an empty directory with each of the two secrets.
+func TestData(t *testing.T) {
+	root := t.TempDir()
+	path := func(name string) string { return filepath.Join(root, name) }
+	write := func(name, content string) string {
+		if err := os.WriteFile(path(name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path(name)
 	}
-	if err := cmd.Process.Signal(os.Interrupt); err != nil {
-		t.Fatal(err)
+	secret := write("passphrase", passphrase+"\n")
+	wrong := write("wrong", "another passphrase\n")
+	data := []string{"--data-dir", path("data"), "--passphrase-file", secret}
+
+	out := must(t, append([]string{"init"}, data...)...)
+	key := regexp.MustCompile(`AGE-SECRET-KEY-\S+`).FindString(out)
+	if key == "" {
+		t.Fatalf("no recovery key in %q", out)
 	}
-	if err := cmd.Wait(); err != nil {
-		t.Errorf("did not exit cleanly: %v", err)
+	recovery := write("recovery", key)
+
+	cmd, base := start(t, data...)
+	if status, _ := get(t, base+"/healthz", ""); status != 200 {
+		t.Errorf("health: status %d", status)
 	}
+	if out, err := finish(t, append([]string{"serve", "--port", "0"}, data...)...); err == nil || !strings.Contains(out, "in use") {
+		t.Errorf("second process on the same data: %v %s", err, out)
+	}
+	_ = cmd.Process.Kill() // crash
+	_ = cmd.Wait()
+	cmd, _ = start(t, data...)
+	stop(t, cmd)
+
+	if out, err := finish(t, "serve", "--port", "0", "--data-dir", path("data"), "--passphrase-file", wrong); err == nil {
+		t.Errorf("wrong passphrase accepted: %s", out)
+	}
+	must(t, append([]string{"backup", "--output", path("a.backup")}, data...)...)
+	must(t, "restore", "--input", path("a.backup"), "--data-dir", path("r1"), "--passphrase-file", secret)
+	must(t, "restore", "--input", path("a.backup"), "--data-dir", path("r2"), "--recovery-key-file", recovery, "--new-passphrase-file", wrong)
+	cmd, _ = start(t, "--data-dir", path("r1"), "--passphrase-file", secret)
+	stop(t, cmd)
+	cmd, _ = start(t, "--data-dir", path("r2"), "--passphrase-file", wrong)
+	stop(t, cmd)
 }
