@@ -960,6 +960,332 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/accounts/{account}/transactions": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Account"
+        }
+      ],
+      "get": {
+        "summary": "Transactions of an account, newest first",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The value of next from the previous page."
+          },
+          {
+            "name": "deleted",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "List only deleted transactions, without balances."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "transactions"
+                  ],
+                  "properties": {
+                    "transactions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TransactionItem"
+                      }
+                    },
+                    "next": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/transactions": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "post": {
+        "summary": "Record a transaction",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "operation"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "$ref": "#/components/schemas/Operation"
+                      }
+                    }
+                  },
+                  {
+                    "$ref": "#/components/schemas/TransactionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/transactions/{transaction}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Transaction"
+        }
+      ],
+      "get": {
+        "summary": "A transaction with all its versions",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Correct a transaction",
+        "description": "Reverses the version and records a new one. The kind stays. Fails with changed_meanwhile if the version is no longer current.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "operation",
+                      "version"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "$ref": "#/components/schemas/Operation"
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "$ref": "#/components/schemas/TransactionInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/transactions/{transaction}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Transaction"
+        }
+      ],
+      "post": {
+        "summary": "Delete a transaction",
+        "description": "Reverses the current version. The history remains.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "version"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/months/{month}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "month",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Income and expenses of a month, by currency and category",
+        "description": "Transfers, card payments and opening balances are not included. Refunds reduce expenses.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MonthTotals"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -988,6 +1314,14 @@
           "type": "string"
         },
         "description": "ID of an account or category."
+      },
+      "Transaction": {
+        "name": "transaction",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
       }
     },
     "responses": {
@@ -1256,6 +1590,244 @@
           },
           "parent_id": {
             "type": "string"
+          }
+        }
+      },
+      "Part": {
+        "type": "object",
+        "required": [
+          "category_id",
+          "amount"
+        ],
+        "properties": {
+          "category_id": {
+            "type": "string"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Decimal"
+          }
+        }
+      },
+      "TransactionInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "date",
+          "account_id",
+          "to_account_id",
+          "amount",
+          "parts",
+          "refunds"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income",
+              "transfer",
+              "refund",
+              "opening"
+            ]
+          },
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "account_id": {
+            "type": "string"
+          },
+          "to_account_id": {
+            "type": "string",
+            "description": "Only for transfers, otherwise empty."
+          },
+          "amount": {
+            "type": "string",
+            "description": "Decimal amount of a transfer or opening balance, otherwise empty."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "description": "One part for each category of an expense, income or refund; otherwise empty."
+          },
+          "refunds": {
+            "type": "string",
+            "description": "ID of the expense that a refund belongs to, otherwise empty."
+          }
+        },
+        "description": "Amounts are in the currency of the account and positive, except for opening balances."
+      },
+      "Transaction": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "kind",
+          "date",
+          "account_id",
+          "currency",
+          "amount",
+          "parts",
+          "corrected",
+          "deleted"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income",
+              "transfer",
+              "refund",
+              "opening",
+              "journal"
+            ]
+          },
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "account_id": {
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            }
+          },
+          "corrected": {
+            "type": "boolean"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "to_account_id": {
+            "type": "string"
+          },
+          "refunds": {
+            "type": "string"
+          }
+        }
+      },
+      "TransactionItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          {
+            "type": "object",
+            "required": [
+              "change"
+            ],
+            "properties": {
+              "change": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "balance": {
+                "$ref": "#/components/schemas/Decimal"
+              }
+            }
+          }
+        ]
+      },
+      "TransactionVersion": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          {
+            "type": "object",
+            "required": [
+              "created_by",
+              "created_at"
+            ],
+            "properties": {
+              "created_by": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ended_by": {
+                "type": "string"
+              },
+              "ended_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "TransactionHistory": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          {
+            "type": "object",
+            "required": [
+              "versions",
+              "refunded_by"
+            ],
+            "properties": {
+              "versions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TransactionVersion"
+                }
+              },
+              "refunded_by": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "MonthTotals": {
+        "type": "object",
+        "required": [
+          "currency",
+          "income",
+          "expenses",
+          "net",
+          "categories"
+        ],
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "income": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "expenses": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "net": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            }
           }
         }
       }

@@ -69,19 +69,44 @@ func newHousehold(t *testing.T) household {
 	return h
 }
 
-// spaceCases has one valid request for every route below a space. {account} is
-// a new account in the shared space, and {operation} a new operation ID.
+// spaceCases has one valid request for every route below a space. {account},
+// {category} and {transaction} are new in the shared space, {operation} is a
+// new operation ID.
 var spaceCases = map[string]string{
 	"GET /api/v1/spaces/{space}":          "",
 	"PUT /api/v1/spaces/{space}":          `{"version":1,"name":"New name","currency":"EUR","fiscal_year_start_month":7}`,
 	"GET /api/v1/spaces/{space}/accounts": "",
 	"POST /api/v1/spaces/{space}/accounts": `{"operation":"{operation}","kind":"bank","currency":"CHF","name":"Salary",
 		"institution":"","reference":"","opening_balance":"0","opening_date":"2026-01-01"}`,
-	"PUT /api/v1/spaces/{space}/accounts/{account}":       `{"version":1,"name":"New","institution":"","reference":""}`,
-	"PUT /api/v1/spaces/{space}/accounts/{account}/state": `{"version":1,"closed":true,"confirmed":false}`,
-	"GET /api/v1/spaces/{space}/categories":               "",
-	"POST /api/v1/spaces/{space}/categories":              `{"operation":"{operation}","type":"expense","name":"Pets","parent_id":""}`,
-	"POST /api/v1/spaces/{space}/categories/starter":      "",
+	"PUT /api/v1/spaces/{space}/accounts/{account}":                   `{"version":1,"name":"New","institution":"","reference":""}`,
+	"PUT /api/v1/spaces/{space}/accounts/{account}/state":             `{"version":1,"closed":true,"confirmed":false}`,
+	"GET /api/v1/spaces/{space}/categories":                           "",
+	"POST /api/v1/spaces/{space}/categories":                          `{"operation":"{operation}","type":"expense","name":"Pets","parent_id":""}`,
+	"POST /api/v1/spaces/{space}/categories/starter":                  "",
+	"GET /api/v1/spaces/{space}/accounts/{account}/transactions":      "",
+	"POST /api/v1/spaces/{space}/transactions":                        `{"operation":"{operation}",` + spending,
+	"GET /api/v1/spaces/{space}/transactions/{transaction}":           "",
+	"PUT /api/v1/spaces/{space}/transactions/{transaction}":           `{"operation":"{operation}","version":"{transaction}",` + spending,
+	"POST /api/v1/spaces/{space}/transactions/{transaction}/deletion": `{"operation":"{operation}","version":"{transaction}"}`,
+	"GET /api/v1/spaces/{space}/months/{month}":                       "",
+}
+
+const spending = `"kind":"expense","date":"2026-01-02","account_id":"{account}","to_account_id":"","amount":"",
+	"parts":[{"category_id":"{category}","amount":"5.5"}],"refunds":""}`
+
+// fill replaces the placeholders with new content of the shared space.
+func (h household) fill(t *testing.T) func(string) string {
+	t.Helper()
+	path := "/api/v1/spaces/" + h.shared
+	_, category, _ := h.people["owner"].do("POST", path+"/categories", `{"operation":"`+uuid.New().String()+`","type":"expense","name":"X","parent_id":""}`)
+	values := []string{"{account}", h.newAccount(t), "{category}", category["id"].(string), "{month}", "2026-01", "{operation}", uuid.New().String()}
+	_, created, _ := h.people["owner"].do("POST", path+"/transactions",
+		`{"operation":"`+uuid.New().String()+`",`+strings.NewReplacer(append([]string{"{account}", h.newAccount(t)}, values[2:]...)...).Replace(spending))
+	id, ok := created["id"].(string)
+	if !ok {
+		t.Fatal(created)
+	}
+	return strings.NewReplacer(append(values, "{transaction}", id)...).Replace
 }
 
 // newAccount adds an empty account to the shared space.
@@ -122,9 +147,8 @@ func TestSpaceRoutes(t *testing.T) {
 		}
 		method, path, _ := strings.Cut(pattern, " ")
 		request := func(who, id string) (int, map[string]any) {
-			target := strings.NewReplacer("{space}", id, "{account}", h.newAccount(t)).Replace(path)
-			body := strings.Replace(body, "{operation}", uuid.New().String(), 1)
-			status, got, _ := h.people[who].do(method, target, body)
+			fill := h.fill(t)
+			status, got, _ := h.people[who].do(method, fill(strings.Replace(path, "{space}", id, 1)), fill(body))
 			return status, got
 		}
 
@@ -153,9 +177,12 @@ func TestSpaceRoutes(t *testing.T) {
 		if status, got := request("stranger", h.shared); status != missing || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s reveals a shared space: %d %v", pattern, status, got)
 		}
-		// The owner of both spaces cannot reach an account through the wrong one.
-		if strings.Contains(path, "{account}") {
-			if status, got := request("owner", h.private); status != 404 || code(got) != "account_not_found" {
+		// The owner of both spaces cannot reach content through the wrong one.
+		for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found"} {
+			if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions")) {
+				continue
+			}
+			if status, got := request("owner", h.private); status != 404 || code(got) != want {
 				t.Errorf("%s mixes spaces: %d %v", pattern, status, got)
 			}
 		}

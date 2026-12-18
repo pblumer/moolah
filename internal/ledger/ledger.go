@@ -22,18 +22,21 @@ const (
 )
 
 var (
-	ErrNotFound   = errors.New("no such entry")
-	ErrOperation  = errors.New("the operation ID is missing or was used for something else")
-	ErrDate       = errors.New("not a calendar date such as 2026-12-31")
-	ErrPostings   = errors.New("an entry needs 2 to 500 postings with amounts that are not zero or too large")
-	ErrUnbalanced = errors.New("the postings do not add up to zero in every currency")
-	ErrAccount    = errors.New("no such account, or it has another currency")
-	ErrClosed     = errors.New("the account or category is closed")
-	ErrNotEmpty   = errors.New("the account still has a balance")
-	ErrDetails    = errors.New("the account needs a valid kind, name and reference")
-	ErrParent     = errors.New("this category cannot have such a subcategory")
-	ErrConflict   = errors.New("the account was changed meanwhile")
-	ErrReversed   = errors.New("the entry is already reversed or is itself a reversal")
+	ErrNotFound    = errors.New("no such entry")
+	ErrOperation   = errors.New("the operation ID is missing or was used for something else")
+	ErrDate        = errors.New("not a calendar date such as 2026-12-31")
+	ErrPostings    = errors.New("an entry needs 2 to 500 postings with amounts that are not zero or too large")
+	ErrUnbalanced  = errors.New("the postings do not add up to zero in every currency")
+	ErrAccount     = errors.New("no such account, or it has another currency")
+	ErrClosed      = errors.New("the account or category is closed")
+	ErrNotEmpty    = errors.New("the account still has a balance")
+	ErrDetails     = errors.New("the account needs a valid kind, name and reference")
+	ErrParent      = errors.New("this category cannot have such a subcategory")
+	ErrConflict    = errors.New("the account was changed meanwhile")
+	ErrTransaction = errors.New("the fields do not fit the kind of transaction")
+	ErrRefund      = errors.New("more is refunded than was spent in a category")
+	ErrOpening     = errors.New("the account already has an opening balance")
+	ErrReversed    = errors.New("the entry is already reversed or is itself a reversal")
 )
 
 // Type of an account.
@@ -103,11 +106,15 @@ func (d Draft) validate() error {
 
 // Entry is a recorded draft.
 type Entry struct {
-	ID string
+	ID            string
+	TransactionID string // ID of the first version
+	Kind          EntryKind
+	Refunds       string // transaction of the expense, for refunds
 	Draft
 	Reverses   string // ID of the entry this one cancels, if any
 	ReversedBy string // ID of the entry that cancels this one, if any
 	CreatedBy  string // person
+	Author     string // login name of that person, when read
 	CreatedAt  time.Time
 }
 
@@ -135,7 +142,7 @@ func newOperation(scope space.Scope, id, kind string, input any) (Operation, err
 // returns the ID of the first result; with another hash it is ErrOperation.
 type Store interface {
 	// CreateAccount also records the opening balance, if there is one.
-	CreateAccount(ctx context.Context, scope space.Scope, op Operation, a Account, opening *OpeningEntry) (id string, err error)
+	CreateAccount(ctx context.Context, scope space.Scope, op Operation, a Account, opening *Entry) (id string, err error)
 	Accounts(ctx context.Context, scope space.Scope) ([]Account, error)
 	// Account returns ErrAccount for accounts of other spaces, too.
 	Account(ctx context.Context, scope space.Scope, id string) (Account, error)
@@ -144,9 +151,19 @@ type Store interface {
 	// UpdateAccount and SetClosed return ErrConflict for an old version.
 	UpdateAccount(ctx context.Context, scope space.Scope, id string, version int64, d Details) error
 	SetClosed(ctx context.Context, scope space.Scope, id string, version int64, closed, mustBeEmpty bool) error
-	// Post checks the accounts. It returns ErrAccount, ErrClosed, or
-	// ErrReversed if e.Reverses cannot be reversed.
-	Post(ctx context.Context, scope space.Scope, op Operation, e Entry) (id string, err error)
+	// Post records all entries or none and returns the ID of the last one. It
+	// returns ErrAccount, ErrClosed, ErrRefund, ErrOpening, or ErrReversed if
+	// an entry cannot be reversed.
+	Post(ctx context.Context, scope space.Scope, op Operation, entries ...Entry) (id string, err error)
+	// Transaction returns all entries, oldest first, or ErrNotFound.
+	Transaction(ctx context.Context, scope space.Scope, id string) ([]Entry, error)
+	// Refunds returns the current refunds of an expense.
+	Refunds(ctx context.Context, scope space.Scope, id string) ([]Entry, error)
+	// AccountEntries returns current versions, or the last ones of deleted
+	// transactions, newest first, with the balance after each.
+	AccountEntries(ctx context.Context, scope space.Scope, accountID string, after *Cursor, deleted bool, limit int) ([]Entry, []money.Amount, error)
+	// CategorySums adds up income and expenses of a period.
+	CategorySums(ctx context.Context, scope space.Scope, from, to Date) (map[string][]money.Amount, error)
 	// Entry returns ErrNotFound for entries of other spaces, too.
 	Entry(ctx context.Context, scope space.Scope, id string) (Entry, error)
 	// Balances adds up the postings until the end of a day.
@@ -162,7 +179,7 @@ type Service struct {
 // NewService returns a service on a store.
 func NewService(store Store) *Service { return &Service{store, time.Now} }
 
-// Post records an entry.
+// Post records an entry of any form. People use Record instead.
 func (s *Service) Post(ctx context.Context, scope space.Scope, operation string, d Draft) (Entry, error) {
 	if !scope.Can(space.Post) {
 		return Entry{}, space.ErrForbidden
@@ -183,18 +200,16 @@ func (s *Service) Post(ctx context.Context, scope space.Scope, operation string,
 	if err != nil {
 		return Entry{}, err
 	}
-	return s.post(ctx, scope, op, Entry{Draft: d})
+	return s.post(ctx, scope, op, Entry{Kind: Journal, Draft: d})
 }
 
-// Reverse cancels an entry with a new one that has the opposite amounts.
-func (s *Service) Reverse(ctx context.Context, scope space.Scope, operation, entryID string, date Date) (Entry, error) {
+// Reverse cancels an entry with a new one of the same day that has the
+// opposite amounts.
+func (s *Service) Reverse(ctx context.Context, scope space.Scope, operation, entryID string) (Entry, error) {
 	if !scope.Can(space.Post) {
 		return Entry{}, space.ErrForbidden
 	}
-	if _, err := ParseDate(string(date)); err != nil {
-		return Entry{}, err
-	}
-	op, err := newOperation(scope, operation, "entry.reverse", []string{entryID, string(date)})
+	op, err := newOperation(scope, operation, "entry.reverse", entryID)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -202,16 +217,11 @@ func (s *Service) Reverse(ctx context.Context, scope space.Scope, operation, ent
 	if err != nil {
 		return Entry{}, err
 	}
-	opposite := Entry{Draft: Draft{Date: date}, Reverses: original.ID}
-	for _, p := range original.Postings {
-		opposite.Postings = append(opposite.Postings, Posting{p.AccountID, p.Amount.Neg()})
-	}
-	return s.post(ctx, scope, op, opposite)
+	return s.post(ctx, scope, op, original.opposite())
 }
 
 func (s *Service) post(ctx context.Context, scope space.Scope, op Operation, e Entry) (Entry, error) {
-	e.ID, e.CreatedBy, e.CreatedAt = uuid.NewV7().String(), scope.PersonID(), s.now()
-	id, err := s.store.Post(ctx, scope, op, e)
+	id, err := s.store.Post(ctx, scope, op, s.stamp(scope, e))
 	if err != nil {
 		return Entry{}, err
 	}

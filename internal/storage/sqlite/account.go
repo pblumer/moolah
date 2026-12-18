@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"time"
-	"uuid"
 
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/space"
@@ -43,7 +42,7 @@ func (s *Store) Account(ctx context.Context, scope space.Scope, id string) (ledg
 	return scanAccount(s.db.QueryRowContext(ctx, selectAccount+" AND id = ?", scope.SpaceID(), id).Scan)
 }
 
-func (s *Store) CreateAccount(ctx context.Context, scope space.Scope, op ledger.Operation, a ledger.Account, opening *ledger.OpeningEntry) (string, error) {
+func (s *Store) CreateAccount(ctx context.Context, scope space.Scope, op ledger.Operation, a ledger.Account, opening *ledger.Entry) (string, error) {
 	return s.once(ctx, scope, op, "account.created", a.ID, func(tx *sql.Tx) error {
 		if a.ParentID != "" {
 			parent, err := scanAccount(tx.QueryRowContext(ctx, selectAccount+" AND id = ?", scope.SpaceID(), a.ParentID).Scan)
@@ -60,7 +59,10 @@ func (s *Store) CreateAccount(ctx context.Context, scope space.Scope, op ledger.
 		if err := insertAccount(ctx, tx, scope.SpaceID(), a); err != nil || opening == nil {
 			return err
 		}
-		return insertOpening(ctx, tx, scope, a.ID, *opening)
+		if err := insertEntry(ctx, tx, scope, *opening); err != nil {
+			return err
+		}
+		return insertEvent(ctx, tx, event{person: scope.PersonID(), action: "entry.posted", space: scope.SpaceID(), subject: opening.ID})
 	})
 }
 
@@ -70,26 +72,6 @@ func insertAccount(ctx context.Context, tx *sql.Tx, spaceID string, a ledger.Acc
 		VALUES (?, ?, ?, ?, nullif(?, ''), ?, ?, ?, nullif(?, ''), ?)`,
 		a.ID, spaceID, a.Kind, a.Type, a.Currency, a.Name, a.Institution, a.Reference, a.ParentID, now())
 	return err
-}
-
-func insertOpening(ctx context.Context, tx *sql.Tx, scope space.Scope, accountID string, o ledger.OpeningEntry) error {
-	var equity string
-	err := tx.QueryRowContext(ctx, "SELECT id FROM account WHERE space_id = ? AND kind = 'opening'", scope.SpaceID()).Scan(&equity)
-	if errors.Is(err, sql.ErrNoRows) {
-		equity = uuid.NewV7().String()
-		err = insertAccount(ctx, tx, scope.SpaceID(), ledger.Account{ID: equity, Kind: ledger.Opening, Type: ledger.Equity})
-	}
-	if err != nil {
-		return err
-	}
-	if err := insertEntry(ctx, tx, scope, ledger.Entry{
-		ID: o.EntryID, CreatedBy: scope.PersonID(), CreatedAt: o.At,
-		Draft: ledger.Draft{Date: o.Date, Postings: []ledger.Posting{
-			{AccountID: accountID, Amount: o.Amount}, {AccountID: equity, Amount: o.Amount.Neg()}}},
-	}); err != nil {
-		return err
-	}
-	return insertEvent(ctx, tx, event{person: scope.PersonID(), action: "entry.posted", space: scope.SpaceID(), subject: o.EntryID})
 }
 
 func (s *Store) AddCategories(ctx context.Context, scope space.Scope, categories []ledger.Account) error {

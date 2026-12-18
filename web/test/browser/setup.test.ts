@@ -110,6 +110,7 @@ async function createAccounts(
   await page.waitFor(isOpen("account"));
   await page.waitFor(`document.querySelector("#account-title").innerText === "Main account"`);
   await arrive(page, "signed_in");
+  await page.evaluate(`document.querySelector("#account-settings").open = true`);
   await page.evaluate(`document.querySelector("#toggle-account").click()`);
   await page.waitFor(`document.querySelector("#confirm-close").checkVisibility()`);
   await page.waitFor(`!document.querySelector("#confirm-close").disabled`);
@@ -133,6 +134,111 @@ async function createAccounts(
   await arrive(page, "signed_in");
 }
 
+const count = (selector: string, n: number) => `document.querySelectorAll("${selector}").length === ${n}`;
+
+/** Clicks when the page is ready, like a person would. */
+async function click(page: Page, selector: string): Promise<void> {
+  const target = `document.querySelector('${selector}')`;
+  await page.waitFor(`${target}?.checkVisibility() && !${target}.disabled`);
+  await page.evaluate(`${target}.click()`);
+}
+
+/** Types the amount of one category and selects it by name. */
+async function fillPart(page: Page, index: number, category: string, amount: string): Promise<void> {
+  await page.evaluate(`(() => {
+    const row = document.querySelectorAll("#parts .part")[${index}];
+    const select = row.querySelector("select");
+    select.value = [...select.options].find((o) => o.text === "${category}").value;
+    row.querySelector("input").select();
+  })()`);
+  await page.type(amount);
+}
+
+const plain = (text: string) => text.replace(/\s/g, " ").replaceAll("’", "'");
+
+/** Records, corrects, refunds, transfers and deletes. */
+async function recordTransactions(page: Page, groceries: string, expenses: readonly string[]): Promise<void> {
+  const save = "#transaction-form button[type=submit]";
+  const form = `document.querySelector("#transaction-form")`;
+  const firstCategory = `[...document.querySelectorAll("#parts select option")].map((o) => o.text)`;
+  const spent = async () => {
+    await page.evaluate(`document.querySelector('a[href="#/month"]').click()`);
+    await page.waitFor(`${isOpen("month")} && document.querySelector("#month dl")`);
+    await arrive(page, "signed_in");
+    return plain(await page.evaluate<string>(`document.querySelectorAll("#month dd")[1].innerText`));
+  };
+  const openMain = async () => {
+    await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
+    await page.waitFor(`${isOpen("overview")} && ${count("#accounts li", 2)}`);
+    await page.evaluate(`document.querySelector("#accounts a").click()`);
+    await page.waitFor(isOpen("account"));
+  };
+
+  await openMain();
+  await page.waitFor(count("#transactions li", 1)); // the opening balance
+  await click(page, "#account-record");
+  await page.waitFor(`${isOpen("entry")} && ${firstCategory}.includes("${groceries}")`);
+  await fillPart(page, 0, groceries, "60");
+  await click(page, "#add-part");
+  await page.waitFor(count("#parts .part", 2));
+  await arrive(page, "signed_in");
+  await fillPart(page, 1, `${groceries} › Market`, "25,50");
+  assert.match(await page.evaluate<string>(`document.querySelector("#total-amount").innerText`), /85.50/);
+  await page.press("Enter");
+  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 2)}`);
+  await arrive(page, "signed_in");
+
+  await click(page, "#transactions a");
+  await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 1)}`);
+  // The last form must not be usable while the next one is loading.
+  assert.equal(
+    await page.evaluate(`new Promise((resolve) => {
+      const form = document.querySelector("#transaction-form");
+      addEventListener("hashchange", () => resolve(form.checkVisibility()), { once: true });
+      document.querySelector("#correct").click();
+    })`),
+    false,
+  );
+  await page.waitFor(`${isOpen("entry")} && ${count("#parts .part", 2)}`);
+  await fillPart(page, 0, groceries, "50");
+  await click(page, save);
+  await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 2)}`);
+  await page.evaluate(`document.querySelector('[data-page="transaction"] details').open = true`);
+  await arrive(page, "signed_in");
+
+  await click(page, "#refund");
+  await page.waitFor(`${isOpen("entry")} && ${count("#parts option", 3)}`); // empty and the two of the expense
+  await fillPart(page, 0, groceries, "50.01");
+  await click(page, save);
+  await page.waitFor(hasError);
+  await fillPart(page, 0, groceries, "10");
+  await click(page, save);
+  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 3)}`);
+
+  // Paying the card is not an expense.
+  await click(page, "#account-record");
+  await page.waitFor(`${isOpen("entry")} && ${form}.account_id.value`);
+  const card = await page.evaluate<string>(
+    `[...${form}.account_id.options].find((o) => o.text === "Card").value`,
+  );
+  await fill(page, "#transaction-form", { kind: "transfer", to_account_id: card, amount: "250.40" });
+  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 4)}`);
+  assert.equal(await spent(), expenses[0]);
+
+  // Delete the refund, second from the top.
+  await openMain();
+  await page.waitFor(count("#transactions li", 4));
+  await click(page, "#transactions li:nth-child(2) a");
+  await page.waitFor(`${isOpen("transaction")} && ${count("#transaction-links li", 1)}`);
+  await click(page, "#delete");
+  await click(page, "#confirm-delete");
+  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 3)}`);
+  await page.evaluate(`document.querySelector("#deleted").open = true`);
+  await page.waitFor(count("#deleted-transactions li", 1));
+  await arrive(page, "signed_in");
+  assert.equal(await spent(), expenses[1]);
+}
+
 // Each test has its own program, data directory and browser.
 describe("setup", { concurrency: true }, () => {
   for (const [language, expected] of [
@@ -144,6 +250,8 @@ describe("setup", { concurrency: true }, () => {
         currency: "CHF",
         month: "April",
         balances: ["CHF 1'234.50", "CHF-250.40"],
+        final: ["CHF 908.60", "CHF 0.00"],
+        months: ["CHF 65.50", "CHF 75.50"],
         groceries: "Lebensmittel",
         title: "Schritt 1 von 3: Daten schützen",
         saved: "Gespeichert.",
@@ -157,6 +265,8 @@ describe("setup", { concurrency: true }, () => {
         currency: "GBP",
         month: "April",
         balances: ["£1,234.50", "-£250.40"],
+        final: ["£908.60", "£0.00"],
+        months: ["£65.50", "£75.50"],
         groceries: "Groceries",
         title: "Step 1 of 3: Protect your data",
         saved: "Saved.",
@@ -234,6 +344,7 @@ describe("setup", { concurrency: true }, () => {
       assert.equal(await page.evaluate("document.cookie"), "", "scripts must not see the session");
       assert.equal(await page.evaluate(spaceTitle), expected.space);
       await createAccounts(page, expected.balances, expected.groceries);
+      await recordTransactions(page, expected.groceries, expected.months);
       await openPage(page, "space");
       assert.equal(await choice("#edit-space", "currency"), expected.currency);
       assert.equal(await choice("#edit-space", "fiscal_year_start_month"), "4");
@@ -289,7 +400,7 @@ describe("setup", { concurrency: true }, () => {
     })()`);
       assert.equal(await page.evaluate(spaceTitle), expected.space);
       await page.waitFor(`document.querySelectorAll("#accounts li").length === 2`);
-      assert.deepEqual(await balances(page), expected.balances, "balances after a restart");
+      assert.deepEqual(await balances(page), expected.final, "balances after a restart");
       await openPage(page, "settings");
       assert.equal(await choice("#settings", "currency"), "SEK");
       assert.equal(await choice("#settings", "time_zone"), "Europe/Zurich");

@@ -25,6 +25,7 @@
       </label>
       <nav id="navigation" data-i18n-label="nav.label" hidden>
         <a href="#/overview" data-i18n="nav.overview">Overview</a>
+        <a href="#/month" data-i18n="nav.month">Month</a>
         <a href="#/categories" data-i18n="nav.categories">Categories</a>
         <a href="#/space" data-i18n="nav.space">Space</a>
         <a href="#/settings" data-i18n="nav.settings">Settings</a>
@@ -116,12 +117,13 @@
         <section data-page="overview">
           <h1 tabindex="-1"><span data-i18n="nav.overview">Overview</span>: <span id="overview-title"></span></h1>
           <p id="overview-kind"></p>
-          <h2 data-i18n="accounts.title">Accounts</h2>
+          <p id="record" hidden><a href="#/entry/new" data-change data-i18n="transaction.record">Record a transaction</a></p>
+<h2 data-i18n="accounts.title">Accounts</h2>
 <p id="no-accounts" data-i18n="account.none" hidden>No accounts yet.</p>
 <ul id="accounts" class="list"></ul>
 <p data-change><a href="#/new-account" data-i18n="account.new">Create an account</a></p>
 <details id="closed" hidden><summary data-i18n="accounts.closed">Closed accounts</summary><ul id="closed-accounts" class="list"></ul></details>
-<p data-i18n="overview.next">Transactions follow in the next version.</p>
+
         </section>
 
 <section data-page="new-account" data-section="overview" hidden>
@@ -142,18 +144,75 @@
 
 <section data-page="account" data-section="overview" hidden>
 <h1 id="account-heading" tabindex="-1"><span data-i18n="account.heading">Account</span>: <span id="account-title"></span></h1>
+<div id="account-body" hidden>
 <p><span id="account-kind"></span>: <strong id="account-balance"></strong></p>
 <p id="account-closed" class="notice" data-i18n="account.closed" hidden>This account is closed.</p>
-<form id="edit-account" data-change>
+<p data-change><a id="account-record" href="#/entry/new" data-i18n="transaction.record">Record a transaction</a></p>
+<h2 data-i18n="transaction.list">Transactions</h2>
+<p id="no-transactions" data-i18n="transaction.none" hidden>No transactions yet.</p>
+<ul id="transactions" class="list rows"></ul>
+<p id="add-opening" hidden><a href="#/entry/new" data-change data-i18n="transaction.record_opening">Record the opening balance</a></p>
+<button id="more-transactions" type="button" class="secondary" data-i18n="action.more" hidden>Show older ones</button>
+<details id="deleted"><summary data-i18n="transaction.deleted_list">Deleted transactions</summary><ul id="deleted-transactions" class="list rows"></ul></details>
+<details id="account-settings" data-change><summary data-i18n="account.settings">Edit account</summary>
+<form id="edit-account">
 <label><span data-i18n="field.space_name">Name</span><input name="name" maxlength="64" autocomplete="off" required /></label>
 <label><span data-i18n="field.institution">Bank or provider (optional)</span><input name="institution" maxlength="64" autocomplete="off" /></label>
 <label><span data-i18n="field.reference">Last 4 characters of the number (optional)</span><input name="reference" maxlength="4" autocomplete="off" /></label>
 <button data-i18n="action.save" type="submit">Save</button>
 </form>
-<p class="actions" data-change>
+<p class="actions">
 <button id="toggle-account" type="button" class="secondary"></button>
 <button id="confirm-close" type="button" class="secondary" data-i18n="action.close_anyway" hidden>Close anyway</button>
 </p>
+</details>
+</div>
+</section>
+
+<section data-page="entry" data-section="overview" hidden>
+<h1 id="entry-title" tabindex="-1" data-i18n="transaction.record">Record a transaction</h1>
+<form id="transaction-form">
+<label id="kind-field"><span data-i18n="field.kind">Kind</span><select name="kind" required><option data-i18n="transaction.expense" value="expense">Expense</option><option data-i18n="transaction.income" value="income">Income</option><option data-i18n="transaction.transfer" value="transfer">Transfer</option></select></label>
+<label id="account-field"><span id="account-label" data-i18n="field.account_expense">Paid from</span><select name="account_id" required></select></label>
+<label id="to-field"><span data-i18n="field.to_account">To account</span><select name="to_account_id" required></select></label>
+<label><span data-i18n="field.date">Date</span><input name="date" type="date" required /></label>
+<label id="amount-field"><span id="amount-label" data-i18n="field.amount">Amount</span><input name="amount" inputmode="decimal" autocomplete="off" required /></label>
+<div id="parts-area" class="fields">
+<div id="parts" class="fields"></div>
+<p id="total" hidden><span data-i18n="field.total">Total</span>: <strong id="total-amount"></strong></p>
+<button id="add-part" type="button" class="secondary" data-i18n="action.add_part">Split over another category</button>
+</div>
+<button data-i18n="action.save" type="submit">Save</button>
+</form>
+<template id="part"><div class="part fields">
+<label><span data-i18n="field.category">Category</span><select name="category" required></select></label>
+<label><span data-i18n="field.amount">Amount</span><input name="part_amount" inputmode="decimal" autocomplete="off" required /></label>
+<button type="button" class="secondary" data-i18n="action.remove" hidden>Remove</button>
+</div></template>
+</section>
+
+<section data-page="transaction" data-section="overview" hidden>
+<h1 id="transaction-title" tabindex="-1" data-i18n="transaction.journal">Transaction</h1>
+<div id="transaction-body" hidden>
+<p id="transaction-deleted" class="notice" data-i18n="transaction.is_deleted" hidden>This transaction is deleted and no longer counts.</p>
+<div id="transaction-details"></div>
+<ul id="transaction-links" class="list"></ul>
+<div data-change><p id="transaction-actions" class="actions">
+<a id="correct" href="#/entry/new" data-i18n="action.correct">Correct</a>
+<a id="refund" href="#/entry/new" data-i18n="action.refund">Record a refund</a>
+<button id="delete" type="button" class="secondary" data-i18n="action.delete">Delete</button>
+<button id="confirm-delete" type="button" data-i18n="action.delete_confirm" hidden>Yes, delete</button>
+</p></div>
+<details><summary data-i18n="history.title">History</summary><ol id="versions" class="list versions"></ol></details>
+</div>
+</section>
+
+<section data-page="month" hidden>
+<h1 tabindex="-1"><span data-i18n="month.heading">Month</span>: <span id="month-title"></span></h1>
+<p class="actions"><a id="previous-month" href="#/month" data-i18n="month.previous">Previous month</a><a id="next-month" href="#/month" data-i18n="month.next">Next month</a></p>
+<p id="empty-month" data-i18n="month.empty" hidden>No income or expenses in this month.</p>
+<div id="month"></div>
+<p class="hint" data-i18n="month.hint">Transfers between your accounts and credit card payments are not counted. Refunds reduce expenses.</p>
 </section>
 
 <section data-page="categories" hidden>
