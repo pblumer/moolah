@@ -1,7 +1,7 @@
 # ADR-0007 — SQLite driver, encryption at rest and key recovery
 
 Date: 2026-12-18
-Status: Proposed. Needs a product owner decision before M0.3.
+Status: Accepted by the product owner on 2026-12-18. Implemented in M0.3 with the two refinements listed at the end.
 
 ## Context
 
@@ -37,7 +37,7 @@ Code: [`spikes/0007-storage`](../../spikes/0007-storage). Run with `CGO_ENABLED=
 
 Limits of this evidence: killing a process is not a power failure. Runner timings vary. Temporary files that are already unlinked could only be inspected on Linux. The three CI-launched systems do not cover linux/arm64, darwin/amd64 or windows/arm64. The damage check is a small sample, not a guarantee.
 
-## Proposed decision
+## Decision
 
 **Driver and encryption: option A.** B blocks readers while writing, which hurts an application that imports and reports at the same time, and its encryption is under three weeks old. Access stays behind `internal/storage/sqlite`. A logical copy with `VACUUM INTO` or SQL keeps a later change possible.
 
@@ -53,7 +53,7 @@ Limits of this evidence: killing a process is not a power failure. Runner timing
 
 **Loss.** If both passphrase and recovery key are lost, the data cannot be recovered. Setup says so and requires confirmation.
 
-The key arrangement has not been prototyped. Only the age round trip, wrong identity, changed bytes and truncation were tested. M0.3 must test the arrangement, including restore on an empty machine.
+During the spike only the age round trip, wrong identity, changed bytes and truncation were tested. M0.3 tests the whole arrangement, including restore into an empty data directory.
 
 ## Consequences and residual risks
 
@@ -62,3 +62,8 @@ The key arrangement has not been prototyped. Only the age round trip, wrong iden
 - The Adiantum implementation is a small project (last change May 2024), and its README mentions no independent audit. The driver fixed overlapping encrypted reads and writes as recently as November 2026. It is pre-v1, so versions stay pinned and the spike tests become regression tests in M0.3.
 - Fallback within option A: the same driver offers AES-XTS, which uses more common primitives but detects less damage.
 - An unattended restart leaves the instance locked unless a passphrase file is configured. That file then is as sensitive as the data.
+
+## Refinements during implementation
+
+- **Hybrid instead of X25519 identities.** The documentation of age v1.4.0 recommends that new systems use only its post-quantum hybrid keys. Backups are kept for years, so both identities use them. Who can open what is unchanged.
+- **Each database copy has its own key.** A backup contains a copy under a key used only there, and a restored instance gets a new one. The public recipient of the recovery key is stored only inside encrypted data, so that nobody can exchange it unnoticed and receive later backups.

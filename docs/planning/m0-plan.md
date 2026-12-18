@@ -1,6 +1,6 @@
 # M0 implementation plan
 
-Status: approved by the product owner on 2026-12-18. ADR-0007 and ADR-0008 still need their own decisions. Scope is work package M0 of the [beta program](beta-program.md); accepted ADRs remain binding.
+Status: approved by the product owner on 2026-12-18. ADR-0007 is accepted; ADR-0008 still needs its own decision. Scope is work package M0 of the [beta program](beta-program.md); accepted ADRs remain binding.
 
 ## Outcome
 
@@ -41,7 +41,7 @@ Driver and encryption are decided together because the choice of one restricts t
 
 The ncruces documentation states two limits that the ADR must address: its encryption is deterministic, so someone holding several snapshots can see which blocks changed; and it gives no protection against tampering or forgery. Backups therefore need their own authenticated encryption. `filippo.io/age` (v1.4.0) is the candidate to evaluate.
 
-Result: [ADR-0007](../adr/0007-sqlite-driver-and-encryption.md), proposed.
+Result: [ADR-0007](../adr/0007-sqlite-driver-and-encryption.md), accepted.
 
 Spike tests, run against both candidates where applicable:
 
@@ -61,7 +61,8 @@ Acceptance: reproducible results recorded in the ADR, and an owner decision. Spi
 - OS-specific default directory, `--data-dir` override, owner-only permissions, and a lock that prevents a second process from using it.
 - Initialization never overwrites an existing database or a non-empty unknown directory.
 - Embedded, ordered, checksummed migrations, each in a transaction. A snapshot is taken before migrating existing data. A newer, unknown schema is refused.
-- Initial schema only: instance metadata, migration history, identity, sessions, audit event. No ledger tables.
+- Initial schema only: instance metadata, migration history, audit event. No ledger tables. Identity and session tables follow in M0.4, because ADR-0008 determines them.
+- Key storage, backup and restore as decided in ADR-0007, available as commands until the interface offers them.
 
 Acceptance: fresh start, restart, interrupted migration, changed checksum, newer schema, second process and unwritable directory are tested.
 
@@ -106,8 +107,8 @@ Acceptance: an automated browser test completes setup in English and German, res
 | When | Decision | Recommendation |
 | --- | --- | --- |
 | Decided 2026-12-18 | License variant | `AGPL-3.0-only` |
-| ADR-0007 | Must the owner enter a passphrase at every start? | Passphrase by default, OS credential store as opt-in convenience |
-| ADR-0007 | What happens if passphrase and recovery key are both lost? | Data is unrecoverable, stated clearly during setup |
+| Decided 2026-12-18 | Passphrase at every start | Yes; OS credential store may follow as opt-in |
+| Decided 2026-12-18 | Passphrase and recovery key both lost | Data is unrecoverable, stated clearly during setup |
 | ADR-0008 | Password or passkey first | Password first |
 
 ## Concept questions to settle before M1
