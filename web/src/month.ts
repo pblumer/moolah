@@ -2,7 +2,7 @@
 
 import { api, type Month, type MonthTotals, type Part } from "./api.ts";
 import { load, locale, money, month, rounded, setText, text, today, translated } from "./content.ts";
-import { categoryName, loadNames, type Names } from "./names.ts";
+import { categoryColor, categoryName, loadNames, type Names } from "./names.ts";
 import { find, render } from "./page.ts";
 import { onPage } from "./pages.ts";
 import { describeUse } from "./rates.ts";
@@ -58,6 +58,7 @@ function bars(all: Names, parts: readonly Part[], currency: string): HTMLElement
     const entry = text("li", categoryName(all, part.category_id));
     const bar = document.createElement("span");
     bar.className = "bar";
+    bar.dataset["color"] = categoryColor(all, part.category_id);
     const share = most > 0 ? Math.max(0, Number(part.amount) / most) : 0;
     bar.style.setProperty("--share", `${share * 100}%`);
     entry.append(text("span", money(part.amount, currency), "amount"), bar);

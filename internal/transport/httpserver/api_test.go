@@ -291,6 +291,18 @@ func TestWizard(t *testing.T) {
 	if got := expect(200, nil, "GET", "session", ""); got["person"].(map[string]any)["locale"] != "en" {
 		t.Fatal(got)
 	}
+	look := func() [2]any {
+		p := expect(200, nil, "GET", "session", "")["person"].(map[string]any)
+		return [2]any{p["theme"], p["scheme"]}
+	}
+	if got := look(); got != [2]any{"mountains", "device"} {
+		t.Fatal(got)
+	}
+	expect(422, "settings_invalid", "PUT", "appearance", `{"theme":"ledger"}`)
+	expect(200, nil, "PUT", "appearance", `{"theme":"ledger","scheme":"dark"}`)
+	if got := look(); got != [2]any{"ledger", "dark"} {
+		t.Fatal(got)
+	}
 	expect(403, "setup_link_invalid", "POST", "setup/prepare", prepare(token, passphrase))
 	expect(409, "wrong_state", "POST", "unlock", `{"passphrase":"`+passphrase+`"}`)
 }

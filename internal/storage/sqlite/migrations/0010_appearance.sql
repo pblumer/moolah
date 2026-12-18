@@ -1,0 +1,2 @@
+ALTER TABLE person ADD COLUMN theme TEXT NOT NULL DEFAULT 'mountains';
+ALTER TABLE person ADD COLUMN scheme TEXT NOT NULL DEFAULT 'device';

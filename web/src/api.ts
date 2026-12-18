@@ -1,8 +1,14 @@
 export interface State {
   state: "no_data" | "locked" | "needs_owner" | "signed_out" | "signed_in";
-  person?: { id: string; login_name: string; locale: string };
+  person?: { id: string; login_name: string; locale: string } & Appearance;
   /** Only in the answer to unlocking an instance without owner. */
   setup_token?: string;
+}
+
+/** How the interface looks for a person. */
+export interface Appearance {
+  theme: string;
+  scheme: string;
 }
 
 export interface Settings {
@@ -243,6 +249,7 @@ export const api = {
   unlock: (passphrase: string) => call("POST", "unlock", { passphrase }) as Promise<State>,
   settings: () => call("GET", "settings") as Promise<Settings>,
   saveSettings: (settings: Settings) => call("PUT", "settings", settings) as Promise<Settings>,
+  saveAppearance: (appearance: Appearance) => call("PUT", "appearance", appearance) as Promise<Appearance>,
   spaces: () => call("GET", "spaces") as Promise<Space[]>,
   createSpace: (kind: string, details: SpaceDetails) =>
     call("POST", "spaces", { kind, ...details }) as Promise<Space>,

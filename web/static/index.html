@@ -221,7 +221,7 @@
 </div>
 <div class="content sheet">
 <form id="transaction-form">
-<fieldset id="kind-field"><legend class="unseen" data-i18n="field.kind">Kind</legend>
+<fieldset id="kind-field" class="segments"><legend class="unseen" data-i18n="field.kind">Kind</legend>
 <label><input type="radio" name="kind" value="expense" checked /><span data-i18n="transaction.expense">Expense</span></label>
 <label><input type="radio" name="kind" value="income" /><span data-i18n="transaction.income">Income</span></label>
 <label><input type="radio" name="kind" value="transfer" /><span data-i18n="transaction.transfer">Transfer</span></label>
@@ -442,6 +442,18 @@
 </div>
 <div class="content sheet">
           <p data-i18n="signed_in.as"></p>
+          <form id="appearance">
+<fieldset class="themes"><legend data-i18n="theme.label">Look</legend>
+<label data-theme="mountains"><input type="radio" name="theme" value="mountains" /><b class="example"></b><span data-i18n="theme.mountains">Mountains</span></label>
+<label data-theme="ledger"><input type="radio" name="theme" value="ledger" /><b class="example"></b><span data-i18n="theme.ledger">Ledger</span></label>
+<label data-theme="colors"><input type="radio" name="theme" value="colors" /><b class="example"></b><span data-i18n="theme.colors">Color fields</span></label>
+</fieldset>
+<fieldset class="segments"><legend class="unseen" data-i18n="scheme.label">Brightness</legend>
+<label><input type="radio" name="scheme" value="device" /><span data-i18n="scheme.device">Like the device</span></label>
+<label><input type="radio" name="scheme" value="light" /><span data-i18n="scheme.light">Light</span></label>
+<label><input type="radio" name="scheme" value="dark" /><span data-i18n="scheme.dark">Dark</span></label>
+</fieldset>
+</form>
           <form id="settings">
             <label>
               <span data-i18n="language.label">Language</span>

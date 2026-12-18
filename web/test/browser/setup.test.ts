@@ -505,6 +505,35 @@ async function useWideScreen(page: Page, groceries: string): Promise<void> {
   await size(320, 640, true);
 }
 
+const look = `(({ theme, scheme }) => theme + " " + scheme)(document.documentElement.dataset)`;
+
+/** Chooses every theme and leaves the page with the last one, in dark. */
+async function chooseAppearance(page: Page, saved: string): Promise<void> {
+  const background = "getComputedStyle(document.querySelector('[data-page=settings] .hero')).backgroundColor";
+  const seen = new Set<string>();
+  for (const theme of ["ledger", "mountains", "colors"]) {
+    await openFromMenu(page, "settings");
+    for (const [name, choice] of [
+      ["theme", theme],
+      ["scheme", "light"],
+      ["scheme", "dark"],
+    ]) {
+      await page.evaluate(`document.querySelector("#appearance [name=${name}][value=${choice}]").click()`);
+      await page.waitFor(`document.querySelector('#saved').innerText === "${saved}"`);
+      await page.idle();
+      if (name === "scheme") seen.add(await page.evaluate<string>(background));
+    }
+    await arrive(page, "signed_in");
+    for (const name of ["overview", "month"]) {
+      await openPage(page, name);
+      await page.idle();
+      await arrive(page, "signed_in");
+    }
+  }
+  assert.equal(seen.size, 6, "every theme looks different, light and dark");
+  assert.equal(await page.evaluate(look), "colors dark");
+}
+
 // Each test has its own program, data directory and browser.
 describe("setup", { concurrency: true }, () => {
   for (const [language, expected] of [
@@ -630,6 +659,8 @@ describe("setup", { concurrency: true }, () => {
       await moveBetweenSpaces(page, expected.space);
       await useCurrencies(page, expected.currency, expected.groceries);
       await useWideScreen(page, expected.groceries);
+      assert.equal(await page.evaluate(look), "mountains device");
+      await chooseAppearance(page, expected.saved);
       await openFromMenu(page, "settings");
       await page.evaluate("document.querySelector('#settings [name=currency]').value = 'SEK'");
       await page.idle();
@@ -649,6 +680,8 @@ describe("setup", { concurrency: true }, () => {
       ({ app, address } = await startApp(t, data, new URL(address).port));
       await page.send("Page.navigate", { url: address });
       await arrive(page, "locked");
+      assert.equal(await page.evaluate(look), "colors dark", "remembered before signing in");
+      await page.evaluate("localStorage.removeItem('theme')");
       await page.type("wrong passphrase");
       await page.press("Enter");
       await page.waitFor("!document.querySelector('#message').hidden");
@@ -664,6 +697,7 @@ describe("setup", { concurrency: true }, () => {
       await arrive(page, "signed_in");
       await page.idle();
       assert.equal(await page.evaluate("document.documentElement.lang"), expected.lang);
+      assert.equal(await page.evaluate("localStorage.getItem('theme')"), "colors", "stored for the person");
       assert.equal(await page.evaluate(spaceTitle), "Home", "the chosen space is remembered");
       await page.waitFor(count("#accounts li", 2));
       await page.evaluate(`(() => {

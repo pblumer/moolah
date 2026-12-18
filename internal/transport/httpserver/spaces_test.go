@@ -224,7 +224,7 @@ func TestSpaceRoutes(t *testing.T) {
 // Routes outside of spaces have no automatic check, so each needs a review
 // that it returns nothing about other people.
 func TestReviewedRoutes(t *testing.T) {
-	want := []string{"GET /api/v1/settings", "PUT /api/v1/settings", "GET /api/v1/spaces", "POST /api/v1/spaces",
+	want := []string{"GET /api/v1/settings", "PUT /api/v1/settings", "PUT /api/v1/appearance", "GET /api/v1/spaces", "POST /api/v1/spaces",
 		"DELETE /api/v1/session", "DELETE /api/v1/sessions", "/api/"}
 	if got := newAPI(newApp(t), localHosts(7420)).privateRoutes; !slices.Equal(got, want) {
 		t.Errorf("got %v", got)

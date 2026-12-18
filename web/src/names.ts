@@ -24,4 +24,17 @@ export function categoryName(names: Names, id: string): string {
   return parent + (one?.name ?? "");
 }
 
+const colors = 7;
+
+/** One of the colors for categories; some themes show them. A category keeps
+ * its color, because the ids sort by their creation. */
+export function categoryColor(names: Names, id: string): string {
+  const one = names.categories.get(id);
+  if (one?.parent_id) return categoryColor(names, one.parent_id);
+  const peers = [...names.categories.values()].filter(
+    ({ type, parent_id }) => type === one?.type && !parent_id,
+  );
+  return String(peers.filter((peer) => peer.id < id).length % colors);
+}
+
 export const accountName = (names: Names, id: string) => names.accounts.get(id)?.name ?? "";
