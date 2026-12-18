@@ -25,6 +25,14 @@ test("every key used in the page exists", () => {
   for (const key of used) assert.ok(key in catalog("en"), key);
 });
 
+test("the English texts in the page match the catalog", () => {
+  const page = read("../static/index.html");
+  for (const [, key = "", text = ""] of page.matchAll(/data-i18n="([^"]+)"[^>]*>([^<]*)</g)) {
+    const shown = text.replace(/\s+/g, " ").trim().replace("{{.Name}}", "{name}");
+    if (shown) assert.equal(shown, catalog("en")[key], key);
+  }
+});
+
 test("negotiate picks the first supported language", () => {
   assert.equal(negotiate(["de-CH", "en"]), "de");
   assert.equal(negotiate(["fr-CH", "DE"]), "de");
@@ -42,6 +50,6 @@ test("every error code of the server has a text", () => {
   const codes = [...server.matchAll(/fail\(w, http\.Status\w+, "(\w+)"\)/g)].map((m) => m[1] ?? "");
   assert.ok(codes.length > 5);
   // These answer requests that the page itself never makes.
-  const internal = new Set(["not_found", "json_required", "invalid_request", "no_data"]);
+  const internal = new Set(["not_found", "json_required", "invalid_request"]);
   for (const code of codes) assert.ok(internal.has(code) || `error.${code}` in catalog("en"), code);
 });

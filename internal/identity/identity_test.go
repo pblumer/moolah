@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pblumer/moolah/internal/identity"
+	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
 	"github.com/pblumer/moolah/internal/vault"
 )
@@ -20,6 +21,12 @@ func TestMain(m *testing.M) {
 	identity.Cheap()
 	os.Exit(m.Run())
 }
+
+func owner(name, pw string) identity.Owner {
+	return identity.Owner{LoginName: name, Password: pw, Settings: chosen}
+}
+
+var chosen = settings.Settings{Locale: "de", TimeZone: "Europe/Zurich", Currency: "CHF", FiscalYearStartMonth: 4}
 
 type clock struct{ t time.Time }
 
@@ -45,7 +52,7 @@ func withOwner(t *testing.T) (*identity.Service, *clock, string) {
 	if err != nil || setup == "" {
 		t.Fatal(err)
 	}
-	token, _, err := s.CreateOwner(t.Context(), setup, " Anna ", password)
+	token, _, err := s.CreateOwner(t.Context(), setup, owner(" Anna ", password))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +62,7 @@ func withOwner(t *testing.T) (*identity.Service, *clock, string) {
 func TestSetup(t *testing.T) {
 	s, c := newService(t)
 	create := func(token, name, pw string) error {
-		_, _, err := s.CreateOwner(t.Context(), token, name, pw)
+		_, _, err := s.CreateOwner(t.Context(), token, owner(name, pw))
 		return err
 	}
 	if err := create("", "anna", password); !errors.Is(err, identity.ErrSetupToken) {
@@ -91,7 +98,7 @@ func TestSetupExpires(t *testing.T) {
 	s, c := newService(t)
 	setup, _ := s.BeginSetup(t.Context())
 	c.pass(identity.SetupLifetime)
-	if _, _, err := s.CreateOwner(t.Context(), setup, "anna", password); !errors.Is(err, identity.ErrSetupToken) {
+	if _, _, err := s.CreateOwner(t.Context(), setup, owner("anna", password)); !errors.Is(err, identity.ErrSetupToken) {
 		t.Fatal(err)
 	}
 }
@@ -104,7 +111,7 @@ func TestSetupRace(t *testing.T) {
 	created := 0
 	for _, name := range []string{"a", "b", "c", "d"} {
 		wg.Go(func() {
-			if _, _, err := s.CreateOwner(t.Context(), setup, name, password); err == nil {
+			if _, _, err := s.CreateOwner(t.Context(), setup, owner(name, password)); err == nil {
 				mu.Lock()
 				created++
 				mu.Unlock()
@@ -262,5 +269,28 @@ func TestPasswordHash(t *testing.T) {
 		if ok, err := identity.VerifyPassword(bad, password); ok || err == nil {
 			t.Errorf("accepted %q", bad)
 		}
+	}
+}
+
+func TestSettings(t *testing.T) {
+	s, _, token := withOwner(t)
+	p, err := s.Authenticate(t.Context(), token)
+	if err != nil || p.Locale != "de" || p.TimeZone != "Europe/Zurich" {
+		t.Fatal(p, err)
+	}
+	if got, err := s.Settings(t.Context(), p); err != nil || got != chosen {
+		t.Fatal(got, err)
+	}
+	bad := chosen
+	bad.Currency = "XXX"
+	if err := s.SaveSettings(t.Context(), p, bad); !errors.Is(err, settings.ErrInvalid) {
+		t.Error(err)
+	}
+	other := settings.Settings{Locale: "en", TimeZone: "UTC", Currency: "EUR", FiscalYearStartMonth: 1}
+	if err := s.SaveSettings(t.Context(), p, other); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Settings(t.Context(), p); err != nil || got != other {
+		t.Fatal(got, err)
 	}
 }

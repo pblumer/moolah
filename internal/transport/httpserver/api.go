@@ -10,7 +10,11 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/identity"
+	"github.com/pblumer/moolah/internal/settings"
+	"github.com/pblumer/moolah/internal/storage/sqlite"
+	"github.com/pblumer/moolah/internal/vault"
 )
 
 // cookieName is neutral, because the product name may change.
@@ -20,10 +24,9 @@ const maxJSONBytes = 16 << 10
 
 // api serves /api/. Routes need a session unless registered with public.
 type api struct {
-	mux      *http.ServeMux
-	identity *identity.Service // nil while there is no data
-	origins  map[string]bool
-	onOwner  func()
+	mux     *http.ServeMux
+	app     *app.App
+	origins map[string]bool
 	// All routes by access, for the test that compares them with a fixed list.
 	publicRoutes, privateRoutes []string
 }
@@ -31,16 +34,24 @@ type api struct {
 type caller struct {
 	person identity.Person
 	token  string
+	// identity is the service that authenticated the person.
+	identity *identity.Service
 }
 
-func newAPI(service *identity.Service, hosts map[string]bool, onOwner func()) *api {
-	a := &api{mux: http.NewServeMux(), identity: service, origins: map[string]bool{}, onOwner: onOwner}
+func newAPI(application *app.App, hosts map[string]bool) *api {
+	a := &api{mux: http.NewServeMux(), app: application, origins: map[string]bool{}}
 	for host := range hosts {
 		a.origins["http://"+host] = true
 	}
 	a.public("GET /api/v1/session", a.state)
 	a.public("POST /api/v1/session", a.signIn)
+	a.public("GET /api/v1/currencies", a.currencies)
+	a.public("POST /api/v1/setup/prepare", a.prepare)
+	a.public("POST /api/v1/setup/finish", a.finish)
+	a.public("POST /api/v1/unlock", a.unlock)
 	a.public("POST /api/v1/owner", a.createOwner)
+	a.private("GET /api/v1/settings", a.settings)
+	a.private("PUT /api/v1/settings", a.saveSettings)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -80,12 +91,13 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) caller(r *http.Request) (caller, error) {
-	if a.identity == nil {
+	service := a.app.Identity()
+	if service == nil {
 		return caller{}, identity.ErrNoSession
 	}
 	token := sessionToken(r)
-	p, err := a.identity.Authenticate(r.Context(), token)
-	return caller{p, token}, err
+	p, err := service.Authenticate(r.Context(), token)
+	return caller{p, token, service}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -98,21 +110,32 @@ func sessionToken(r *http.Request) string {
 type personView struct {
 	ID        string `json:"id"`
 	LoginName string `json:"login_name"`
+	Locale    string `json:"locale"`
 }
 
 type stateView struct {
-	State  string      `json:"state"` // no_data, needs_owner, signed_out or signed_in
+	State  string      `json:"state"` // no_data, locked, needs_owner, signed_out or signed_in
 	Person *personView `json:"person,omitempty"`
+	// SetupToken is given to whoever unlocked an instance without owner.
+	SetupToken string `json:"setup_token,omitempty"`
 }
 
 func signedIn(p identity.Person) stateView {
-	return stateView{State: "signed_in", Person: &personView{p.ID, p.LoginName}}
+	return stateView{State: "signed_in", Person: &personView{p.ID, p.LoginName, p.Locale}}
 }
 
 // state tells the page what to show. It is public and reveals nothing else.
 func (a *api) state(w http.ResponseWriter, r *http.Request) {
-	if a.identity == nil {
-		reply(w, http.StatusOK, stateView{State: "no_data"})
+	if a.app.Identity() == nil {
+		exists, err := a.app.HasData()
+		switch {
+		case err != nil:
+			a.fail(w, err)
+		case exists:
+			reply(w, http.StatusOK, stateView{State: "locked"})
+		default:
+			reply(w, http.StatusOK, stateView{State: "no_data"})
+		}
 		return
 	}
 	c, err := a.caller(r)
@@ -124,7 +147,7 @@ func (a *api) state(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	needsOwner, err := a.identity.NeedsOwner(r.Context())
+	needsOwner, err := a.app.Identity().NeedsOwner(r.Context())
 	switch {
 	case err != nil:
 		a.fail(w, err)
@@ -143,7 +166,12 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 	if !a.read(w, r, &in) {
 		return
 	}
-	token, p, err := a.identity.SignIn(r.Context(), in.LoginName, in.Password, sessionToken(r))
+	service := a.app.Identity()
+	if service == nil {
+		a.fail(w, app.ErrWrongState)
+		return
+	}
+	token, p, err := service.SignIn(r.Context(), in.LoginName, in.Password, sessionToken(r))
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -152,25 +180,106 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, signedIn(p))
 }
 
+// ownerInput is shared by the two ways to create the owner.
+type ownerInput struct {
+	SetupToken string            `json:"setup_token"`
+	LoginName  string            `json:"login_name"`
+	Password   string            `json:"password"`
+	Settings   settings.Settings `json:"settings"`
+}
+
+func (in ownerInput) owner() identity.Owner {
+	return identity.Owner{LoginName: in.LoginName, Password: in.Password, Settings: in.Settings}
+}
+
 func (a *api) createOwner(w http.ResponseWriter, r *http.Request) {
+	var in ownerInput
+	if !a.read(w, r, &in) {
+		return
+	}
+	token, p, err := a.app.CreateOwner(r.Context(), in.SetupToken, in.owner())
+	a.welcome(w, token, p, err)
+}
+
+func (a *api) prepare(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		SetupToken string `json:"setup_token"`
-		LoginName  string `json:"login_name"`
-		Password   string `json:"password"`
+		Passphrase string `json:"passphrase"`
 	}
 	if !a.read(w, r, &in) {
 		return
 	}
-	token, p, err := a.identity.CreateOwner(r.Context(), in.SetupToken, in.LoginName, in.Password)
+	key, err := a.app.Prepare(in.SetupToken, in.Passphrase)
 	if err != nil {
 		a.fail(w, err)
 		return
 	}
-	if a.onOwner != nil {
-		a.onOwner()
+	reply(w, http.StatusOK, map[string]string{"recovery_key": key})
+}
+
+func (a *api) finish(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ownerInput
+		Confirmation string `json:"confirmation"`
+	}
+	if !a.read(w, r, &in) {
+		return
+	}
+	token, p, err := a.app.Finish(r.Context(), in.SetupToken, in.Confirmation, in.owner())
+	a.welcome(w, token, p, err)
+}
+
+func (a *api) welcome(w http.ResponseWriter, token string, p identity.Person, err error) {
+	if err != nil {
+		a.fail(w, err)
+		return
 	}
 	setCookie(w, token)
 	reply(w, http.StatusCreated, signedIn(p))
+}
+
+func (a *api) unlock(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Passphrase string `json:"passphrase"`
+	}
+	if !a.read(w, r, &in) {
+		return
+	}
+	setupToken, err := a.app.Unlock(r.Context(), in.Passphrase)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	if setupToken != "" {
+		reply(w, http.StatusOK, stateView{State: "needs_owner", SetupToken: setupToken})
+		return
+	}
+	a.state(w, r) // an earlier session may still be valid
+}
+
+func (a *api) currencies(w http.ResponseWriter, _ *http.Request) {
+	reply(w, http.StatusOK, settings.Currencies())
+}
+
+func (a *api) settings(w http.ResponseWriter, r *http.Request, c caller) {
+	current, err := c.identity.Settings(r.Context(), c.person)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	reply(w, http.StatusOK, current)
+}
+
+func (a *api) saveSettings(w http.ResponseWriter, r *http.Request, c caller) {
+	var in settings.Settings
+	if !a.read(w, r, &in) {
+		return
+	}
+	if err := c.identity.SaveSettings(r.Context(), c.person, in); err != nil {
+		a.fail(w, err)
+		return
+	}
+	reply(w, http.StatusOK, in)
 }
 
 func (a *api) signOut(w http.ResponseWriter, r *http.Request, c caller) {
@@ -182,7 +291,7 @@ func (a *api) signOutEverywhere(w http.ResponseWriter, r *http.Request, c caller
 }
 
 func (a *api) endSession(w http.ResponseWriter, r *http.Request, c caller, everywhere bool) {
-	if err := a.identity.SignOut(r.Context(), c.person, c.token, everywhere); err != nil {
+	if err := c.identity.SignOut(r.Context(), c.person, c.token, everywhere); err != nil {
 		a.fail(w, err)
 		return
 	}
@@ -197,10 +306,6 @@ func setCookie(w http.ResponseWriter, token string) {
 
 // read decodes exactly one JSON object with known fields.
 func (a *api) read(w http.ResponseWriter, r *http.Request, target any) bool {
-	if a.identity == nil {
-		fail(w, http.StatusConflict, "no_data")
-		return false
-	}
 	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != "application/json" {
 		fail(w, http.StatusUnsupportedMediaType, "json_required")
 		return false
@@ -236,6 +341,18 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnprocessableEntity, "login_name_invalid")
 	case errors.Is(err, identity.ErrPasswordLength):
 		fail(w, http.StatusUnprocessableEntity, "password_length")
+	case errors.Is(err, vault.ErrWeakPassphrase):
+		fail(w, http.StatusUnprocessableEntity, "passphrase_length")
+	case errors.Is(err, settings.ErrInvalid):
+		fail(w, http.StatusUnprocessableEntity, "settings_invalid")
+	case errors.Is(err, app.ErrNotConfirmed):
+		fail(w, http.StatusUnprocessableEntity, "recovery_key_mismatch")
+	case errors.Is(err, vault.ErrWrongSecret):
+		fail(w, http.StatusUnauthorized, "wrong_passphrase")
+	case errors.Is(err, app.ErrWrongState), errors.Is(err, app.ErrNoPreparation):
+		fail(w, http.StatusConflict, "wrong_state")
+	case errors.Is(err, sqlite.ErrNewerSchema):
+		fail(w, http.StatusConflict, "newer_data")
 	default:
 		log.Printf("internal error: %v", err) // contains no request data
 		fail(w, http.StatusInternalServerError, "internal")

@@ -124,6 +124,9 @@ func Acquire(path string) (*Dir, error) {
 	return &Dir{path: path, lock: f}, nil
 }
 
+// IsSetUp reports whether the directory contains an instance.
+func (d *Dir) IsSetUp() (bool, error) { return IsSetUp(d.path) }
+
 // Release lets other processes use the directory. The lock file stays: removing
 // it could let two processes hold different locks.
 func (d *Dir) Release() error { return d.lock.Close() }
@@ -132,30 +135,22 @@ func (d *Dir) file(parts ...string) string {
 	return filepath.Join(append([]string{d.path}, parts...)...)
 }
 
-// Setup creates a new instance. confirm receives the recovery key before
-// anything becomes permanent; its error cancels the setup.
-func (d *Dir) Setup(ctx context.Context, passphrase string, confirm func(recoveryKey string) error) error {
+// Setup creates a new instance with the secrets in v. fill may add initial
+// data; if it fails, nothing is created.
+func (d *Dir) Setup(ctx context.Context, v *vault.Vault, fill func(*sqlite.Store) error) error {
 	return d.build(func(stage string) error {
-		v, recoveryKey, err := vault.New(passphrase)
-		if err != nil {
-			return err
-		}
 		store, err := sqlite.Create(ctx, filepath.Join(stage, databaseName), v.DatabaseKey())
 		if err != nil {
 			return err
 		}
-		err = errors.Join(
-			store.SetInstanceID(ctx, uuid.New()),
-			store.AuditSystem(ctx, "instance.created"),
-			store.Close(),
-		)
-		if err != nil {
+		err = errors.Join(store.SetInstanceID(ctx, uuid.New()), store.AuditSystem(ctx, "instance.created"))
+		if err == nil && fill != nil {
+			err = fill(store)
+		}
+		if err := errors.Join(err, store.Close()); err != nil {
 			return err
 		}
-		if err := writeKeys(stage, v); err != nil {
-			return err
-		}
-		return confirm(recoveryKey)
+		return writeKeys(stage, v)
 	})
 }
 
@@ -202,6 +197,11 @@ func (d *Dir) Open(ctx context.Context, passphrase string) (*Instance, error) {
 	if err != nil {
 		return nil, err
 	}
+	return d.OpenWith(ctx, v)
+}
+
+// OpenWith is like Open for secrets that are already unlocked.
+func (d *Dir) OpenWith(ctx context.Context, v *vault.Vault) (*Instance, error) {
 	store, err := sqlite.Open(ctx, d.file(instanceName, databaseName), v.DatabaseKey())
 	if err != nil {
 		return nil, err
@@ -222,8 +222,8 @@ func (d *Dir) Open(ctx context.Context, passphrase string) (*Instance, error) {
 
 // WriteSetupLink stores the address for creating the owner in a private file
 // and returns its path.
-func (i *Instance) WriteSetupLink(link string) (string, error) {
-	path := i.dir.file(linkName)
+func (d *Dir) WriteSetupLink(link string) (string, error) {
+	path := d.file(linkName)
 	if err := removeIfExists(path); err != nil {
 		return "", err
 	}
@@ -236,7 +236,7 @@ func (i *Instance) WriteSetupLink(link string) (string, error) {
 }
 
 // RemoveSetupLink removes that file if it exists.
-func (i *Instance) RemoveSetupLink() error { return removeIfExists(i.dir.file(linkName)) }
+func (d *Dir) RemoveSetupLink() error { return removeIfExists(d.file(linkName)) }
 
 // Close closes the database. The directory stays locked.
 func (i *Instance) Close() error { return i.store.Close() }

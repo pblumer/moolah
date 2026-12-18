@@ -22,7 +22,7 @@ var testAssets = fstest.MapFS{
 
 func request(t *testing.T, method, host, target string, header ...string) *http.Response {
 	t.Helper()
-	h, err := NewHandler(Config{Assets: testAssets}, 7420)
+	h, err := NewHandler(Config{Assets: testAssets, App: newApp(t)}, 7420)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestServeRefusesNonLoopback(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
-	if err := Serve(t.Context(), ln, Config{Assets: testAssets}); err == nil {
+	if err := Serve(t.Context(), ln, Config{Assets: testAssets, App: newApp(t)}); err == nil {
 		t.Fatal("served on a non-loopback address")
 	}
 }
@@ -151,7 +151,7 @@ func TestServeStopsWithContext(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, ln, Config{Assets: testAssets}) }()
+	go func() { done <- Serve(ctx, ln, Config{Assets: testAssets, App: newApp(t)}) }()
 
 	res, err := http.Get("http://" + ln.Addr().String() + "/healthz")
 	if err != nil {

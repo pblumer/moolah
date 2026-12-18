@@ -18,7 +18,8 @@ Password first. Passkeys may be added later as an additional credential of the s
 
 - **Storage:** Argon2id with 64 MiB, 3 passes and 4 lanes (the second recommended option of RFC 9106), a random salt, and parameters stored with each hash. At most two calculations run at once, which bounds memory.
 - **Rules:** 12 to 256 characters, no composition rules.
-- **First owner:** if nobody exists, the program creates a random setup link, valid for 30 minutes and for one successful use. A terminal shows it. Without a terminal it goes to a private file in the data directory, because standard output often ends in a log. The token is in the URL fragment, which browsers do not send to servers.
+- **Setup and first owner:** if there is no data or no owner, the program creates a random setup link, valid for 30 minutes and for one successful use. The setup assistant chooses the passphrase, confirms the recovery key and creates the owner; the data directory gets its content only when all of it succeeded. A terminal shows it. Without a terminal it goes to a private file in the data directory, because standard output often ends in a log. The token is in the URL fragment, which browsers do not send to servers.
+- **Unlocking:** an instance that is still locked accepts the passphrase from any page of its own. If it has no owner, whoever unlocked it may create one.
 - **Sessions:** random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie; only its SHA-256 hash is stored. Ends after 1 hour without use or 12 hours in total. Every sign-in creates a new token and ends the one the browser had. A person can end all their sessions.
 - **Requests:** changes require an `Origin` header equal to the address of the instance, and JSON. Routes require a session unless they are on an explicit public list.
 - **Guessing:** 5 attempts per name, then one every 30 seconds; 20 attempts in total, then one every 3 seconds. Unknown names cost the same time and give the same answer.

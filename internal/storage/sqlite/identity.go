@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/pblumer/moolah/internal/identity"
+	"github.com/pblumer/moolah/internal/settings"
 )
 
 var _ identity.Store = (*Store)(nil)
@@ -42,11 +43,11 @@ func (s *Store) HasPerson(ctx context.Context) (exists bool, err error) {
 	return exists, err
 }
 
-func (s *Store) CreateFirstPerson(ctx context.Context, p identity.Person, session identity.Session) error {
+func (s *Store) CreateFirstPerson(ctx context.Context, p identity.Person, session identity.Session, chosen settings.Settings) error {
 	return s.change(ctx, p.ID, "person.owner_created", "success", func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO person (id, login_name, password_hash, created_at)
-			SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM person)`,
-			p.ID, p.LoginName, p.PasswordHash, stamp(session.Created))
+		res, err := tx.ExecContext(ctx, `INSERT INTO person (id, login_name, password_hash, created_at, locale, time_zone)
+			SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM person)`,
+			p.ID, p.LoginName, p.PasswordHash, stamp(session.Created), p.Locale, p.TimeZone)
 		if err != nil {
 			return err
 		}
@@ -55,13 +56,16 @@ func (s *Store) CreateFirstPerson(ctx context.Context, p identity.Person, sessio
 		} else if n == 0 {
 			return identity.ErrOwnerExists
 		}
+		if err := saveDefaults(ctx, tx, chosen); err != nil {
+			return err
+		}
 		return insertSession(ctx, tx, session)
 	})
 }
 
 func (s *Store) PersonByLogin(ctx context.Context, loginName string) (p identity.Person, err error) {
-	err = s.db.QueryRowContext(ctx, "SELECT id, login_name, password_hash FROM person WHERE login_name = ?", loginName).
-		Scan(&p.ID, &p.LoginName, &p.PasswordHash)
+	err = s.db.QueryRowContext(ctx, "SELECT id, login_name, password_hash, locale, time_zone FROM person WHERE login_name = ?", loginName).
+		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone)
 	return p, notFound(err)
 }
 
@@ -84,9 +88,9 @@ func insertSession(ctx context.Context, tx *sql.Tx, s identity.Session) error {
 func (s *Store) SessionByToken(ctx context.Context, t identity.TokenHash) (identity.Session, identity.Person, error) {
 	var p identity.Person
 	var created, seen, until string
-	err := s.db.QueryRowContext(ctx, `SELECT p.id, p.login_name, p.password_hash, s.created_at, s.last_seen_at, s.expires_at
+	err := s.db.QueryRowContext(ctx, `SELECT p.id, p.login_name, p.password_hash, p.locale, p.time_zone, s.created_at, s.last_seen_at, s.expires_at
 		FROM session s JOIN person p ON p.id = s.person_id WHERE s.token_hash = ?`, t[:]).
-		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &created, &seen, &until)
+		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &created, &seen, &until)
 	if err != nil {
 		return identity.Session{}, identity.Person{}, notFound(err)
 	}
@@ -129,6 +133,30 @@ func (s *Store) SetPassword(ctx context.Context, personID, hash string) error {
 		_, err := tx.ExecContext(ctx, "DELETE FROM session WHERE person_id = ?", personID)
 		return err
 	})
+}
+
+func (s *Store) Settings(ctx context.Context, personID string) (out settings.Settings, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT p.locale, p.time_zone, coalesce(d.currency, ''), coalesce(d.fiscal_year_start_month, 0)
+		FROM person p LEFT JOIN instance_default d ON d.singleton = 1 WHERE p.id = ?`, personID).
+		Scan(&out.Locale, &out.TimeZone, &out.Currency, &out.FiscalYearStartMonth)
+	return out, notFound(err)
+}
+
+func (s *Store) SaveSettings(ctx context.Context, personID string, chosen settings.Settings) error {
+	return s.change(ctx, personID, "settings.changed", "success", func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE person SET locale = ?, time_zone = ? WHERE id = ?",
+			chosen.Locale, chosen.TimeZone, personID); err != nil {
+			return err
+		}
+		return saveDefaults(ctx, tx, chosen)
+	})
+}
+
+func saveDefaults(ctx context.Context, tx *sql.Tx, chosen settings.Settings) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO instance_default (singleton, currency, fiscal_year_start_month) VALUES (1, ?, ?)
+		ON CONFLICT (singleton) DO UPDATE SET currency = excluded.currency, fiscal_year_start_month = excluded.fiscal_year_start_month`,
+		chosen.Currency, chosen.FiscalYearStartMonth)
+	return err
 }
 
 func (s *Store) AuditRefusedSignIn(ctx context.Context) error {

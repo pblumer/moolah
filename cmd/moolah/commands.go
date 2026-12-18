@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"os"
 
+	application "github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/branding"
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/instance"
 	"github.com/pblumer/moolah/internal/transport/httpserver"
+	"github.com/pblumer/moolah/internal/vault"
 	"github.com/pblumer/moolah/web"
 )
 
@@ -71,49 +73,49 @@ func (a app) serve(ctx context.Context, args []string) (err error) {
 	if ok, err := a.parse(o, args); !ok {
 		return err
 	}
-	ready, err := instance.IsSetUp(o.dataDir)
-	if err != nil {
-		return err
-	}
-	ln, err := httpserver.Listen(*port) // before asking for the passphrase
+	ln, err := httpserver.Listen(*port)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = ln.Close() }()
+	dir, err := instance.Acquire(o.dataDir)
+	if err != nil {
+		return err
+	}
+	running := application.New(dir)
+	defer func() { err = errors.Join(err, running.Close()) }()
 
-	config := httpserver.Config{Assets: web.Assets()}
-	address, link := "http://"+ln.Addr().String()+"/", ""
-	if ready {
-		i, release, err := a.open(ctx, o)
+	// Without this option the browser asks for the passphrase.
+	if o.passphraseFile != "" {
+		passphrase, err := readSecretFile(o.passphraseFile)
 		if err != nil {
 			return err
 		}
-		defer func() { err = errors.Join(err, i.RemoveSetupLink(), i.Close(), release()) }()
-		config.Identity = identity.NewService(i.Store())
-		config.OnOwnerCreated = func() { _ = i.RemoveSetupLink() } // also removed at exit
-		token, err := config.Identity.BeginSetup(ctx)
-		if err != nil {
+		if _, err := running.Unlock(ctx, passphrase); errors.Is(err, application.ErrWrongState) {
+			return fmt.Errorf("%s: %w", o.dataDir, instance.ErrNotSetUp)
+		} else if err != nil {
 			return err
 		}
-		if token != "" {
-			// The fragment is not sent to servers, so it cannot end up in logs.
-			link = address + "#setup=" + token
-			if !a.visible {
-				if link, err = i.WriteSetupLink(link); err != nil {
-					return err
-				}
+	}
+	token, err := running.SetupToken(ctx)
+	if err != nil {
+		return err
+	}
+	address, notice := "http://"+ln.Addr().String()+"/", ""
+	if token != "" {
+		// The fragment is not sent to servers, so it cannot end up in logs.
+		link := address + "#setup=" + token
+		notice = fmt.Sprintf("Open this link within 30 minutes to set it up: %s\n", link)
+		if !a.visible {
+			path, err := running.WriteSetupLink(link)
+			if err != nil {
+				return err
 			}
+			notice = fmt.Sprintf("The setup link is in %s for 30 minutes.\n", path)
 		}
-	} else {
-		_, _ = fmt.Fprintf(a.stderr, "No data in %s yet. Create it with: %s init\n", o.dataDir, branding.Command)
 	}
-	a.printf("%s is running at %s\n", branding.Name, address)
-	if link != "" && a.visible {
-		a.printf("Create the owner within 30 minutes: %s\n", link)
-	} else if link != "" {
-		a.printf("The link for creating the owner is in %s for 30 minutes.\n", link)
-	}
-	return httpserver.Serve(ctx, ln, config)
+	a.printf("%s is running at %s\n%s", branding.Name, address, notice)
+	return httpserver.Serve(ctx, ln, httpserver.Config{Assets: web.Assets(), App: running})
 }
 
 // open locks the data directory and unlocks the instance.
@@ -162,7 +164,14 @@ func (a app) init(ctx context.Context, args []string) (err error) {
 	if err != nil {
 		return err
 	}
-	if err := dir.Setup(ctx, passphrase, a.confirmRecoveryKey); err != nil {
+	v, recoveryKey, err := vault.New(passphrase)
+	if err != nil {
+		return err
+	}
+	if err := a.confirmRecoveryKey(recoveryKey); err != nil {
+		return err
+	}
+	if err := dir.Setup(ctx, v, nil); err != nil {
 		return err
 	}
 	a.printf("The encrypted data directory %s is ready.\n", o.dataDir)
@@ -186,7 +195,7 @@ passphrase. If you lose both, nobody can recover your data.
 		if err != nil {
 			return err
 		}
-		if answer == key[len(key)-6:] {
+		if answer == application.Confirmation(key) {
 			return nil
 		}
 		_, _ = fmt.Fprintln(a.stderr, "That does not match.")

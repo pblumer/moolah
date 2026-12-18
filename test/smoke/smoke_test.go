@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -181,8 +182,22 @@ func TestInterface(t *testing.T) {
 		t.Errorf("foreign host: status %d", status)
 	}
 	stop(t, cmd)
-	if _, err := os.Stat(data); !os.IsNotExist(err) {
-		t.Error("serve created a data directory without being asked")
+	want := []string{"lock"}
+	if runtime.GOOS == "windows" {
+		// stop kills the program there, so it cannot remove the link. The link
+		// is useless by then: its token existed only in memory.
+		want = append(want, "setup-link")
+	}
+	entries, err := os.ReadDir(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range entries {
+		got = append(got, e.Name())
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("without setup, got files %v, want %v", got, want)
 	}
 }
 
@@ -261,7 +276,8 @@ func TestSignIn(t *testing.T) {
 	b := newBrowser(t, base)
 	b.expectState("needs_owner")
 	if status, body := b.call("POST", "/api/v1/owner",
-		`{"setup_token":"`+token+`","login_name":"Anna","password":"synthetic password"}`); status != 201 {
+		`{"setup_token":"`+token+`","login_name":"Anna","password":"synthetic password",
+		"settings":{"locale":"de","time_zone":"Europe/Zurich","currency":"CHF","fiscal_year_start_month":1}}`); status != 201 {
 		t.Fatalf("create owner: %d %s", status, body)
 	}
 	if _, err := os.Stat(linkFile); !os.IsNotExist(err) {

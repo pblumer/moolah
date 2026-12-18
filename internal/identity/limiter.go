@@ -36,20 +36,21 @@ func (b *bucket) take(now time.Time) {
 	b.used++
 }
 
-// limiter slows down guessing. Only names of existing people get their own
-// bucket; all others share one, so invented names cannot fill the memory.
-type limiter struct {
+// Limiter slows down guessing. Callers must use a fixed set of names: only people who exist get their
+// own; all other names share "", so invented names cannot fill the memory.
+type Limiter struct {
 	mu    sync.Mutex
 	total bucket
 	names map[string]*bucket
 }
 
-func newLimiter() *limiter {
-	return &limiter{total: bucket{burst: 20, interval: 3 * time.Second}, names: map[string]*bucket{}}
+// NewLimiter returns a limiter without attempts.
+func NewLimiter() *Limiter {
+	return &Limiter{total: bucket{burst: 20, interval: 3 * time.Second}, names: map[string]*bucket{}}
 }
 
-// take counts an attempt, or returns how long to wait without counting it.
-func (l *limiter) take(name string, now time.Time) time.Duration {
+// Take counts an attempt, or returns how long to wait without counting it.
+func (l *Limiter) Take(name string, now time.Time) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	b := l.names[name]
@@ -65,8 +66,8 @@ func (l *limiter) take(name string, now time.Time) time.Duration {
 	return 0
 }
 
-// clear forgets failed attempts after a success.
-func (l *limiter) clear(name string) {
+// Clear forgets failed attempts after a success.
+func (l *Limiter) Clear(name string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.names, name)

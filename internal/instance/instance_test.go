@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pblumer/moolah/internal/storage/sqlite"
 	"github.com/pblumer/moolah/internal/vault"
 )
 
@@ -34,10 +35,23 @@ func acquire(t *testing.T, path string) *Dir {
 func setUp(t *testing.T) (d *Dir, recovery, id string) {
 	t.Helper()
 	d = acquire(t, filepath.Join(t.TempDir(), "data"))
-	if err := d.Setup(t.Context(), pass, func(k string) error { recovery = k; return nil }); err != nil {
+	v, recovery, err := vault.New(pass)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Setup(t.Context(), v, nil); err != nil {
 		t.Fatal(err)
 	}
 	return d, recovery, openID(t, d, pass)
+}
+
+func newVault(t *testing.T) *vault.Vault {
+	t.Helper()
+	v, _, err := vault.New(pass)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
 }
 
 func openID(t *testing.T, d *Dir, passphrase string) string {
@@ -68,7 +82,7 @@ func TestSetupAndReopen(t *testing.T) {
 	if _, err := d.Open(t.Context(), "wrong passphrase"); !errors.Is(err, vault.ErrWrongSecret) {
 		t.Errorf("wrong passphrase: %v", err)
 	}
-	if err := d.Setup(t.Context(), pass, func(string) error { return nil }); !errors.Is(err, ErrExists) {
+	if err := d.Setup(t.Context(), newVault(t), nil); !errors.Is(err, ErrExists) {
 		t.Errorf("setup over an instance: %v", err)
 	}
 	if got := openID(t, d, pass); got != id {
@@ -83,7 +97,7 @@ func TestCancelledSetupLeavesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancelled := errors.New("cancelled")
-	if err := d.Setup(t.Context(), pass, func(string) error { return cancelled }); !errors.Is(err, cancelled) {
+	if err := d.Setup(t.Context(), newVault(t), func(*sqlite.Store) error { return cancelled }); !errors.Is(err, cancelled) {
 		t.Fatal(err)
 	}
 	if ok, _ := IsSetUp(d.path); ok {

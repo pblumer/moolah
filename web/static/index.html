@@ -12,7 +12,7 @@
   <body>
     <header>
       <strong>{{.Name}}</strong>
-      <label>
+      <label id="language-choice">
         <span data-i18n="language.label">Language</span>
         <select id="language">
           <option value="en" lang="en">English</option>
@@ -27,12 +27,39 @@
 
       <p id="message" class="message" role="alert" hidden></p>
       <p data-view="loading" data-i18n="view.loading">Loading…</p>
-      <p data-view="no_data" data-i18n="view.no_data" hidden></p>
-      <p data-view="needs_link" data-i18n="view.needs_link" hidden></p>
+      <p data-view="needs_link" data-i18n="view.needs_link" hidden>{{.Name}} has not been set up yet. Open the setup link that the program showed when it started.</p>
 
-      <form data-view="needs_owner" id="owner" hidden>
-        <h2 data-i18n="view.owner_title">Create the owner</h2>
-        <p id="owner-hint" data-i18n="view.owner_hint"></p>
+      <form data-view="passphrase" id="passphrase" hidden>
+        <h2 data-i18n="passphrase.title">Step 1 of 3: Protect your data</h2>
+        <p id="passphrase-hint" data-i18n="passphrase.hint">The passphrase encrypts your data. You enter it each time the program starts. It needs at least 12 characters; several random words work well.</p>
+        <label>
+          <span data-i18n="field.passphrase">Passphrase</span>
+          <input name="passphrase" type="password" autocomplete="new-password" aria-describedby="passphrase-hint" required />
+        </label>
+        <label>
+          <span data-i18n="field.passphrase_repeat">Repeat passphrase</span>
+          <input name="repeat" type="password" autocomplete="new-password" required />
+        </label>
+        <button type="submit" data-i18n="action.continue">Continue</button>
+        <p class="hint" data-i18n="passphrase.restore">Do you have a backup? Stop the program and use the restore command instead.</p>
+      </form>
+
+      <form data-view="recovery" id="recovery" hidden>
+        <h2 data-i18n="recovery.title">Step 2 of 3: Save the recovery key</h2>
+        <p data-i18n="recovery.hint">This key opens your data and backups if you forget the passphrase. It is shown only now. Print it or write it down and keep it away from this computer.</p>
+        <code id="recovery-key"></code>
+        <button id="copy-key" type="button" class="secondary" data-i18n="action.copy">Copy recovery key</button>
+        <p class="notice" data-i18n="recovery.warning">If you lose both the passphrase and this key, nobody can recover your data.</p>
+        <label>
+          <span data-i18n="recovery.confirm">Last 6 characters of the recovery key</span>
+          <input name="confirmation" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" required />
+        </label>
+        <button type="submit" data-i18n="action.continue">Continue</button>
+      </form>
+
+      <form data-view="owner" id="owner" hidden>
+        <h2 data-i18n="owner.title">Step 3 of 3: Your account</h2>
+        <p id="owner-hint" data-i18n="owner.hint">Choose how you sign in. The password needs at least 12 characters and is separate from the passphrase.</p>
         <label>
           <span data-i18n="field.name">Name</span>
           <input name="login_name" autocomplete="username" autocapitalize="none" maxlength="64" required />
@@ -45,11 +72,22 @@
           <span data-i18n="field.password_repeat">Repeat password</span>
           <input name="repeat" type="password" autocomplete="new-password" required />
         </label>
-        <button type="submit" data-i18n="action.create_owner">Create owner</button>
+        <div class="choices"></div>
+        <button type="submit" data-i18n="action.finish">Finish setup</button>
+      </form>
+
+      <form data-view="locked" id="unlock" hidden>
+        <h2 data-i18n="unlock.title">Unlock your data</h2>
+        <p data-i18n="unlock.hint">Enter the passphrase to open your encrypted data.</p>
+        <label>
+          <span data-i18n="field.passphrase">Passphrase</span>
+          <input name="passphrase" type="password" autocomplete="off" required />
+        </label>
+        <button type="submit" data-i18n="action.unlock">Unlock</button>
       </form>
 
       <form data-view="signed_out" id="sign-in" hidden>
-        <h2 data-i18n="view.sign_in_title">Sign in</h2>
+        <h2 data-i18n="sign_in.title">Sign in</h2>
         <label>
           <span data-i18n="field.name">Name</span>
           <input name="login_name" autocomplete="username" autocapitalize="none" required />
@@ -62,12 +100,41 @@
       </form>
 
       <section data-view="signed_in" hidden>
-        <p data-i18n="view.signed_in"></p>
-        <button id="sign-out" type="button" data-i18n="action.sign_out">Sign out</button>
-        <button id="sign-out-everywhere" type="button" class="secondary" data-i18n="action.sign_out_everywhere">
-          Sign out on all devices
-        </button>
+        <p data-i18n="signed_in.as"></p>
+        <p data-i18n="signed_in.next">Setup is complete. Accounts and transactions follow in a later version.</p>
+        <form id="settings">
+          <h2 data-i18n="settings.title">Settings</h2>
+          <label>
+            <span data-i18n="language.label">Language</span>
+            <select name="locale" required>
+              <option value="en" lang="en">English</option>
+              <option value="de" lang="de">Deutsch</option>
+            </select>
+          </label>
+          <div class="choices"></div>
+          <button type="submit" data-i18n="action.save">Save</button>
+          <p id="saved" role="status"></p>
+        </form>
+        <p>
+          <button id="sign-out" type="button" class="secondary" data-i18n="action.sign_out">Sign out</button>
+          <button id="sign-out-everywhere" type="button" class="secondary" data-i18n="action.sign_out_everywhere">Sign out on all devices</button>
+        </p>
       </section>
     </main>
+
+    <template id="choices">
+      <label>
+        <span data-i18n="field.currency">Main currency</span>
+        <select name="currency" required></select>
+      </label>
+      <label>
+        <span data-i18n="field.time_zone">Time zone</span>
+        <select name="time_zone" required></select>
+      </label>
+      <label>
+        <span data-i18n="field.fiscal_year">Budget year starts in</span>
+        <select name="fiscal_year_start_month" required></select>
+      </label>
+    </template>
   </body>
 </html>

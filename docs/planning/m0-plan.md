@@ -80,7 +80,9 @@ Acceptance: negative tests for reused or expired token, missing session, foreign
 ### M0.5 - First-run wizard
 
 - Language, time zone, reporting currency, fiscal-year start, owner credentials and recovery-key confirmation.
-- The data directory is chosen before the database opens, through the flag or default. The wizard displays it; it does not move it.
+- The data directory is chosen before the program starts, through the flag or default. The wizard does not move it.
+- Passphrase entry and unlocking in the browser, decided by the product owner on 2026-12-18.
+- The choices are stored as settings of the person (language, time zone) and as defaults for new spaces (currency, fiscal-year start). Financial spaces may differ from these defaults in M1.
 - Creating a financial space and first account remains M1. The wizard says so rather than storing placeholders.
 - Keyboard operable, labeled controls, usable at mobile width.
 
