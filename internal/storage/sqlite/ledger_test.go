@@ -1,0 +1,515 @@
+package sqlite
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"math/rand/v2"
+	"reflect"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"uuid"
+
+	"github.com/pblumer/moolah/internal/identity"
+	"github.com/pblumer/moolah/internal/ledger"
+	"github.com/pblumer/moolah/internal/money"
+	"github.com/pblumer/moolah/internal/space"
+)
+
+// book is a space with its ledger.
+type book struct {
+	*ledger.Service
+	scope space.Scope
+}
+
+func newBook(t *testing.T, s *Store, person string) book {
+	t.Helper()
+	first, err := space.New(space.Private, space.Details{Name: "Home", Currency: "CHF", FiscalYearStartMonth: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreatePerson(t.Context(), "", identity.Person{ID: person, LoginName: person}, first); err != nil {
+		t.Fatal(err)
+	}
+	return openBook(t, s, person, first.ID)
+}
+
+func openBook(t *testing.T, s *Store, person, spaceID string) book {
+	t.Helper()
+	scope, err := space.NewService(s).Authorize(t.Context(), person, spaceID, space.Post)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return book{ledger.NewService(s), scope}
+}
+
+func (b book) account(t *testing.T, kind ledger.Type, currency string) string {
+	t.Helper()
+	a, err := b.CreateAccount(t.Context(), b.scope, uuid.New().String(), kind, currency)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a.ID
+}
+
+func amount(t *testing.T, text, currency string) money.Amount {
+	t.Helper()
+	a, err := money.Parse(text, currency)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// draft reads "account amount currency" lines.
+func draft(t *testing.T, date string, lines ...[3]string) ledger.Draft {
+	t.Helper()
+	d := ledger.Draft{Date: ledger.Date(date)}
+	for _, l := range lines {
+		d.Postings = append(d.Postings, ledger.Posting{AccountID: l[0], Amount: amount(t, l[1], l[2])})
+	}
+	return d
+}
+
+// TestExampleJournal is the table in docs/architecture/domain-model.md.
+func TestExampleJournal(t *testing.T) {
+	s, _, _ := newStore(t)
+	b := newBook(t, s, "anna")
+	id := map[string]string{}
+	for name, kind := range map[string]ledger.Type{"bank": ledger.Asset, "cash": ledger.Asset, "card": ledger.Liability,
+		"opening": ledger.Equity, "groceries": ledger.Expense, "household": ledger.Expense} {
+		currency := "CHF"
+		if kind == ledger.Expense || kind == ledger.Equity {
+			currency = ""
+		}
+		id[name] = b.account(t, kind, currency)
+	}
+	for i, e := range [][][2]string{
+		{{"bank", "5000.00"}, {"opening", "-5000.00"}},
+		{{"groceries", "100.00"}, {"card", "-100.00"}},
+		{{"card", "100.00"}, {"bank", "-100.00"}},
+		{{"cash", "50.00"}, {"bank", "-50.00"}},
+		{{"groceries", "60.00"}, {"household", "25.00"}, {"bank", "-85.00"}},
+		{{"bank", "10.00"}, {"groceries", "-10.00"}},
+	} {
+		var lines [][3]string
+		for _, p := range e {
+			lines = append(lines, [3]string{id[p[0]], p[1], "CHF"})
+		}
+		if _, err := b.Post(t.Context(), b.scope, uuid.New().String(), draft(t, fmt.Sprintf("2026-01-%02d", i+1), lines...)); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	for until, want := range map[ledger.Date]map[string]string{
+		"2025-12-31": {},
+		"2026-01-02": {"bank": "5000.00", "opening": "-5000.00", "groceries": "100.00", "card": "-100.00"},
+		"2026-01-31": {"bank": "4775.00", "opening": "-5000.00", "groceries": "150.00", "card": "0.00", "cash": "50.00", "household": "25.00"},
+	} {
+		got, err := b.Balances(t.Context(), b.scope, until)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected := map[string][]money.Amount{}
+		for name, text := range want {
+			expected[id[name]] = []money.Amount{amount(t, text, "CHF")}
+		}
+		if !reflect.DeepEqual(got, expected) {
+			t.Errorf("%s: %v, want %v", until, got, expected)
+		}
+	}
+}
+
+func TestRefusedEntries(t *testing.T) {
+	s, _, _ := newStore(t)
+	b, other := newBook(t, s, "anna"), newBook(t, s, "bea")
+	bank, food, euro := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Expense, ""), b.account(t, ledger.Asset, "EUR")
+	foreign := other.account(t, ledger.Asset, "CHF")
+	day := "2026-02-28"
+	huge := "10000000000000.01"
+	for name, c := range map[string]struct {
+		draft ledger.Draft
+		want  error
+	}{
+		"unbalanced":        {draft(t, day, [3]string{bank, "-1.00", "CHF"}, [3]string{food, "0.99", "CHF"}), ledger.ErrUnbalanced},
+		"across currencies": {draft(t, day, [3]string{bank, "-1.00", "CHF"}, [3]string{euro, "1.00", "EUR"}), ledger.ErrUnbalanced},
+		"one posting":       {draft(t, day, [3]string{bank, "1.00", "CHF"}), ledger.ErrPostings},
+		"zero":              {draft(t, day, [3]string{bank, "0", "CHF"}, [3]string{food, "0", "CHF"}), ledger.ErrPostings},
+		"too large":         {draft(t, day, [3]string{bank, "-" + huge, "CHF"}, [3]string{food, huge, "CHF"}), ledger.ErrPostings},
+		"no such day":       {draft(t, "2026-02-29", [3]string{bank, "-1", "CHF"}, [3]string{food, "1", "CHF"}), ledger.ErrDate},
+		"date with time":    {draft(t, "2026-02-28T10", [3]string{bank, "-1", "CHF"}, [3]string{food, "1", "CHF"}), ledger.ErrDate},
+		"wrong currency":    {draft(t, day, [3]string{bank, "-1", "EUR"}, [3]string{food, "1", "EUR"}), ledger.ErrAccount},
+		"unknown account":   {draft(t, day, [3]string{bank, "-1", "CHF"}, [3]string{"?", "1", "CHF"}), ledger.ErrAccount},
+		"other space":       {draft(t, day, [3]string{bank, "-1", "CHF"}, [3]string{foreign, "1", "CHF"}), ledger.ErrAccount},
+	} {
+		if _, err := b.Post(t.Context(), b.scope, uuid.New().String(), c.draft); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	good := draft(t, day, [3]string{bank, "-1", "CHF"}, [3]string{food, "1", "CHF"})
+	for _, op := range []string{"", "1", strings.ToUpper(uuid.New().String())} {
+		if _, err := b.Post(t.Context(), b.scope, op, good); !errors.Is(err, ledger.ErrOperation) {
+			t.Errorf("operation %q: %v", op, err)
+		}
+	}
+	assertCounts(t, s, 0)
+
+	e, err := b.Post(t.Context(), b.scope, uuid.New().String(), good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Entry(t.Context(), other.scope, e.ID); !errors.Is(err, ledger.ErrNotFound) {
+		t.Error("read from another space:", err)
+	}
+	if _, err := other.Reverse(t.Context(), other.scope, uuid.New().String(), e.ID, e.Date); !errors.Is(err, ledger.ErrNotFound) {
+		t.Error("reversed from another space:", err)
+	}
+	if got, err := other.Balances(t.Context(), other.scope, "2030-01-01"); err != nil || len(got) != 0 {
+		t.Error("balances of another space:", got, err)
+	}
+	if got, err := other.Accounts(t.Context(), other.scope); err != nil || len(got) != 1 {
+		t.Error("accounts of another space:", got, err)
+	}
+
+	viewer, err := space.NewService(s).Authorize(t.Context(), "anna", b.scope.SpaceID(), space.View)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec("UPDATE membership SET role = 'viewer' WHERE person_id = 'anna'"); err != nil {
+		t.Fatal(err)
+	}
+	if viewer, err = space.NewService(s).Authorize(t.Context(), "anna", viewer.SpaceID(), space.View); err != nil {
+		t.Fatal(err)
+	}
+	_, post := b.Post(t.Context(), viewer, uuid.New().String(), good)
+	_, reverse := b.Reverse(t.Context(), viewer, uuid.New().String(), e.ID, e.Date)
+	_, create := b.CreateAccount(t.Context(), viewer, uuid.New().String(), ledger.Asset, "CHF")
+	for _, err := range []error{post, reverse, create} {
+		if !errors.Is(err, space.ErrForbidden) {
+			t.Errorf("a viewer changed the ledger: %v", err)
+		}
+	}
+}
+
+func TestRepeatedOperations(t *testing.T) {
+	s, _, _ := newStore(t)
+	b := newBook(t, s, "anna")
+	bank, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Expense, "")
+	d := draft(t, "2026-01-01", [3]string{bank, "-1", "CHF"}, [3]string{food, "1", "CHF"})
+
+	// Many tabs send the same commands at the same time.
+	post, reverse := uuid.New().String(), uuid.New().String()
+	ids := make([]string, 16)
+	var wg sync.WaitGroup
+	for i := range ids {
+		wg.Go(func() {
+			e, err := b.Post(t.Context(), b.scope, post, d)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			r, err := b.Reverse(t.Context(), b.scope, reverse, e.ID, "2026-01-02")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			ids[i] = e.ID + r.ID
+		})
+	}
+	wg.Wait()
+	if len(slices.Compact(ids)) != 1 {
+		t.Errorf("different results: %v", ids)
+	}
+	assertCounts(t, s, 2)
+
+	changed := draft(t, "2026-01-02", [3]string{bank, "-1", "CHF"}, [3]string{food, "1", "CHF"})
+	if _, err := b.Post(t.Context(), b.scope, post, changed); !errors.Is(err, ledger.ErrOperation) {
+		t.Error("other content with the same ID:", err)
+	}
+	if _, err := b.Post(t.Context(), b.scope, reverse, d); !errors.Is(err, ledger.ErrOperation) {
+		t.Error("other command with the same ID:", err)
+	}
+	e, err := b.Post(t.Context(), b.scope, post, d)
+	if err != nil || e.ReversedBy == "" {
+		t.Fatal(e, err)
+	}
+	for _, id := range []string{e.ID, e.ReversedBy} {
+		if _, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), id, "2026-01-03"); !errors.Is(err, ledger.ErrReversed) {
+			t.Errorf("second reversal: %v", err)
+		}
+	}
+
+	// Only one of several different reversals can win.
+	e, err = b.Post(t.Context(), b.scope, uuid.New().String(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	won := make(chan bool, 8)
+	for range cap(won) {
+		wg.Go(func() {
+			_, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), e.ID, "2026-01-03")
+			if err != nil && !errors.Is(err, ledger.ErrReversed) {
+				t.Error(err)
+			}
+			won <- err == nil
+		})
+	}
+	wg.Wait()
+	close(won)
+	winners := 0
+	for w := range won {
+		if w {
+			winners++
+		}
+	}
+	if winners != 1 {
+		t.Errorf("%d reversals", winners)
+	}
+	assertCounts(t, s, 4)
+}
+
+// TestRandomEntries compares the ledger with a simple model.
+func TestRandomEntries(t *testing.T) {
+	t.Parallel()
+	s, _, _ := newStore(t)
+	b := newBook(t, s, "anna")
+	r := rand.New(rand.NewPCG(5, 6))
+	currencies := []string{"CHF", "EUR", "JPY"}
+	fixed := map[string][]string{} // accounts by currency
+	for _, c := range currencies {
+		fixed[c] = []string{b.account(t, ledger.Asset, c), b.account(t, ledger.Liability, c)}
+	}
+	open := []string{b.account(t, ledger.Expense, ""), b.account(t, ledger.Income, ""), b.account(t, ledger.Equity, "")}
+	model := map[string]map[string]int64{}
+	apply := func(e ledger.Entry) {
+		for _, p := range e.Postings {
+			if model[p.AccountID] == nil {
+				model[p.AccountID] = map[string]int64{}
+			}
+			model[p.AccountID][p.Amount.Currency()] += p.Amount.Minor()
+		}
+	}
+	var entries []ledger.Entry
+	for range 400 {
+		date := ledger.Date(fmt.Sprintf("2026-%02d-%02d", 1+r.IntN(12), 1+r.IntN(28)))
+		if len(entries) > 0 && r.IntN(4) == 0 {
+			i := r.IntN(len(entries))
+			e, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), entries[i].ID, date)
+			if err != nil {
+				t.Fatal(err)
+			}
+			entries = slices.Delete(entries, i, i+1)
+			apply(e)
+			continue
+		}
+		d := ledger.Draft{Date: date}
+		for _, c := range currencies[:1+r.IntN(3)] {
+			var rest int64
+			for range 1 + r.IntN(4) {
+				minor := r.Int64N(2*ledger.MaxMinor/10) - ledger.MaxMinor/10
+				if minor == 0 || rest+minor == 0 {
+					minor++
+				}
+				rest += minor
+				accounts := slices.Concat(fixed[c], open)
+				d.Postings = append(d.Postings, posting(t, accounts[r.IntN(len(accounts))], minor, c))
+			}
+			d.Postings = append(d.Postings, posting(t, open[r.IntN(len(open))], -rest, c))
+		}
+		r.Shuffle(len(d.Postings), func(i, j int) { d.Postings[i], d.Postings[j] = d.Postings[j], d.Postings[i] })
+		e, err := b.Post(t.Context(), b.scope, uuid.New().String(), d)
+		if err != nil {
+			t.Fatal(d, err)
+		}
+		if !reflect.DeepEqual(e.Draft, d) {
+			t.Fatalf("stored %v, want %v", e.Draft, d)
+		}
+		entries = append(entries, e)
+		apply(e)
+	}
+	balances, err := b.Balances(t.Context(), b.scope, "2026-12-31")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, total := map[string]map[string]int64{}, map[string]int64{}
+	for id, amounts := range balances {
+		got[id] = map[string]int64{}
+		for _, a := range amounts {
+			got[id][a.Currency()] = a.Minor()
+			total[a.Currency()] += a.Minor()
+		}
+	}
+	if !reflect.DeepEqual(got, model) {
+		t.Errorf("got %v\nwant %v", got, model)
+	}
+	for c, sum := range total {
+		if sum != 0 {
+			t.Errorf("all accounts together have %d %s", sum, c)
+		}
+	}
+	assertCounts(t, s, 400)
+}
+
+func posting(t *testing.T, account string, minor int64, currency string) ledger.Posting {
+	t.Helper()
+	a, err := money.New(minor, currency)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ledger.Posting{AccountID: account, Amount: a}
+}
+
+// assertCounts checks that entries, operations and audit events belong together.
+func assertCounts(t *testing.T, s *Store, entries int) {
+	t.Helper()
+	for name, query := range map[string]string{
+		"sealed entries": "SELECT count(*) FROM entry WHERE sealed = 1",
+		"all entries":    "SELECT count(*) FROM entry",
+		"operations":     "SELECT count(*) FROM operation JOIN entry ON entry.id = result_id",
+		"audit events":   "SELECT count(*) FROM audit_event JOIN entry ON entry.id = subject_id AND entry.space_id = audit_event.space_id",
+	} {
+		var n int
+		if err := s.db.QueryRow(query).Scan(&n); err != nil || n != entries {
+			t.Errorf("%s: %d, want %d, %v", name, n, entries, err)
+		}
+	}
+}
+
+// TestTriggers goes around the application. The database must still refuse.
+func TestTriggers(t *testing.T) {
+	s, _, _ := newStore(t)
+	b, other := newBook(t, s, "anna"), newBook(t, s, "bea")
+	bank, food, foreign := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Expense, ""), other.account(t, ledger.Asset, "CHF")
+	old, err := b.Post(t.Context(), b.scope, uuid.New().String(), draft(t, "2026-01-01", [3]string{bank, "-1", "CHF"}, [3]string{food, "1", "CHF"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reversal, err := b.Reverse(t.Context(), b.scope, uuid.New().String(), old.ID, "2026-01-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := b.Post(t.Context(), b.scope, uuid.New().String(), draft(t, "2026-01-01", [3]string{bank, "-1", "CHF"}, [3]string{food, "1", "CHF"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := b.scope.SpaceID()
+	entry := func(date, reverses string) string {
+		return fmt.Sprintf("INSERT INTO entry (id, space_id, date, reverses_id, created_by, created_at) VALUES ('new', '%s', '%s', nullif('%s', ''), 'anna', '')", mine, date, reverses)
+	}
+	line := func(id string, position int, account string, minor int, currency string, scale int) string {
+		return fmt.Sprintf("INSERT INTO posting VALUES ('%s', %d, '%s', '%s', %d, '%s', %d)", id, position, mine, account, minor, currency, scale)
+	}
+	const seal = "UPDATE entry SET sealed = 1 WHERE id = 'new'"
+	for _, c := range []struct {
+		name, want string
+		steps      []string
+	}{
+		{"valid", "", []string{entry("2026-01-01", ""), line("new", 0, bank, -100, "CHF", 2), line("new", 1, food, 100, "CHF", 2), seal}},
+		{"valid reversal", "", []string{entry("2026-01-01", second.ID), line("new", 0, bank, 100, "CHF", 2), line("new", 1, food, -100, "CHF", 2), seal}},
+		{"unbalanced", "does not balance", []string{entry("2026-01-01", ""), line("new", 0, bank, -100, "CHF", 2), line("new", 1, food, 99, "CHF", 2), seal}},
+		{"mixed scales", "does not balance", []string{entry("2026-01-01", ""), line("new", 0, bank, -100, "CHF", 2), line("new", 1, food, 100, "CHF", 3), seal}},
+		{"one posting", "two postings", []string{entry("2026-01-01", ""), line("new", 0, bank, -100, "CHF", 2), seal}},
+		{"no such day", "CHECK", []string{entry("2026-02-30", "")}},
+		{"currency of the account", "another currency", []string{entry("2026-01-01", ""), line("new", 0, bank, -100, "EUR", 2)}},
+		{"account of another space", "FOREIGN KEY", []string{entry("2026-01-01", ""), line("new", 0, foreign, -100, "CHF", 2)}},
+		{"too large", "CHECK", []string{entry("2026-01-01", ""), line("new", 0, bank, ledger.MaxMinor+1, "CHF", 2)}},
+		{"wrong reversal", "exact opposite", []string{entry("2026-01-01", second.ID), line("new", 0, bank, 50, "CHF", 2), line("new", 1, food, -50, "CHF", 2), seal}},
+		{"reversal of a reversal", "exact opposite", []string{entry("2026-01-01", reversal.ID), line("new", 0, bank, -100, "CHF", 2), line("new", 1, food, 100, "CHF", 2), seal}},
+		{"second reversal", "UNIQUE", []string{entry("2026-01-01", old.ID)}},
+		{"sealed from the start", "sealed after", []string{"INSERT INTO entry (id, space_id, date, created_by, created_at, sealed) VALUES ('new', '" + mine + "', '2026-01-01', 'anna', '', 1)"}},
+		{"change entry", "cannot be changed", []string{"UPDATE entry SET date = '2026-01-02' WHERE id = '" + old.ID + "'"}},
+		{"open entry", "cannot be changed", []string{"UPDATE entry SET sealed = 0 WHERE id = '" + old.ID + "'"}},
+		{"delete entry", "cannot be deleted", []string{"DELETE FROM entry WHERE id = '" + old.ID + "'"}},
+		{"add posting", "cannot be changed", []string{line(old.ID, 9, bank, 1, "CHF", 2)}},
+		{"change posting", "cannot be changed", []string{"UPDATE posting SET minor = 5 WHERE entry_id = '" + old.ID + "'"}},
+		{"delete posting", "cannot be deleted", []string{"DELETE FROM posting WHERE entry_id = '" + old.ID + "'"}},
+		{"change account", "cannot change", []string{"UPDATE account SET currency = 'EUR' WHERE id = '" + bank + "'"}},
+	} {
+		tx, err := s.db.Begin()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, step := range c.steps {
+			if _, err = tx.Exec(step); err != nil && i < len(c.steps)-1 {
+				t.Errorf("%s failed too early: %v", c.name, err)
+				break
+			}
+		}
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+		_ = tx.Rollback()
+	}
+}
+
+// A migration that rebuilds a table silently drops its triggers.
+func TestTriggersExist(t *testing.T) {
+	s, _, _ := newStore(t)
+	rows, err := s.db.Query("SELECT name FROM sqlite_schema WHERE type = 'trigger'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	got := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		got[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"account_fixed", "audit_event_no_delete", "audit_event_no_update", "entry_no_delete", "entry_seal",
+		"entry_starts_open", "membership_fixed", "membership_private", "posting_insert", "posting_no_delete",
+		"posting_no_update", "space_kind_fixed"}
+	if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {
+		t.Errorf("got %v", names)
+	}
+}
+
+// TestKillDuringPosting also repeats the commands whose answer was lost.
+func TestKillDuringPosting(t *testing.T) {
+	t.Parallel()
+	s, path, key := newStore(t)
+	b := newBook(t, s, "anna")
+	b.account(t, ledger.Asset, "CHF")
+	b.account(t, ledger.Expense, "")
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	confirmed := 0
+	for round := 1; round <= 6; round++ {
+		// Each child starts with operation 0 and so repeats earlier ones.
+		confirmed = max(confirmed, crash(t, "ledger:"+b.scope.SpaceID(), path, key, crashDelay(round)))
+		s, err := Open(t.Context(), path, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Check(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var n int
+		if err := s.db.QueryRow("SELECT count(*) FROM entry").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n < confirmed || n > confirmed+1 {
+			t.Errorf("round %d: %d entries, %d confirmed", round, n, confirmed)
+		}
+		assertCounts(t, s, n)
+		confirmed = n
+		balances, err := ledger.NewService(s).Balances(t.Context(), b.scope, "2026-12-31")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range balances {
+			if m := a[0].Minor(); m != int64(n) && m != -int64(n) {
+				t.Errorf("round %d: balance %d after %d entries", round, m, n)
+			}
+		}
+		_ = s.Close()
+	}
+	t.Logf("%d entries survived 6 kills", confirmed)
+}

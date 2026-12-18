@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/vault"
 )
 
@@ -44,6 +45,9 @@ func TestCrashChild(t *testing.T) {
 		fmt.Println("done")
 		return
 	}
+	if spaceID, ok := strings.CutPrefix(mode, "ledger:"); ok {
+		postUntilKilled(t, openBook(t, s, "anna", spaceID))
+	}
 	for {
 		if err := s.AuditSystem(context.Background(), "crash"); err != nil {
 			t.Fatal(err)
@@ -51,6 +55,24 @@ func TestCrashChild(t *testing.T) {
 		fmt.Println("done") // only after the commit
 	}
 }
+
+// postUntilKilled numbers its operations, so the next child repeats them.
+func postUntilKilled(t *testing.T, b book) {
+	accounts, err := b.Accounts(t.Context(), b.scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; ; i++ {
+		d := ledger.Draft{Date: "2026-01-01", Postings: []ledger.Posting{
+			posting(t, accounts[0].ID, -1, "CHF"), posting(t, accounts[1].ID, 1, "CHF")}}
+		if _, err := b.Post(t.Context(), b.scope, fmt.Sprintf("00000000-0000-7000-8000-%012d", i), d); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Println("done")
+	}
+}
+
+func crashDelay(round int) time.Duration { return time.Duration(round*60) * time.Millisecond }
 
 func withSlowStep(t *testing.T) []migration {
 	base, err := loadMigrations(migrationFiles)

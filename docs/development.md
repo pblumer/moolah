@@ -1,6 +1,6 @@
 # Development
 
-Status: M1.1. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, but no accounts or transactions. Do not enter or import real financial data.
+Status: M1.2. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, and a ledger without user interface. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -28,7 +28,8 @@ The server accepts loopback connections only, and there is no option to change t
 
 - `cmd/moolah`: command line.
 - `internal/app`: from no data or locked to open.
-- `internal/money`: exact amounts; a prototype until the ledger uses it in M1.
+- `internal/ledger`: accounts and balanced entries that never change, only get reversed.
+- `internal/money`: exact amounts.
 - `internal/notices`: licenses of all components in the executable. Its test fails for components nobody reviewed.
 - `internal/space`: private and shared spaces, roles, and the only place that grants access to them.
 - `internal/settings`: supported languages, time zones and currencies.
@@ -92,6 +93,10 @@ CI builds Linux, macOS and Windows for amd64 and arm64. It runs the Go tests and
 ## Test data
 
 See the [test data policy](../testdata/README.md).
+
+## Ledger rules
+
+The application checks every entry, and database triggers check it again when it is sealed. Every command carries an operation ID (a UUID from the client); repeating it returns the first result. A migration that rebuilds a ledger table must create its triggers again; `TestTriggersExist` notices if one is missing.
 
 ## Adding a route
 

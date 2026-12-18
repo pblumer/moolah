@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M1.1 (2026-12-18). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M1.2 (2026-12-18). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -33,6 +33,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
 | Setup link leaks | Fragment is not sent to servers, removed from the address bar, 30 minutes, one use, private file without a terminal | Browser, API and smoke tests | Visible in the terminal and possibly to the browser's extensions |
 | Interrupted setup, write or migration | Setup appears in one step; transactions; backup before each migration | Crash tests with killed processes on three systems | Power failure is untested |
+| Defect or retry records money wrongly or twice | Balance checked by application and database; entries cannot change; operation IDs; one transaction with the audit event | Property, concurrency and crash tests in `internal/storage/sqlite` | Somebody with the key can change the database directly |
 | Changed database or backup file | Encrypted backup detects changes; integrity check for the database | Vault and spike tests | Someone with write access can restore an older state unnoticed |
 | Lost passphrase or device | Recovery key, backup and restore on another computer | Smoke test | If both secrets are lost, so is the data. Backups are started by hand |
 | Excessive requests | Body and header limits, timeouts, at most two password calculations at once | API and server tests | No limit for connections |
