@@ -1,19 +1,27 @@
 // The area after sign-in: navigation, choice of space and its settings.
 import { ApiError, api, type Settings, type Space, type SpaceDetails } from "./api.ts";
 import { describeChoices, suggest } from "./choices.ts";
-import { clearStatus, find, onSubmit, remember, remembered, render, showSaved, value } from "./page.ts";
+import {
+  attempt,
+  clearStatus,
+  find,
+  onSubmit,
+  remember,
+  remembered,
+  render,
+  showSaved,
+  value,
+} from "./page.ts";
+import { disablePages, enablePages, go, showPage } from "./pages.ts";
 
 const choice = find<HTMLSelectElement>("#space");
 const editForm = find<HTMLFormElement>("#edit-space");
 const newForm = find<HTMLFormElement>("#new-space");
-const navigation = find<HTMLElement>("#navigation");
-const pages = [...document.querySelectorAll<HTMLElement>("[data-page]")];
 
 for (const place of document.querySelectorAll(".space-fields")) {
   place.append(find<HTMLTemplateElement>("#space-fields").content.cloneNode(true));
 }
 
-let opened = false;
 let spaces: Space[] = [];
 let defaults: Omit<SpaceDetails, "name"> = { currency: "", fiscal_year_start_month: 1 };
 
@@ -21,7 +29,14 @@ export function describeSpaces(locale: string, currencies: readonly string[]): v
   for (const form of [editForm, newForm]) describeChoices(form, locale, currencies);
 }
 
-function current(): Space | undefined {
+const forget: (() => void)[] = [];
+
+/** Registers how to remove data of the space from the page. */
+export function onForget(action: () => void): void {
+  forget.push(action);
+}
+
+export function currentSpace(): Space | undefined {
   return spaces.find(({ id }) => id === choice.value) ?? spaces[0];
 }
 
@@ -41,9 +56,8 @@ function readForm(form: HTMLFormElement): SpaceDetails {
 
 /** Writes the current space into all pages. */
 function fillPages(): void {
-  const space = current();
+  const space = currentSpace();
   find<HTMLElement>("#space-choice").hidden = !space;
-  navigation.hidden = !opened;
   fillForm(newForm, { name: "", ...defaults });
   if (!space) return;
   find<HTMLElement>("#overview-title").textContent = space.name;
@@ -66,25 +80,13 @@ async function refresh(selected?: string): Promise<void> {
   fillPages();
 }
 
-function showPage(focus: boolean): void {
-  if (!opened) return;
-  const wanted = location.hash.startsWith("#/") ? location.hash.slice(2) : "overview";
-  // Without a space, for example after an update, first create one.
-  const name = spaces.length === 0 && wanted !== "settings" ? "new-space" : wanted;
-  const page = pages.find((candidate) => candidate.dataset["page"] === name) ?? pages[0];
-  for (const candidate of pages) candidate.hidden = candidate !== page;
-  for (const link of navigation.querySelectorAll("a")) {
-    link.ariaCurrent = link.hash === `#/${page?.dataset["page"]}` ? "page" : null;
-  }
-  if (focus) page?.querySelector("h1")?.focus();
-}
-
 /** Shows the area. The settings suggest the values for new spaces. */
 export async function openSpaces(settings: Settings): Promise<void> {
   setDefaults(settings);
-  opened = true;
   await refresh();
-  showPage(true);
+  // Without a space, for example after an update, first create one.
+  enablePages((page) => (spaces.length === 0 && page !== "settings" ? "new-space" : page));
+  await showPage();
 }
 
 export function setDefaults(settings: Settings): void {
@@ -98,27 +100,25 @@ export function setDefaults(settings: Settings): void {
 
 /** Hides the area and forgets its contents, for example after signing out. */
 export function closeSpaces(): void {
-  opened = false;
   spaces = [];
+  for (const action of forget) action();
   choice.replaceChildren();
   fillPages();
   find<HTMLElement>("#overview-title").textContent = "";
-  if (location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname);
+  disablePages();
 }
-
-window.addEventListener("hashchange", () => {
-  if (opened) clearStatus();
-  showPage(true);
-});
 
 choice.addEventListener("change", () => {
   remember("space", choice.value);
   clearStatus();
   fillPages();
+  // An address with an ID belongs to the previous space.
+  if (location.hash.split("/").length > 2) history.replaceState(null, "", "#/overview");
+  void attempt(() => showPage(false));
 });
 
 onSubmit(editForm, async () => {
-  const space = current();
+  const space = currentSpace();
   if (!space) return;
   try {
     await api.updateSpace(space, readForm(editForm));
@@ -134,7 +134,6 @@ onSubmit(newForm, async () => {
   const created = await api.createSpace(value(newForm, "kind"), readForm(newForm));
   remember("space", created.id);
   await refresh(created.id);
-  history.replaceState(null, "", "#/overview");
-  showPage(true);
+  await go("overview");
   showSaved("space.created");
 });

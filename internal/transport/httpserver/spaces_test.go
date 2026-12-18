@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/identity"
@@ -68,10 +69,31 @@ func newHousehold(t *testing.T) household {
 	return h
 }
 
-// spaceCases has one valid request for every route below a space.
+// spaceCases has one valid request for every route below a space. {account} is
+// a new account in the shared space, and {operation} a new operation ID.
 var spaceCases = map[string]string{
-	"GET /api/v1/spaces/{space}": "",
-	"PUT /api/v1/spaces/{space}": `{"version":1,"name":"New name","currency":"EUR","fiscal_year_start_month":7}`,
+	"GET /api/v1/spaces/{space}":          "",
+	"PUT /api/v1/spaces/{space}":          `{"version":1,"name":"New name","currency":"EUR","fiscal_year_start_month":7}`,
+	"GET /api/v1/spaces/{space}/accounts": "",
+	"POST /api/v1/spaces/{space}/accounts": `{"operation":"{operation}","kind":"bank","currency":"CHF","name":"Salary",
+		"institution":"","reference":"","opening_balance":"0","opening_date":"2026-01-01"}`,
+	"PUT /api/v1/spaces/{space}/accounts/{account}":       `{"version":1,"name":"New","institution":"","reference":""}`,
+	"PUT /api/v1/spaces/{space}/accounts/{account}/state": `{"version":1,"closed":true,"confirmed":false}`,
+	"GET /api/v1/spaces/{space}/categories":               "",
+	"POST /api/v1/spaces/{space}/categories":              `{"operation":"{operation}","type":"expense","name":"Pets","parent_id":""}`,
+	"POST /api/v1/spaces/{space}/categories/starter":      "",
+}
+
+// newAccount adds an empty account to the shared space.
+func (h household) newAccount(t *testing.T) string {
+	t.Helper()
+	_, got, _ := h.people["owner"].do("POST", "/api/v1/spaces/"+h.shared+"/accounts", `{"operation":"`+uuid.New().String()+`",
+		"kind":"cash","currency":"CHF","name":"Purse","institution":"","reference":"","opening_balance":"0","opening_date":"2026-01-01"}`)
+	id, ok := got["id"].(string)
+	if !ok {
+		t.Fatal(got)
+	}
+	return id
 }
 
 // TestSpaceRoutes checks every route below a space for every role. A new
@@ -100,8 +122,10 @@ func TestSpaceRoutes(t *testing.T) {
 		}
 		method, path, _ := strings.Cut(pattern, " ")
 		request := func(who, id string) (int, map[string]any) {
-			status, body, _ := h.people[who].do(method, strings.Replace(path, "{space}", id, 1), body)
-			return status, body
+			target := strings.NewReplacer("{space}", id, "{account}", h.newAccount(t)).Replace(path)
+			body := strings.Replace(body, "{operation}", uuid.New().String(), 1)
+			status, got, _ := h.people[who].do(method, target, body)
+			return status, got
 		}
 
 		// The owner comes last, because the request may change something.
@@ -128,6 +152,12 @@ func TestSpaceRoutes(t *testing.T) {
 		}
 		if status, got := request("stranger", h.shared); status != missing || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s reveals a shared space: %d %v", pattern, status, got)
+		}
+		// The owner of both spaces cannot reach an account through the wrong one.
+		if strings.Contains(path, "{account}") {
+			if status, got := request("owner", h.private); status != 404 || code(got) != "account_not_found" {
+				t.Errorf("%s mixes spaces: %d %v", pattern, status, got)
+			}
 		}
 		signedOut := &client{t: t, handler: h.people["owner"].handler}
 		if status, _, _ := signedOut.do(method, strings.Replace(path, "{space}", h.shared, 1), body); status != 401 {

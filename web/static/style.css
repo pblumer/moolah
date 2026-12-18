@@ -173,3 +173,66 @@ nav a[aria-current="page"] {
 h1:focus {
   outline: none;
 }
+
+.fields:not([hidden]) {
+  display: grid;
+  gap: 1rem;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list .list,
+.list ul {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 0 0 1.25rem;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.list a {
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+summary {
+  min-height: 2.75rem;
+  align-content: center;
+  cursor: pointer;
+}
+
+button[hidden] {
+  display: none;
+}
+
+/* Name above, kind and balance below */
+#accounts li,
+#closed-accounts li {
+  padding-bottom: 0.5rem;
+}
+
+#accounts a,
+#closed-accounts a {
+  flex-basis: 100%;
+}
+
+.actions:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

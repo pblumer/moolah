@@ -37,14 +37,22 @@ function fill(select: HTMLSelectElement, options: readonly (readonly [string, st
   select.value = value;
 }
 
-/** Writes the options in the given language and keeps the selected values. */
-export function describeChoices(form: HTMLFormElement, locale: string, currencies: readonly string[]): void {
+export function describeCurrencies(
+  select: HTMLSelectElement,
+  locale: string,
+  currencies: readonly string[],
+): void {
   const names = new Intl.DisplayNames([locale], { type: "currency" });
-  const month = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
   fill(
-    select(form, "currency"),
+    select,
     currencies.map((code) => [code, `${code} – ${names.of(code) ?? code}`]),
   );
+}
+
+/** Writes the options in the given language and keeps the selected values. */
+export function describeChoices(form: HTMLFormElement, locale: string, currencies: readonly string[]): void {
+  const month = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
+  describeCurrencies(select(form, "currency"), locale, currencies);
   fill(
     select(form, "fiscal_year_start_month"),
     Array.from({ length: 12 }, (_, i) => [String(i + 1), month.format(new Date(Date.UTC(2024, i, 1)))]),

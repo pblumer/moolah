@@ -25,6 +25,7 @@
       </label>
       <nav id="navigation" data-i18n-label="nav.label" hidden>
         <a href="#/overview" data-i18n="nav.overview">Overview</a>
+        <a href="#/categories" data-i18n="nav.categories">Categories</a>
         <a href="#/space" data-i18n="nav.space">Space</a>
         <a href="#/settings" data-i18n="nav.settings">Settings</a>
       </nav>
@@ -115,8 +116,75 @@
         <section data-page="overview">
           <h1 tabindex="-1"><span data-i18n="nav.overview">Overview</span>: <span id="overview-title"></span></h1>
           <p id="overview-kind"></p>
-          <p data-i18n="overview.next">Accounts and transactions follow in the next versions.</p>
+          <h2 data-i18n="accounts.title">Accounts</h2>
+<p id="no-accounts" data-i18n="account.none" hidden>No accounts yet.</p>
+<ul id="accounts" class="list"></ul>
+<p data-change><a href="#/new-account" data-i18n="account.new">Create an account</a></p>
+<details id="closed" hidden><summary data-i18n="accounts.closed">Closed accounts</summary><ul id="closed-accounts" class="list"></ul></details>
+<p data-i18n="overview.next">Transactions follow in the next version.</p>
         </section>
+
+<section data-page="new-account" data-section="overview" hidden>
+<h1 data-i18n="account.new" tabindex="-1">Create an account</h1>
+<form id="new-account">
+<label><span data-i18n="field.kind">Kind</span><select name="kind" required><option data-i18n="account.bank" value="bank">Bank account</option><option data-i18n="account.cash" value="cash">Cash</option><option data-i18n="account.card" value="card">Credit card</option></select></label>
+<label><span data-i18n="field.space_name">Name</span><input name="name" maxlength="64" autocomplete="off" required /></label>
+<label><span data-i18n="field.currency_account">Currency</span><select name="currency" required></select></label>
+<label><span id="opening-label" data-i18n="field.opening">Balance on this day</span><input name="opening" inputmode="decimal" autocomplete="off" placeholder="0.00" /></label>
+<label><span data-i18n="field.opening_date">Day of the balance</span><input name="opening_date" type="date" required /></label>
+<div id="account-number" class="fields">
+<label><span data-i18n="field.institution">Bank or provider (optional)</span><input name="institution" maxlength="64" autocomplete="off" /></label>
+<label><span data-i18n="field.reference">Last 4 characters of the number (optional)</span><input name="reference" maxlength="4" autocomplete="off" /></label>
+</div>
+<button data-i18n="action.create" type="submit">Create</button>
+</form>
+</section>
+
+<section data-page="account" data-section="overview" hidden>
+<h1 id="account-heading" tabindex="-1"><span data-i18n="account.heading">Account</span>: <span id="account-title"></span></h1>
+<p><span id="account-kind"></span>: <strong id="account-balance"></strong></p>
+<p id="account-closed" class="notice" data-i18n="account.closed" hidden>This account is closed.</p>
+<form id="edit-account" data-change>
+<label><span data-i18n="field.space_name">Name</span><input name="name" maxlength="64" autocomplete="off" required /></label>
+<label><span data-i18n="field.institution">Bank or provider (optional)</span><input name="institution" maxlength="64" autocomplete="off" /></label>
+<label><span data-i18n="field.reference">Last 4 characters of the number (optional)</span><input name="reference" maxlength="4" autocomplete="off" /></label>
+<button data-i18n="action.save" type="submit">Save</button>
+</form>
+<p class="actions" data-change>
+<button id="toggle-account" type="button" class="secondary"></button>
+<button id="confirm-close" type="button" class="secondary" data-i18n="action.close_anyway" hidden>Close anyway</button>
+</p>
+</section>
+
+<section data-page="categories" hidden>
+<h1 data-i18n="category.title" tabindex="-1">Categories</h1>
+<div id="starter" hidden><p data-i18n="category.starter">This space has no categories yet.</p><p data-change><button id="add-starter" type="button" data-i18n="category.add_starter">Add starter categories</button></p></div>
+<p data-change><a href="#/new-category" data-i18n="category.new">Create a category</a></p>
+<h2 data-i18n="category.expense">Expenses</h2>
+<ul id="expense-categories" class="list"></ul>
+<h2 data-i18n="category.income">Income</h2>
+<ul id="income-categories" class="list"></ul>
+</section>
+
+<section data-page="new-category" data-section="categories" hidden>
+<h1 data-i18n="category.new" tabindex="-1">Create a category</h1>
+<form id="new-category">
+<label><span data-i18n="field.kind">Kind</span><select name="type" required><option data-i18n="category.expense" value="expense">Expenses</option><option data-i18n="category.income" value="income">Income</option></select></label>
+<label><span data-i18n="field.parent">Part of</span><select name="parent_id"></select></label>
+<label><span data-i18n="field.space_name">Name</span><input name="name" maxlength="64" autocomplete="off" required /></label>
+<button data-i18n="action.create" type="submit">Create</button>
+</form>
+</section>
+
+<section data-page="category" data-section="categories" hidden>
+<h1 tabindex="-1"><span data-i18n="category.heading">Category</span>: <span id="category-title"></span></h1>
+<p id="category-archived" class="notice" data-i18n="category.is_archived" hidden>This category is archived. It cannot be used for new transactions.</p>
+<form id="edit-category" data-change>
+<label><span data-i18n="field.space_name">Name</span><input name="name" maxlength="64" autocomplete="off" required /></label>
+<button data-i18n="action.save" type="submit">Save</button>
+</form>
+<p data-change><button id="toggle-category" type="button" class="secondary"></button></p>
+</section>
 
         <section data-page="space" hidden>
           <h1 tabindex="-1" data-i18n="space.title">Space settings</h1>
@@ -128,7 +196,7 @@
           <p><a href="#/new-space" data-i18n="space.new">Create a space</a></p>
         </section>
 
-        <section data-page="new-space" hidden>
+        <section data-page="new-space" data-section="space" hidden>
           <h1 tabindex="-1" data-i18n="space.new">Create a space</h1>
           <p id="kind-hint" data-i18n="space.kind_hint">A private space stays yours alone. Other people can join a shared space in a later version. The kind cannot be changed later.</p>
           <form id="new-space">

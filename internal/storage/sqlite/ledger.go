@@ -49,31 +49,6 @@ func (s *Store) once(ctx context.Context, scope space.Scope, op ledger.Operation
 	return result, nil
 }
 
-func (s *Store) CreateAccount(ctx context.Context, scope space.Scope, op ledger.Operation, a ledger.Account) (string, error) {
-	return s.once(ctx, scope, op, "account.created", a.ID, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO account (id, space_id, type, currency, created_at) VALUES (?, ?, ?, nullif(?, ''), ?)",
-			a.ID, scope.SpaceID(), a.Type, a.Currency, now())
-		return err
-	})
-}
-
-func (s *Store) Accounts(ctx context.Context, scope space.Scope) ([]ledger.Account, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id, type, coalesce(currency, '') FROM account WHERE space_id = ? ORDER BY id", scope.SpaceID())
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	out := []ledger.Account{}
-	for rows.Next() {
-		var a ledger.Account
-		if err := rows.Scan(&a.ID, &a.Type, &a.Currency); err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
-}
-
 func (s *Store) Post(ctx context.Context, scope space.Scope, op ledger.Operation, e ledger.Entry) (string, error) {
 	action := "entry.posted"
 	if e.Reverses != "" {
@@ -98,6 +73,16 @@ func insertEntry(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.En
 		return err
 	}
 	for i, p := range e.Postings {
+		var closed bool
+		if err := tx.QueryRowContext(ctx, "SELECT closed FROM account WHERE space_id = ? AND id = ?",
+			scope.SpaceID(), p.AccountID).Scan(&closed); errors.Is(err, sql.ErrNoRows) {
+			return ledger.ErrAccount
+		} else if err != nil {
+			return err
+		}
+		if closed {
+			return ledger.ErrClosed
+		}
 		// Inserts nothing if the account does not fit.
 		res, err := tx.ExecContext(ctx, `INSERT INTO posting (entry_id, position, space_id, account_id, minor, currency, scale)
 			SELECT ?, ?, space_id, id, ?, ?, ? FROM account WHERE space_id = ? AND id = ? AND coalesce(currency, ?) = ?`,

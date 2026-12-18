@@ -25,6 +25,48 @@ export interface Space extends SpaceDetails {
   role: "owner" | "editor" | "viewer";
 }
 
+export interface AccountDetails {
+  name: string;
+  institution: string;
+  reference: string;
+}
+
+export interface Account extends AccountDetails {
+  id: string;
+  kind: "bank" | "cash" | "card";
+  currency: string;
+  closed: boolean;
+  version: number;
+  /** An exact decimal number; debts are negative. */
+  balance: string;
+}
+
+export interface NewAccount extends AccountDetails {
+  operation: string;
+  kind: string;
+  currency: string;
+  opening_balance: string;
+  opening_date: string;
+}
+
+export interface Category {
+  id: string;
+  type: "income" | "expense";
+  name: string;
+  parent_id?: string;
+  closed: boolean;
+  version: number;
+}
+
+export interface NewCategory {
+  operation: string;
+  type: string;
+  name: string;
+  parent_id: string;
+}
+
+type Versioned = { id: string; version: number };
+
 export interface Owner {
   setup_token: string;
   login_name: string;
@@ -78,5 +120,19 @@ export const api = {
     call("POST", "spaces", { kind, ...details }) as Promise<Space>,
   updateSpace: ({ id, version }: Space, details: SpaceDetails) =>
     call("PUT", `spaces/${id}`, { version, ...details }) as Promise<Space>,
+  accounts: (space: string) => call("GET", `spaces/${space}/accounts`) as Promise<Account[]>,
+  createAccount: (space: string, account: NewAccount) =>
+    call("POST", `spaces/${space}/accounts`, account) as Promise<Account>,
+  categories: (space: string) => call("GET", `spaces/${space}/categories`) as Promise<Category[]>,
+  createCategory: (space: string, category: NewCategory) =>
+    call("POST", `spaces/${space}/categories`, category) as Promise<Category>,
+  addStarterCategories: (space: string) =>
+    call("POST", `spaces/${space}/categories/starter`) as Promise<Category[]>,
+  /** Also for categories. */
+  updateAccount: <T extends Versioned>(space: string, { id, version }: T, details: AccountDetails) =>
+    call("PUT", `spaces/${space}/accounts/${id}`, { version, ...details }) as Promise<T>,
+  /** Also for categories. */
+  setState: <T extends Versioned>(space: string, { id, version }: T, closed: boolean, confirmed: boolean) =>
+    call("PUT", `spaces/${space}/accounts/${id}/state`, { version, closed, confirmed }) as Promise<T>,
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
 };
