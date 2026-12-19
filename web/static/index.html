@@ -312,6 +312,14 @@
 <button id="confirm-undo" type="button" data-i18n="import.undo_confirm" hidden>Yes, undo</button>
 </div>
 <ul id="changed-since" class="list" hidden></ul>
+<section id="kept-file" class="fields" hidden>
+<p id="kept-file-about"></p>
+<div class="actions">
+<a id="get-original" href="#/imports" download data-i18n="original.download">Download the file</a>
+<button id="delete-original" type="button" class="secondary" data-i18n="original.delete">Delete the file</button>
+<button id="confirm-original" type="button" data-i18n="original.delete_confirm" hidden>Yes, delete the file</button>
+</div>
+</section>
 <section id="import-balances" hidden>
 <h2 data-i18n="balance.title">Balances</h2>
 <p id="balance-draft" class="hint" data-i18n="balance.draft">As they will be after booking.</p>
@@ -617,6 +625,14 @@
             <div class="space-fields"></div>
             <button type="submit" data-i18n="action.save">Save</button>
           </form>
+          <section id="stored-files" class="fields" hidden>
+<h2 data-i18n="original.title">Kept statement files</h2>
+<p class="hint" data-i18n="original.space_hint">Switching this off keeps the files that are stored already. Here you can delete them. Imports and transactions stay. Earlier backups still contain the files.</p>
+<div class="actions">
+<button id="delete-originals" type="button" class="secondary" data-i18n="original.delete_all">Delete all kept files</button>
+<button id="confirm-originals" type="button" data-i18n="original.delete_all_confirm" hidden>Yes, delete all</button>
+</div>
+</section>
           <p><a href="#/new-space" data-i18n="space.new">Create a space</a></p>
 </div>
 </section>
@@ -720,6 +736,10 @@
       <label>
         <span data-i18n="field.fiscal_year">Budget year starts in</span>
         <select name="fiscal_year_start_month" required></select>
+      </label>
+      <label class="check">
+        <input name="keep_originals" type="checkbox" />
+        <span data-i18n="field.keep_originals">Keep the files of imported statements. They can contain more than the rows, such as full account numbers and addresses.</span>
       </label>
     </template>
   </body>

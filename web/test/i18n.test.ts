@@ -83,3 +83,12 @@ test("every text named in the scripts exists", () => {
       assert.ok(key in catalog("en"), `${file}: ${key}`);
   }
 });
+
+test("every id of the page is unique", () => {
+  const ids = [...read("../static/index.html").matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
+  assert.ok(ids.length > 100);
+  assert.deepEqual(
+    ids.filter((id, index) => ids.indexOf(id) !== index),
+    [],
+  );
+});

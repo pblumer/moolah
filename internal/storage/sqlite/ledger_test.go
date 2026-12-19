@@ -498,9 +498,10 @@ func TestTriggersExist(t *testing.T) {
 	want := []string{"account_fixed", "account_insert", "account_uncategorized_fixed", "account_uncategorized_insert", "audit_event_no_delete", "audit_event_no_update", "entry_insert", "entry_no_delete", "entry_seal",
 		"entry_starts_open", "label_insert", "label_name_no_delete", "label_name_no_update", "label_no_delete", "label_no_update",
 		"label_tag_insert", "label_tag_no_delete", "label_tag_no_update", "membership_fixed", "membership_private", "movement_link_insert", "movement_link_no_delete", "movement_link_update",
+		"original_insert", "original_update",
 		"posting_insert", "posting_no_delete",
 		"posting_no_update", "rate_no_delete", "rate_update", "rule_insert", "rule_update", "space_kind_fixed",
-		"statement_import_delete", "statement_import_insert", "statement_import_update", "statement_row_category", "statement_row_delete", "statement_row_insert", "statement_row_new_transfer", "statement_row_transfer", "statement_row_update"}
+		"statement_import_delete", "statement_import_insert", "statement_import_original", "statement_import_update", "statement_row_category", "statement_row_delete", "statement_row_insert", "statement_row_new_transfer", "statement_row_transfer", "statement_row_update"}
 	if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {
 		t.Errorf("got %v", names)
 	}

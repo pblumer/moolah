@@ -18,11 +18,11 @@ func (s *Store) Role(ctx context.Context, personID, spaceID string) (role space.
 	return role, noSpace(err)
 }
 
-const selectSpace = `SELECT s.id, s.kind, s.name, s.currency, s.fiscal_year_start_month, s.version, m.role
+const selectSpace = `SELECT s.id, s.kind, s.name, s.currency, s.fiscal_year_start_month, s.keep_originals, s.version, m.role
 	FROM membership m JOIN space s ON s.id = m.space_id WHERE m.person_id = ?`
 
 func scanSpace(scan func(...any) error) (out space.Space, err error) {
-	err = scan(&out.ID, &out.Kind, &out.Name, &out.Currency, &out.FiscalYearStartMonth, &out.Version, &out.Role)
+	err = scan(&out.ID, &out.Kind, &out.Name, &out.Currency, &out.FiscalYearStartMonth, &out.KeepOriginals, &out.Version, &out.Role)
 	return out, err
 }
 
@@ -56,9 +56,9 @@ func (s *Store) CreateSpace(ctx context.Context, personID string, created space.
 
 func insertSpace(ctx context.Context, tx *sql.Tx, personID string, created space.Space) error {
 	at := stamp(time.Now())
-	if _, err := tx.ExecContext(ctx, `INSERT INTO space (id, kind, name, currency, fiscal_year_start_month, version, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, created.ID, created.Kind, created.Name, created.Currency,
-		created.FiscalYearStartMonth, created.Version, at); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO space (id, kind, name, currency, fiscal_year_start_month, keep_originals, version, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, created.ID, created.Kind, created.Name, created.Currency,
+		created.FiscalYearStartMonth, created.KeepOriginals, created.Version, at); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, "INSERT INTO membership (space_id, person_id, role, created_at) VALUES (?, ?, ?, ?)",
@@ -81,8 +81,8 @@ func insertSpace(ctx context.Context, tx *sql.Tx, personID string, created space
 
 func (s *Store) UpdateSpace(ctx context.Context, scope space.Scope, version int64, d space.Details) error {
 	return s.record(ctx, event{person: scope.PersonID(), action: "space.changed", space: scope.SpaceID()}, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE space SET name = ?, currency = ?, fiscal_year_start_month = ?, version = version + 1
-			WHERE id = ? AND version = ?`, d.Name, d.Currency, d.FiscalYearStartMonth, scope.SpaceID(), version)
+		res, err := tx.ExecContext(ctx, `UPDATE space SET name = ?, currency = ?, fiscal_year_start_month = ?, keep_originals = ?, version = version + 1
+			WHERE id = ? AND version = ?`, d.Name, d.Currency, d.FiscalYearStartMonth, d.KeepOriginals, scope.SpaceID(), version)
 		return expectOne(res, err, space.ErrConflict)
 	})
 }

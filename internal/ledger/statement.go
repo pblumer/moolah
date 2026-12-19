@@ -82,6 +82,7 @@ type Import struct {
 	UndoneAt         time.Time
 	RowCount         int // when read in a list
 	LineCount        int
+	OriginalSize     int // in bytes; 0 if the file is not kept
 }
 
 // StatementInfo is what a file says about a period. Amounts are decimal
@@ -350,7 +351,7 @@ func (s *Service) PrepareImport(ctx context.Context, scope space.Scope, operatio
 	if len(rows) == 0 {
 		return Review{}, importer.ErrEmpty
 	}
-	id, err := s.store.CreateImport(ctx, scope, op, im, rows)
+	id, err := s.store.CreateImport(ctx, scope, op, im, rows, in.File)
 	if err != nil {
 		return Review{}, err
 	}

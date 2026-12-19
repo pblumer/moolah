@@ -212,7 +212,13 @@ type Store interface {
 	// Categorize replaces the current versions by what change returns. It
 	// returns ErrReversed if one has another version than in the choice.
 	Categorize(ctx context.Context, scope space.Scope, op Operation, choices []Categorized, change func(old Entry, categoryID string) (reversal, next Entry, err error)) error
-	CreateImport(ctx context.Context, scope space.Scope, op Operation, im Import, rows []StatementRow) (id string, err error)
+	// CreateImport keeps the file only if the space wants that.
+	CreateImport(ctx context.Context, scope space.Scope, op Operation, im Import, rows []StatementRow, file []byte) (id string, err error)
+	// Original returns ErrNoOriginal if the file is not kept.
+	Original(ctx context.Context, scope space.Scope, importID string) (content []byte, format string, err error)
+	// DeleteOriginal also removes the file from other imports made from it.
+	DeleteOriginal(ctx context.Context, scope space.Scope, importID string) error
+	DeleteOriginals(ctx context.Context, scope space.Scope) error
 	// Imports returns the newest first. All functions for one import return
 	// ErrImport if there is none in this space.
 	Imports(ctx context.Context, scope space.Scope) ([]Import, error)

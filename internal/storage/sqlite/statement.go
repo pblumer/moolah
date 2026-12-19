@@ -25,7 +25,7 @@ func amountColumns(a money.Amount) (minor, currency, scale any) {
 	return a.Minor(), a.Currency(), a.Scale()
 }
 
-func (s *Store) CreateImport(ctx context.Context, scope space.Scope, op ledger.Operation, im ledger.Import, rows []ledger.StatementRow) (string, error) {
+func (s *Store) CreateImport(ctx context.Context, scope space.Scope, op ledger.Operation, im ledger.Import, rows []ledger.StatementRow, file []byte) (string, error) {
 	mapping := ""
 	if im.Mapping != nil {
 		content, err := json.Marshal(im.Mapping)
@@ -43,6 +43,9 @@ func (s *Store) CreateImport(ctx context.Context, scope space.Scope, op ledger.O
 			unique_references, account_ending, statements, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			im.ID, scope.SpaceID(), im.AccountID, im.Format, im.Source, mapping, im.Fingerprint[:], im.Part, im.UniqueReferences,
 			im.AccountEnding, string(statements), im.CreatedBy, stamp(im.CreatedAt)); err != nil {
+			return err
+		}
+		if err := keepOriginal(ctx, tx, scope, im, file); err != nil {
 			return err
 		}
 		insert, err := tx.PrepareContext(ctx, `INSERT INTO statement_row (import_id, number, space_id, account_id, statement, position, detail,
@@ -78,7 +81,8 @@ const selectImport = `SELECT i.id, i.account_id, i.format, i.source, i.mapping, 
 	i.statements, i.state, i.version, c.login_name, i.created_at, coalesce(b.login_name, ''), coalesce(i.booked_at, ''),
 	coalesce(u.login_name, ''), coalesce(i.undone_at, ''),
 	(SELECT count(*) FROM statement_row WHERE import_id = i.id),
-	(SELECT count(*) FROM statement_row r WHERE r.import_id = i.id AND ` + activeLine + `)
+	(SELECT count(*) FROM statement_row r WHERE r.import_id = i.id AND ` + activeLine + `),
+	coalesce((SELECT size FROM original WHERE space_id = i.space_id AND fingerprint = i.fingerprint), 0)
 	FROM statement_import i JOIN person c ON c.id = i.created_by LEFT JOIN person b ON b.id = i.booked_by
 	LEFT JOIN person u ON u.id = i.undone_by WHERE i.space_id = ?`
 
@@ -87,7 +91,7 @@ func scanImport(scan func(...any) error) (im ledger.Import, err error) {
 	var fingerprint []byte
 	if err := scan(&im.ID, &im.AccountID, &im.Format, &im.Source, &mapping, &fingerprint, &im.Part, &im.UniqueReferences, &im.AccountEnding,
 		&statements, &im.State, &im.Version, &im.CreatedBy, &created, &im.BookedBy, &booked, &im.UndoneBy, &undone,
-		&im.RowCount, &im.LineCount); err != nil {
+		&im.RowCount, &im.LineCount, &im.OriginalSize); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			err = ledger.ErrImport
 		}

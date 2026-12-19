@@ -89,6 +89,8 @@ type Details struct {
 	Name                 string `json:"name"`
 	Currency             string `json:"currency"`
 	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
+	// KeepOriginals says whether the files of new imports are stored.
+	KeepOriginals bool `json:"keep_originals"`
 }
 
 func (d Details) normalize() (Details, error) {

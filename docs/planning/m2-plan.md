@@ -103,6 +103,8 @@ Profiles for PostFinance, Migros Bank, UBS and Viseca, each built from a structu
 - Target with 100,000 existing entries on the CI runner: preview of 5,000 rows within 5 seconds, booking them within 10 seconds.
 - Updated threat model, and evidence for the gate.
 
+Done, except for the gate evidence that depends on M2.8. Files are kept only if the owner of a space switches it on; owners and editors can download or delete one, the owner can delete all. `make measure` runs on every pull request and fails above the targets. On the developer's computer with 100,000 entries and kept files, the preview of 5,000 rows took 0.5 seconds and booking them 3.9 seconds; a file of nearly 20 MB took 2.2 and 3.1 seconds.
+
 ## Exit gate evidence to collect
 
 | Gate requirement | Evidence |

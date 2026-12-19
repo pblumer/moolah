@@ -115,6 +115,7 @@ onPage("imports", async (accountId) => {
         ` · ${[period(one), moment(one.created_at)].filter(Boolean).join(" · ")} · `,
         phrase("span", "import.row_count", { count: one.row_count }),
       );
+      if (one.original_size > 0) about.append(" · ", phrase("span", "original.kept", kilobytes(one)));
       entry.append(about);
       return entry;
     }),
@@ -122,6 +123,8 @@ onPage("imports", async (accountId) => {
   find<HTMLElement>("#no-imports").hidden = imports.length > 0;
   render();
 });
+
+const kilobytes = ({ original_size }: Import) => ({ size: Math.ceil(original_size / 1024) });
 
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -384,7 +387,7 @@ function save(target: Opened): Promise<void> {
 
 const results: RowResult[] = ["book", "connect", "undecided", "present", "skip", "faulty"];
 
-function describeImport({ review, names }: Opened): void {
+function describeImport({ space, review, names }: Opened): void {
   const draft = review.state === "draft";
   setText("#import-account", accountName(names, review.account_id));
   const about = find<HTMLElement>("#import-about");
@@ -444,7 +447,11 @@ function describeImport({ review, names }: Opened): void {
   visible("#discard-import", draft && mayPrepare(currentSpace()));
   visible("#change-columns", draft && source?.draft === review.id && source.columns !== undefined);
   visible("#undo-import", review.state === "booked" && mine);
-  for (const selector of ["#confirm-discard", "#confirm-undo"]) visible(selector, false);
+  visible("#kept-file", review.original_size > 0);
+  find<HTMLElement>("#kept-file-about").replaceChildren(phrase("span", "original.kept", kilobytes(review)));
+  find<HTMLAnchorElement>("#get-original").href = api.originalAddress(space, review);
+  for (const selector of ["#get-original", "#delete-original"]) visible(selector, mine);
+  for (const selector of ["#confirm-discard", "#confirm-undo", "#confirm-original"]) visible(selector, false);
 
   for (const radio of filter.querySelectorAll("input")) {
     const count = radio.value ? (review.states[radio.value as ImportRow["state"]] ?? 0) : review.row_count;
@@ -873,6 +880,7 @@ onClick("#book-import", () =>
 for (const [ask, confirm] of [
   ["#discard-import", "#confirm-discard"],
   ["#undo-import", "#confirm-undo"],
+  ["#delete-original", "#confirm-original"],
 ] as const)
   onClick(ask, async () => {
     find<HTMLElement>(confirm).hidden = false;
@@ -885,6 +893,14 @@ onClick("#confirm-discard", () =>
     if (source?.draft === review.id) source = undefined;
     await go("imports");
     showSaved("import.was_discarded");
+  }),
+);
+
+onClick("#confirm-original", () =>
+  step(async ({ space, review }) => {
+    await api.deleteOriginal(space, review);
+    await show(review.id);
+    showSaved("original.was_deleted");
   }),
 );
 
