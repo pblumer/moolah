@@ -96,15 +96,36 @@ The net worth history and the comparison read several months; M1.7 measures them
 - Measurements with 100,000 synthetic entries for list, search and summary; target below 300 ms each on the CI runner.
 - Updated threat model, and evidence for the gate.
 
-## Exit gate evidence to collect
+## Exit gate evidence
+
+All tests named here ran in CI run 50411835864 for PR #18, on Linux, macOS (arm64) and Windows (amd64), except the browser test and the measurements, which ran on Linux only.
 
 | Gate requirement | Evidence |
 | --- | --- |
-| All entries balance and commit atomically | M1.2 property and crash tests |
-| Deterministic fixture totals | M1.4 fixtures |
-| Own transfers and card payments are not expenses | M1.4 tests |
-| Cross-space access denied, including sums and reports | M1.1 route test, extended by every later PR |
-| Date, currency, overflow, concurrency and reversal tests | M1.2, M1.4, M1.6 |
+| All entries balance and commit atomically | `TestRandomEntries`, `TestTriggers`, `TestTriggersExist`, `TestKillDuringPosting` (the process is killed six times while posting) and `TestMovementFailures` |
+| Deterministic fixture totals | `TestExampleJournal` (journal of the domain model), `TestHousehold` and `TestConvertedMonth`, with expected values calculated separately |
+| Own transfers and card payments are not expenses | `TestHousehold`; `TestRandomTransactions` with random transfers |
+| Cross-space access denied, including sums and reports | `TestSpaceRoutes` calls every route below a space in every role and fails for a route without a case; `TestOneSideOfAMovement` checks what one side of a movement can see |
+| Date, currency, overflow, concurrency and reversal tests | `TestRefusedEntries`, `TestRefusedTransactions`, `TestArithmeticProperties`, `TestConvertProperties`, `TestRandomCurrencies`, `TestRepeatedOperations`, `TestSimultaneousCorrections`, `TestCorrections` |
+
+Measured on the CI runner with 100,000 entries (`make measure`, same run), target below 300 ms each:
+
+| Query | Slowest time |
+| --- | --- |
+| Transactions of an account | 25 ms; 71 ms with deleted ones |
+| Search | 2 to 94 ms, depending on the filters |
+| Month summary | 16 ms |
+| Comparison of six months | 93 ms |
+| Net worth; its history over six months | 51 ms; 89 ms |
+
+The measurement calls the services directly, without HTTP and browser, and with freshly built indexes.
+
+Limits that remain after M1:
+
+- A power failure is not tested, only killed processes.
+- linux/arm64, darwin/amd64 and windows/arm64 are built but were never launched. The browser test runs only in Chrome on Linux.
+- No independent security review. The [threat model](../architecture/threat-model.md) lists what is missing before real data.
+- Exchange rates are entered by hand and not checked for plausibility.
 
 ## Not in M1
 

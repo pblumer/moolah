@@ -4,7 +4,7 @@
 
 Moolah is a planned open-source, local-first personal finance application for individuals and households. Its primary goal is to generate a credible annual budget from actual account statements, explain how that budget was calculated, and show the expected financial outcome for the rest of the year.
 
-> **Project status:** early development (M0). Setup, encrypted storage, backup and sign-in work; no finance features exist yet. Do not enter real financial data. The product name, artwork, and public-facing branding are provisional. Do not publish or market under this name before completing a name review.
+> **Project status:** early development (M1). Accounts, transactions, several currencies, search and simple reports work with data entered by hand. Statement import and budgets do not exist yet. Do not enter real financial data. The product name, artwork, and public-facing branding are provisional. Do not publish or market under this name before completing a name review.
 
 ## Product principles
 
