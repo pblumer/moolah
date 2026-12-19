@@ -19,11 +19,12 @@ A user can download one packaged binary, initialize their private finance space,
 
 ### M1 — Financial spaces and ledger (V0.2)
 Plan: [M1 plan](m1-plan.md), approved on 2026-12-18.
-- [ ] Financial spaces, membership policy, personal/shared visibility and account lifecycle.
-- [ ] Account types, exact amount currency/scale, chart of accounts and journal/postings storage, typed domain commands.
-- [ ] Resolve FX/valuation convention via ADR; implement multi-currency bookkeeping and reporting with explicit missing-rate handling (initially manual rates if needed).
-- [ ] Create income/expense, transfer, opening balance, split, refund, correction/reversal; account balances and basic transaction history.
-- [ ] Categories, tags, counterparties and search; audit trail and idempotency for writes; policy across UI and API.
+- [x] Financial spaces, membership policy, personal/shared visibility and account lifecycle.
+- [x] Account types, exact amount currency/scale, chart of accounts and journal/postings storage, typed domain commands.
+- [x] Resolve FX/valuation convention via ADR; implement multi-currency bookkeeping and reporting with explicit missing-rate handling (initially manual rates if needed).
+- [x] Create income/expense, transfer, opening balance, split, refund, correction/reversal; account balances and basic transaction history.
+- [x] Categories, tags, counterparties and search; audit trail and idempotency for writes; policy across UI and API.
+- Evidence for checked items: PRs #10 to #18, CI run 50411835864. Details and limits: [M1 plan](m1-plan.md#exit-gate-evidence).
 - **Exit gate**: all journal entries balance and commit atomically; deterministic fixture totals; own transfers and credit-card settlement not expenses; cross-space access denied including aggregate/report paths; verified date, FX/overflow, concurrency and reversal tests.
 
 ### M2 — Statement ingestion and categorization (V0.3)
