@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/instance"
 	"github.com/pblumer/moolah/internal/ledger"
@@ -45,6 +46,7 @@ type opened struct {
 	identity *identity.Service
 	spaces   *space.Service
 	ledger   *ledger.Service
+	budgets  *budget.Service
 }
 
 // New takes over a locked directory; Close releases it.
@@ -80,6 +82,14 @@ func (a *App) Spaces() *space.Service {
 func (a *App) Ledger() *ledger.Service {
 	if o := a.open.Load(); o != nil {
 		return o.ledger
+	}
+	return nil
+}
+
+// Budgets returns nil until the instance is open.
+func (a *App) Budgets() *budget.Service {
+	if o := a.open.Load(); o != nil {
+		return o.budgets
 	}
 	return nil
 }
@@ -213,7 +223,8 @@ func (a *App) Unlock(ctx context.Context, passphrase string) (setupToken string,
 func (a *App) publish(i *instance.Instance) *identity.Service {
 	s := identity.NewService(i.Store())
 	spaces := space.NewService(i.Store())
-	a.open.Store(&opened{i, s, spaces, ledger.NewService(i.Store(), spaces)})
+	accounts := ledger.NewService(i.Store(), spaces)
+	a.open.Store(&opened{i, s, spaces, accounts, budget.NewService(i.Store(), accounts, spaces)})
 	return s
 }
 

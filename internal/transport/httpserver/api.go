@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"github.com/pblumer/moolah/internal/app"
+	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
@@ -47,6 +48,7 @@ type caller struct {
 	identity *identity.Service
 	spaces   *space.Service
 	ledger   *ledger.Service
+	budgets  *budget.Service
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
@@ -116,6 +118,13 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("GET /api/v1/spaces/{space}/imports/{import}/original", space.Post, a.getOriginal)
 	a.space("POST /api/v1/spaces/{space}/imports/{import}/original/deletion", space.Post, a.deleteOriginal)
 	a.space("POST /api/v1/spaces/{space}/originals/deletion", space.Manage, a.deleteOriginals)
+	a.space("GET /api/v1/spaces/{space}/budgets", space.View, a.listBudgets)
+	a.space("POST /api/v1/spaces/{space}/budgets", space.Prepare, a.startBudget)
+	// These are for one revision of a budget.
+	a.space("GET /api/v1/spaces/{space}/budgets/{budget}", space.View, a.getBudget)
+	a.space("PUT /api/v1/spaces/{space}/budgets/{budget}", space.Prepare, a.saveBudget)
+	a.space("POST /api/v1/spaces/{space}/budgets/{budget}/deletion", space.Prepare, a.discardBudget)
+	a.space("POST /api/v1/spaces/{space}/budgets/{budget}/adoption", space.Post, a.adoptBudget)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -179,7 +188,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service, a.app.Spaces(), a.app.Ledger()}, err
+	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets()}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -434,12 +443,34 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 	var version importer.VersionError
 	var parts ledger.PartsError
 	var undo ledger.UndoError
+	var twice budget.TwiceError
+	var closed budget.ClosedError
 	var letters pdftext.UnknownError
 	switch {
 	case errors.As(err, &parts):
 		failWith(w, http.StatusConflict, "import_account_unclear", map[string]any{"accounts": parts.Parts})
 	case errors.As(err, &undo):
 		failWith(w, http.StatusConflict, "import_changed_since", map[string]any{"transactions": undo.TransactionIDs})
+	case errors.As(err, &twice):
+		failWith(w, http.StatusUnprocessableEntity, "budget_category_twice", map[string]any{"category": twice.CategoryID})
+	case errors.As(err, &closed):
+		failWith(w, http.StatusConflict, "budget_category_closed", map[string]any{"categories": closed.CategoryIDs})
+	case errors.Is(err, budget.ErrNotFound):
+		fail(w, http.StatusNotFound, "budget_not_found")
+	case errors.Is(err, budget.ErrMonth):
+		fail(w, http.StatusUnprocessableEntity, "budget_month_invalid")
+	case errors.Is(err, budget.ErrOverlap):
+		fail(w, http.StatusConflict, "budget_overlaps")
+	case errors.Is(err, budget.ErrDraft):
+		fail(w, http.StatusConflict, "budget_has_draft")
+	case errors.Is(err, budget.ErrState):
+		fail(w, http.StatusConflict, "budget_not_draft")
+	case errors.Is(err, budget.ErrLines):
+		fail(w, http.StatusUnprocessableEntity, "budget_lines_invalid")
+	case errors.Is(err, budget.ErrEmpty):
+		fail(w, http.StatusConflict, "budget_empty")
+	case errors.Is(err, budget.ErrCurrency):
+		fail(w, http.StatusConflict, "budget_other_currency")
 	case errors.As(err, &version):
 		failWith(w, http.StatusUnprocessableEntity, "file_version", map[string]any{"version": version.Name})
 	case errors.Is(err, pdftext.ErrPassword):

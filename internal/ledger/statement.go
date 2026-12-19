@@ -315,7 +315,7 @@ func (s *Service) PrepareImport(ctx context.Context, scope space.Scope, operatio
 		return Review{}, importer.ErrTooLarge
 	}
 	fingerprint := sha256.Sum256(in.File)
-	op, err := newOperation(scope, operation, "import.prepare", []any{in.AccountID, fingerprint, in.Mapping, in.Part})
+	op, err := NewOperation(scope, operation, "import.prepare", []any{in.AccountID, fingerprint, in.Mapping, in.Part})
 	if err != nil {
 		return Review{}, err
 	}
@@ -800,7 +800,7 @@ func (s *Service) BookImport(ctx context.Context, scope space.Scope, operation, 
 	if !scope.Can(space.Post) {
 		return Review{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "import.book", []string{id, token})
+	op, err := NewOperation(scope, operation, "import.book", []string{id, token})
 	if err != nil {
 		return Review{}, err
 	}
@@ -930,7 +930,7 @@ func (s *Service) UndoImport(ctx context.Context, scope space.Scope, operation, 
 	if !scope.Can(space.Post) {
 		return Review{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "import.undo", id)
+	op, err := NewOperation(scope, operation, "import.undo", id)
 	if err != nil {
 		return Review{}, err
 	}

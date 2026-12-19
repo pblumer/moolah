@@ -3222,6 +3222,318 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/budgets": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "All budgets with their revisions",
+        "description": "The newest period and revision come first.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Budget"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Start a draft",
+        "description": "Empty, or a copy of another revision. Copying the adopted revision of the same period is the way to change it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "first_month"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "first_month": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}$"
+                  },
+                  "copy_of": {
+                    "type": "string",
+                    "description": "ID of a revision"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetRevision"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/budgets/{budget}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "budget",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "ID of a revision of a budget."
+        }
+      ],
+      "get": {
+        "summary": "A revision with its lines and totals",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetRevision"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace all lines of a draft",
+        "description": "Only one category on the path from a main category to a subcategory can have a line. The line of a main category covers its subcategories.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version",
+                  "lines"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "description": "Version of the draft that was read"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/BudgetLine"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetRevision"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/budgets/{budget}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "budget",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "ID of a revision of a budget."
+        }
+      ],
+      "post": {
+        "summary": "Delete a draft",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "description": "Version of the draft that was read"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/budgets/{budget}/adoption": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "budget",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "ID of a revision of a budget."
+        }
+      ],
+      "post": {
+        "summary": "Adopt a draft",
+        "description": "The revision that was adopted before is archived. Neither can change any more.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "version"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "description": "Version of the draft that was read"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetRevision"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4874,6 +5186,184 @@
             "description": "… out of so many."
           }
         }
+      },
+      "BudgetAbout": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "state",
+          "version",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "adopted",
+              "archived"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "adopted_by": {
+            "type": "string"
+          },
+          "adopted_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Budget": {
+        "type": "object",
+        "required": [
+          "first_month",
+          "currency",
+          "revisions"
+        ],
+        "properties": {
+          "first_month": {
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetAbout"
+            }
+          }
+        }
+      },
+      "BudgetLine": {
+        "type": "object",
+        "description": "Has either a category or a movement: payments to or from other spaces. Amounts are never negative.",
+        "required": [
+          "amounts"
+        ],
+        "properties": {
+          "category_id": {
+            "type": "string"
+          },
+          "movement": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "received"
+            ]
+          },
+          "amounts": {
+            "type": "array",
+            "minItems": 12,
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/Decimal"
+            }
+          }
+        }
+      },
+      "BudgetYear": {
+        "type": "object",
+        "required": [
+          "amounts",
+          "total"
+        ],
+        "properties": {
+          "amounts": {
+            "type": "array",
+            "minItems": 12,
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/Decimal"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/Decimal"
+          }
+        }
+      },
+      "BudgetRevision": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BudgetAbout"
+          },
+          {
+            "type": "object",
+            "required": [
+              "first_month",
+              "currency",
+              "lines",
+              "totals"
+            ],
+            "properties": {
+              "first_month": {
+                "type": "string"
+              },
+              "currency": {
+                "$ref": "#/components/schemas/Currency"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BudgetLine"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BudgetYear"
+                    }
+                  ]
+                }
+              },
+              "totals": {
+                "type": "object",
+                "description": "left is income and received payments less expenses and sent ones.",
+                "required": [
+                  "income",
+                  "expenses",
+                  "sent",
+                  "received",
+                  "left"
+                ],
+                "properties": {
+                  "income": {
+                    "$ref": "#/components/schemas/BudgetYear"
+                  },
+                  "expenses": {
+                    "$ref": "#/components/schemas/BudgetYear"
+                  },
+                  "sent": {
+                    "$ref": "#/components/schemas/BudgetYear"
+                  },
+                  "received": {
+                    "$ref": "#/components/schemas/BudgetYear"
+                  },
+                  "left": {
+                    "$ref": "#/components/schemas/BudgetYear"
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }
