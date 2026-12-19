@@ -70,14 +70,14 @@ test("every state, reason and problem of an imported row has a text", () => {
     ...find(ledger, /^\t\w+ +RowState += "(\w+)"/gm).map((state) => `import.state_${state}`),
     ...find(ledger, /^\t\w+ +ImportState += "(\w+)"/gm).map((state) => `import.${state}`),
   ];
-  assert.equal(codes.length, 22);
+  assert.equal(codes.length, 24);
   assert.equal(states.length, 7);
   for (const key of [...codes, ...states]) assert.ok(key in catalog("en"), key);
 });
 
 test("every text named in the scripts exists", () => {
   for (const file of readdirSync(new URL("../src", import.meta.url))) {
-    for (const [, key = ""] of read(`../src/${file}`).matchAll(/"((?:import|columns|row)\.\w+)"/g))
+    for (const [, key = ""] of read(`../src/${file}`).matchAll(/"((?:import|columns|row|balance)\.\w+)"/g))
       assert.ok(key in catalog("en"), `${file}: ${key}`);
   }
 });

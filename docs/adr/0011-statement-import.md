@@ -1,7 +1,7 @@
 # ADR-0011 — Importing statements without counting twice
 
 Date: 2026-12-19
-Status: Accepted by the product owner on 2026-12-19. Drafts, duplicates, booking and undo are implemented since M2.3; suggesting opening balances, comparing balances and keeping original files follow in M2.5 and M2.9.
+Status: Accepted by the product owner on 2026-12-19. Drafts, duplicates, booking and undo are implemented since M2.3, transfers, suggested opening balances and comparing balances since M2.5; keeping original files follows in M2.9.
 
 ## Context
 
@@ -69,6 +69,17 @@ They only ask a person more often than the table above. None of them books or dr
 - The text can only be compared between files that write it the same way. If the line came from another format or column mapping, a row with the same date and amount is uncertain instead of new.
 - A decision of a person counts only as long as the state of the row stays the same.
 - Not recognizable: a file without references that ends in the middle of a day, followed by one that starts there. Equal payments of this day are then suggested as already there, although they are different ones. Files of whole days are not affected.
+
+## Details decided during implementation (M2.5)
+
+- A row is uncertain if another open account with the same currency has the opposite amount at most five days apart, either as an expense or income or in a draft. Equal payment references come first, then the closest day. This is a hint: equal amounts prove nothing, so a person decides.
+- If the first statement booked the payment as an expense or income, connecting the second row turns that transaction into a transfer. Like every correction, this is a reversal and a new version; the date stays. Undoing the second import brings the former version back as a new one. Undoing the first import is refused until then.
+- A transaction with refunds or an amount in another currency is not offered for this.
+- A decision for a transfer no longer counts if the other side was booked meanwhile.
+- An expense or income can also be corrected to a transfer by hand, not the other way round.
+- The suggested opening balance belongs to the day before the statement. If the account has one on a later day, because an older statement came later, moving that one is suggested, but only if the balance on its day stays the same. Otherwise the gap is shown.
+- A transaction is compared on the day of its line; one without a line on its own day. Until the statement of the next month is there, a payment around the end of a month can therefore show as a difference, with the payment named.
+- Not recognizable: payments in different currencies, payments more than five days apart and one payment that settles several others. A person can still choose the other account.
 
 ## Evidence to collect
 

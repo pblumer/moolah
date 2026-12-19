@@ -311,7 +311,7 @@ func (s *Service) version(ctx context.Context, scope space.Scope, id, version st
 }
 
 // Correct replaces a version by a reversal and a new entry. The kind stays,
-// and so do the expense of a refund and the account of an opening balance.
+// except that an expense or income can become a transfer. The same is true for the expense of a refund and the account of an opening balance.
 // If version is no longer current, the result is ErrReversed. The other side
 // of a movement changes along if the person may change it.
 func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id, version string, in Input) (History, error) {
@@ -330,7 +330,8 @@ func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id,
 	if err != nil {
 		return History{}, err
 	}
-	if e.Kind != old.Kind || e.Refunds != old.Refunds || in.OtherSpaceID != "" || in.Labels != nil ||
+	becomes := e.Kind == Transfer && (old.Kind == Spending || old.Kind == Earning)
+	if e.Kind != old.Kind && !becomes || e.Refunds != old.Refunds || in.OtherSpaceID != "" || in.Labels != nil ||
 		e.Kind == OpeningBalance && e.Postings[0].AccountID != old.Postings[0].AccountID {
 		return History{}, ErrTransaction
 	}

@@ -99,6 +99,7 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/imports/columns", space.Prepare, a.previewColumns)
 	a.space("GET /api/v1/spaces/{space}/imports/{import}", space.View, a.getImport)
 	a.space("GET /api/v1/spaces/{space}/imports/{import}/rows", space.View, a.listImportRows)
+	a.space("GET /api/v1/spaces/{space}/imports/{import}/reconciliation", space.View, a.reconcileImport)
 	a.space("PUT /api/v1/spaces/{space}/imports/{import}/rows", space.Prepare, a.chooseImportRows)
 	a.space("POST /api/v1/spaces/{space}/imports/{import}/deletion", space.Prepare, a.discardImport)
 	a.space("POST /api/v1/spaces/{space}/imports/{import}/booking", space.Post, a.bookImport)

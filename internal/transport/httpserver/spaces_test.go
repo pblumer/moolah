@@ -3,6 +3,8 @@ package httpserver
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -112,6 +114,7 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/imports/columns":                      `{"file":"YTtiCg==","separator":""}`,
 	"GET /api/v1/spaces/{space}/imports/{import}":                      "",
 	"GET /api/v1/spaces/{space}/imports/{import}/rows":                 "",
+	"GET /api/v1/spaces/{space}/imports/{import}/reconciliation":       "",
 	"PUT /api/v1/spaces/{space}/imports/{import}/rows":                 `{"review":"{review}","rows":[{"number":1,"action":"","category_id":"{category}"}]}`,
 	"POST /api/v1/spaces/{space}/imports/{import}/deletion":            `{"review":"{review}"}`,
 	"POST /api/v1/spaces/{space}/imports/{import}/booking":             `{"operation":"{operation}","review":"{review}"}`,
@@ -168,82 +171,96 @@ func (h household) newAccount(t *testing.T) string {
 // TestSpaceRoutes checks every route below a space for every role. A new
 // route fails here until it has a case.
 func TestSpaceRoutes(t *testing.T) {
-	h := newHousehold(t)
 	routes := newAPI(newApp(t), localHosts(7420)).spaceRoutes
 	for pattern := range spaceCases {
 		if _, ok := routes[pattern]; !ok {
 			t.Errorf("%s no longer exists", pattern)
 		}
 	}
+	// Each request adds accounts, which slows down the following ones. So the
+	// routes are spread over several households.
+	const households = 8
+	names := slices.Sorted(maps.Keys(routes))
+	for first := range households {
+		t.Run(fmt.Sprint("household ", first), func(t *testing.T) {
+			t.Parallel()
+			h := newHousehold(t)
+			for i := first; i < len(names); i += households {
+				h.checkRoute(t, names[i], routes[names[i]])
+			}
+		})
+	}
+}
+
+func (h household) checkRoute(t *testing.T, pattern string, needs space.Capability) {
+	t.Helper()
 	mayUse := map[space.Capability][]string{
 		space.View:    {"viewer", "reviewer", "editor", "owner"},
 		space.Prepare: {"reviewer", "editor", "owner"},
 		space.Post:    {"editor", "owner"},
 		space.Manage:  {"owner"},
 	}
-	for pattern, needs := range routes {
-		body, ok := spaceCases[pattern]
-		if !ok {
-			t.Errorf("%s has no case", pattern)
-			continue
+	body, ok := spaceCases[pattern]
+	if !ok {
+		t.Errorf("%s has no case", pattern)
+		return
+	}
+	if mayUse[needs] == nil {
+		t.Errorf("%s: unknown capability %d", pattern, needs)
+	}
+	method, path, _ := strings.Cut(pattern, " ")
+	switch path[strings.LastIndex(path, "/"):] {
+	case "/candidates", "/link", "/unlinking":
+		path = strings.Replace(path, "{transaction}", "{movement}", 1)
+	}
+	request := func(who, id string) (int, map[string]any) {
+		fill := h.fill(t, who)
+		if strings.HasSuffix(path, "/undoing") {
+			h.post(t, "owner", "/api/v1/spaces/"+h.shared+"/imports/"+fill("{import}")+"/booking", fill(`{"operation":"{operation}","review":"{review}"}`))
+			fill = strings.NewReplacer("{import}", fill("{import}"), "{operation}", uuid.New().String()).Replace
 		}
-		if mayUse[needs] == nil {
-			t.Errorf("%s: unknown capability %d", pattern, needs)
-		}
-		method, path, _ := strings.Cut(pattern, " ")
-		switch path[strings.LastIndex(path, "/"):] {
-		case "/candidates", "/link", "/unlinking":
-			path = strings.Replace(path, "{transaction}", "{movement}", 1)
-		}
-		request := func(who, id string) (int, map[string]any) {
-			fill := h.fill(t, who)
-			if strings.HasSuffix(path, "/undoing") {
-				h.post(t, "owner", "/api/v1/spaces/"+h.shared+"/imports/"+fill("{import}")+"/booking", fill(`{"operation":"{operation}","review":"{review}"}`))
-				fill = strings.NewReplacer("{import}", fill("{import}"), "{operation}", uuid.New().String()).Replace
-			}
-			status, got, _ := h.people[who].do(method, fill(strings.Replace(path, "{space}", id, 1)), fill(body))
-			return status, got
-		}
+		status, got, _ := h.people[who].do(method, fill(strings.Replace(path, "{space}", id, 1)), fill(body))
+		return status, got
+	}
 
-		// The owner comes last, because the request may change something.
-		for _, who := range []string{"viewer", "reviewer", "editor", "owner"} {
-			status, got := request(who, h.shared)
-			if slices.Contains(mayUse[needs], who) {
-				if status >= 300 {
-					t.Errorf("%s as %s: %d %v", pattern, who, status, got)
-				}
-			} else if status != 403 || code(got) != "role_insufficient" {
+	// The owner comes last, because the request may change something.
+	for _, who := range []string{"viewer", "reviewer", "editor", "owner"} {
+		status, got := request(who, h.shared)
+		if slices.Contains(mayUse[needs], who) {
+			if status >= 300 {
 				t.Errorf("%s as %s: %d %v", pattern, who, status, got)
 			}
+		} else if status != 403 || code(got) != "role_insufficient" {
+			t.Errorf("%s as %s: %d %v", pattern, who, status, got)
 		}
+	}
 
-		// Strangers get the same answer for existing and invented spaces.
-		missing, want := request("stranger", "00000000-0000-7000-8000-000000000000")
-		if missing != 404 || code(want) != "space_not_found" {
-			t.Errorf("%s for an unknown space: %d %v", pattern, missing, want)
+	// Strangers get the same answer for existing and invented spaces.
+	missing, want := request("stranger", "00000000-0000-7000-8000-000000000000")
+	if missing != 404 || code(want) != "space_not_found" {
+		t.Errorf("%s for an unknown space: %d %v", pattern, missing, want)
+	}
+	for _, who := range []string{"stranger", "editor", "reviewer", "viewer"} {
+		if status, got := request(who, h.private); status != missing || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s reveals a private space to %s: %d %v", pattern, who, status, got)
 		}
-		for _, who := range []string{"stranger", "editor", "reviewer", "viewer"} {
-			if status, got := request(who, h.private); status != missing || !reflect.DeepEqual(got, want) {
-				t.Errorf("%s reveals a private space to %s: %d %v", pattern, who, status, got)
-			}
+	}
+	if status, got := request("stranger", h.shared); status != missing || !reflect.DeepEqual(got, want) {
+		t.Errorf("%s reveals a shared space: %d %v", pattern, status, got)
+	}
+	// The owner of both spaces cannot reach content through the wrong one.
+	for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
+		"{rate}": "rate_not_found", "{import}": "import_not_found"} {
+		if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions") && pattern != "POST /api/v1/spaces/{space}/imports") {
+			continue
 		}
-		if status, got := request("stranger", h.shared); status != missing || !reflect.DeepEqual(got, want) {
-			t.Errorf("%s reveals a shared space: %d %v", pattern, status, got)
+		if status, got := request("owner", h.private); status != 404 || code(got) != want {
+			t.Errorf("%s mixes spaces: %d %v", pattern, status, got)
 		}
-		// The owner of both spaces cannot reach content through the wrong one.
-		for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
-			"{rate}": "rate_not_found", "{import}": "import_not_found"} {
-			if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions") && pattern != "POST /api/v1/spaces/{space}/imports") {
-				continue
-			}
-			if status, got := request("owner", h.private); status != 404 || code(got) != want {
-				t.Errorf("%s mixes spaces: %d %v", pattern, status, got)
-			}
-		}
-		signedOut := &client{t: t, handler: h.people["owner"].handler}
-		if status, _, _ := signedOut.do(method, strings.Replace(path, "{space}", h.shared, 1), body); status != 401 {
-			t.Errorf("%s signed out: %d", pattern, status)
-		}
+	}
+	signedOut := &client{t: t, handler: h.people["owner"].handler}
+	if status, _, _ := signedOut.do(method, strings.Replace(path, "{space}", h.shared, 1), body); status != 401 {
+		t.Errorf("%s signed out: %d", pattern, status)
 	}
 }
 

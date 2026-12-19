@@ -766,6 +766,107 @@ async function importStatements(page: Page, home: string, groceries: string, fol
   await openPage(page, "overview");
 }
 
+/** Pays the card: one payment on the statements of two accounts. */
+async function importTransfer(page: Page, folder: string): Promise<void> {
+  const write = (name: string, row: string) => {
+    const path = join(folder, name);
+    writeFileSync(path, `Datum;Text;Betrag;Saldo\n${row}\n`);
+    return path;
+  };
+  const open = async (account: string, file: string) => {
+    await openFromMenu(page, "imports");
+    await chooseFile(page, account, file);
+    await page.waitFor(`${isOpen("columns")} && ${count("#file-rows tr", 3)}`);
+    assert.equal(await page.evaluate(`document.querySelector("#column-form [name=balance]").value`), "3");
+    await page.evaluate(`(() => {
+      document.querySelector("#more-columns").open = true;
+      document.querySelector("#column-form [name=dates]").value = "dmy";
+      document.querySelector("#column-form [name=decimal]").value = ".";
+    })()`);
+    await page.idle();
+    await click(page, "#column-form button[type=submit]");
+    await page.waitFor(
+      `${isOpen("import")} && document.querySelector("#balance-list button")?.checkVisibility()`,
+    );
+  };
+  const settled = `document.querySelectorAll("#balance-list .equal").length === 2`;
+  await openPage(page, "overview");
+  for (const [kind, name] of [
+    ["bank", "Giro"],
+    ["card", "Visa"],
+  ] as const) {
+    await openPage(page, "new-account");
+    await fill(page, "#new-account", { kind, name });
+    await page.waitFor(isOpen("overview"));
+    await page.idle();
+  }
+  await open("Giro", write("bank.csv", "15.05.2020;Card bill;-30.00;70.00"));
+  await arrive(page, "signed_in");
+  // Somebody agrees that this was the balance, and both ends match.
+  await click(page, "#balance-list button");
+  await page.waitFor(settled);
+  await page.idle();
+  await click(page, "#book-import");
+  await page.waitFor(`document.querySelector("#undo-import").checkVisibility()`);
+
+  await open("Visa", write("card.csv", "17.05.2020;Payment received;30.00;0.00"));
+  assert.equal(await page.evaluate(`document.querySelector("#book-import").checkVisibility()`), false);
+  await page.evaluate(`(() => {
+    const select = document.querySelector("#import-rows [name=action]");
+    select.value = [...select.options].find((o) => o.value.startsWith("connect")).value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await page.waitFor(`document.querySelector("#book-import").checkVisibility()`);
+  await page.idle();
+  await click(page, "#balance-list button");
+  await page.waitFor(settled);
+  await arrive(page, "signed_in");
+  await page.idle();
+  await click(page, "#book-import");
+  await page.waitFor(`document.querySelector("#undo-import").checkVisibility()`);
+  await page.waitFor(settled);
+  await click(page, "#import-rows li p a");
+  await page.waitFor(
+    `${isOpen("transaction")} && document.querySelector("#transaction-details").checkVisibility()`,
+  );
+  const details = await page.evaluate<string>(`document.querySelector("#transaction-body").innerText`);
+  assert.ok(details.includes("Giro") && details.includes("Visa"), details);
+
+  // The same by hand: an income becomes a transfer to this account.
+  const form = `document.querySelector("#transaction-form")`;
+  const account = (field: string, name: string) =>
+    page.evaluate<string>(`[...${form}.${field}.options].find((o) => o.text === "${name}").value`);
+  await openPage(page, "overview");
+  await click(page, "#record");
+  await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility()`);
+  await fill(page, "#transaction-form", { kind: "income" });
+  await page.evaluate(`(() => {
+    ${form}.account_id.value = "${await account("account_id", "Visa")}";
+    ${form}.account_id.dispatchEvent(new Event("change", { bubbles: true }));
+    const category = document.querySelector("#parts select");
+    category.value = category.options[1].value;
+    document.querySelector("#parts input").select();
+  })()`);
+  await page.type("7");
+  await click(page, "#transaction-form button[type=submit]");
+  await page.waitFor(`${isOpen("account")} && document.querySelector("#transactions a")`);
+  await page.idle();
+  await click(page, "#transactions a");
+  await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 1)}`);
+  await page.idle();
+  await click(page, "#correct");
+  await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility()`);
+  const offered = `[...document.querySelectorAll("#kind-field input")].filter((e) => e.closest("label").checkVisibility()).map((e) => e.value)`;
+  assert.deepEqual(await page.evaluate(offered), ["income", "transfer"]);
+  await page.evaluate(`document.querySelector("#kind-field [value=transfer]").click()`);
+  await page.idle();
+  assert.equal(await page.evaluate(`${form}.to_account_id.selectedOptions[0].text`), "Visa");
+  assert.match(await page.evaluate<string>(`${form}.amount.value`), /^7/);
+  await page.evaluate(`${form}.account_id.value = "${await account("account_id", "Giro")}"`);
+  await click(page, "#transaction-form button[type=submit]");
+  await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 2)}`);
+}
+
 const look = `(({ theme, scheme }) => theme + " " + scheme)(document.documentElement.dataset)`;
 
 /** Chooses every theme and leaves the page with the last one, in dark. */
@@ -981,6 +1082,7 @@ describe("setup", { concurrency: true }, () => {
       assert.equal(await choice("#settings", "time_zone"), "Europe/Zurich");
       assert.equal(await choice("#settings", "fiscal_year_start_month"), "4");
       assert.equal(await choice("#settings", "locale"), expected.lang);
+      await importTransfer(page, root);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
     });

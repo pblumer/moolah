@@ -117,6 +117,9 @@ type Choice struct {
 	Action        Action `json:"action"`
 	CategoryID    string `json:"category_id"`
 	TransactionID string `json:"transaction_id"` // to connect
+	// TransferAccountID is another own account. The row is then booked as a
+	// transfer and has no category.
+	TransferAccountID string `json:"transfer_account_id"`
 	// For is the situation in which the action was chosen. In another one, for
 	// example when the payment has been booked meanwhile, it does not count.
 	For string `json:"-"`
@@ -155,14 +158,28 @@ type Unconfirmed struct {
 	Change        money.Amount // of the balance of the account
 }
 
+// Counterpart may be the other side of a payment between own accounts: either a
+// transaction that was recorded as an expense or income of the other account,
+// or a row of another draft.
+type Counterpart struct {
+	AccountID     string
+	TransactionID string
+	EntryID       string // its current version
+	Date          string
+	Change        money.Amount // of the balance of the other account
+	Reference     string       // of the payment
+}
+
 // ImportContent is an import with everything it is compared with. The last
-// three are only read for drafts.
+// four are only read for drafts.
 type ImportContent struct {
 	Import
 	Rows        []StatementRow
 	Lines       []Line        // same day or reference as a row
 	Unconfirmed []Unconfirmed // same amount as a row and at most NearDays apart
-	BookedAs    string        // ID of the booked import of the same file
+	// Counterparts have the opposite amount and are at most NearDays apart.
+	Counterparts []Counterpart
+	BookedAs     string // ID of the booked import of the same file
 }
 
 // NearDays is how far a transaction entered by hand can be from the row.
@@ -191,6 +208,8 @@ const (
 	OtherReference    Reason = "other_reference"          // equal except for the reference
 	OtherSource       Reason = "other_source"             // same day and amount in a file that writes other texts
 	MaybeRecorded     Reason = "maybe_recorded"           // a transaction without a line fits
+	OtherAccount      Reason = "other_account"            // an expense or income of another own account has the opposite amount
+	OtherDraft        Reason = "other_draft"              // the same, but only in a draft
 )
 
 // ReviewedRow is a row with its state and what booking will do.
@@ -200,7 +219,20 @@ type ReviewedRow struct {
 	// Match is the transaction of the line that the row was compared with.
 	Match      string
 	Candidates []string // transactions to connect, the closest day first
-	Action     Action   // empty: a person must decide
+	// Counterparts are ordered by how well they fit. A row can be connected to
+	// those with a transaction, too, which then becomes a transfer.
+	Counterparts []Counterpart
+	Action       Action // empty: a person must decide
+}
+
+// counterpart returns the one with this transaction, or nil.
+func (r ReviewedRow) counterpart(transactionID string) *Counterpart {
+	for i, c := range r.Counterparts {
+		if c.TransactionID == transactionID && transactionID != "" {
+			return &r.Counterparts[i]
+		}
+	}
+	return nil
 }
 
 // situation is what a choice refers to.
@@ -215,6 +247,8 @@ type Review struct {
 	Rows     []ReviewedRow
 	// Token changes with everything that a person sees in a review.
 	Token string
+	// dates has the days of the transactions that rows can be connected to.
+	dates map[string]Date
 }
 
 // ImportInput is a file for an account.
@@ -393,7 +427,10 @@ func (s *Service) CurrentTransactions(ctx context.Context, scope space.Scope, id
 // review compares the rows with what is in the ledger. It only looks at its
 // input, so that booking can repeat it inside of the transaction.
 func (c ImportContent) review() Review {
-	out := Review{Import: c.Import, BookedAs: c.BookedAs}
+	out := Review{Import: c.Import, BookedAs: c.BookedAs, dates: map[string]Date{}}
+	for _, u := range c.Unconfirmed {
+		out.dates[u.TransactionID] = u.Date
+	}
 	for _, r := range c.Rows {
 		out.Rows = append(out.Rows, ReviewedRow{StatementRow: r})
 	}
@@ -533,14 +570,40 @@ func (c ImportContent) compare(rows []ReviewedRow) {
 		for _, u := range near[:min(len(near), maxCandidatesOfRow)] {
 			r.Candidates = append(r.Candidates, u.TransactionID)
 		}
+		r.Counterparts = c.counterparts(r.StatementRow)
 		switch {
 		case r.State != "":
 		case len(near) > 0:
 			r.State, r.Reason = RowUncertain, MaybeRecorded
+		case len(r.Counterparts) > 0:
+			r.State, r.Reason = RowUncertain, OtherDraft
+			if slices.ContainsFunc(r.Counterparts, func(o Counterpart) bool { return o.TransactionID != "" }) {
+				r.Reason = OtherAccount
+			}
 		default:
 			r.State = RowNew
 		}
 	}
+}
+
+// counterparts returns those that fit: an equal reference first, then the
+// closest day.
+func (c ImportContent) counterparts(r StatementRow) []Counterpart {
+	var out []Counterpart
+	for _, other := range c.Counterparts {
+		if other.Change == r.Amount.Neg() && daysApart(other.Date, r.Booked) <= NearDays {
+			out = append(out, other)
+		}
+	}
+	rank := func(o Counterpart) int {
+		days := daysApart(o.Date, r.Booked)
+		if o.Reference == "" || o.Reference != r.PaymentReference {
+			days += 2 * NearDays
+		}
+		return days
+	}
+	slices.SortStableFunc(out, func(a, b Counterpart) int { return rank(a) - rank(b) })
+	return out[:min(len(out), maxCandidatesOfRow)]
 }
 
 func daysApart(a, b string) int {
@@ -564,13 +627,18 @@ func (r *ReviewedRow) decide(connected map[string]bool) {
 			r.Action = r.Choice.Action
 			return
 		}
-		if id := r.Choice.TransactionID; slices.Contains(r.Candidates, id) && !connected[id] {
+		if id := r.Choice.TransactionID; (slices.Contains(r.Candidates, id) || r.counterpart(id) != nil) && !connected[id] {
 			r.Action, connected[id] = ConnectRow, true
 		}
 		return
 	}
 	switch r.State {
 	case RowNew:
+		// Somebody decided something else when there was a doubt. Booking it
+		// as an expense now could be wrong, so ask again.
+		if r.Choice.Action != "" {
+			return
+		}
 		r.Action = BookRow
 	case RowPresent:
 		r.Action = SkipRow
@@ -582,7 +650,11 @@ func (r Review) token() string {
 	e := json.NewEncoder(h)
 	_ = e.Encode([]any{r.ID, r.Version, r.BookedAs}) // a hash cannot fail
 	for _, row := range r.Rows {
-		_ = e.Encode([]any{row.Number, row.situation(), row.Candidates, row.Action, row.Choice.CategoryID, row.Choice.TransactionID})
+		_ = e.Encode([]any{row.Number, row.situation(), row.Candidates, row.Action, row.Choice.CategoryID, row.Choice.TransactionID,
+			row.Choice.TransferAccountID})
+		for _, c := range row.Counterparts {
+			_ = e.Encode([]any{c.AccountID, c.TransactionID, c.EntryID, c.Date})
+		}
 	}
 	return hex.EncodeToString(h.Sum(nil)[:16])
 }
@@ -615,8 +687,10 @@ func (s *Service) ChooseRows(ctx context.Context, scope space.Scope, id, token s
 	if err != nil {
 		return Review{}, err
 	}
-	categories := map[string]Type{}
+	categories, own, currencies := map[string]Type{}, map[string]bool{}, map[string]string{}
 	for _, a := range accounts {
+		currencies[a.ID] = a.Currency
+		own[a.ID] = a.holdsMoney() && !a.Closed && a.ID != review.AccountID
 		if a.Kind == Category {
 			categories[a.ID] = a.Type
 		}
@@ -628,6 +702,7 @@ func (s *Service) ChooseRows(ctx context.Context, scope space.Scope, id, token s
 		}
 		seen[c.Number] = true
 		row := review.Rows[c.Number-1]
+		to := c.TransferAccountID
 		kind := Expense
 		if row.Amount.Sign() > 0 {
 			kind = Income
@@ -636,12 +711,13 @@ func (s *Service) ChooseRows(ctx context.Context, scope space.Scope, id, token s
 		switch {
 		case c.CategoryID != "" && !known:
 			return Review{}, ErrAccount
-		case row.State == RowFaulty && c.Action != "" && c.Action != SkipRow,
+		case to != "" && (c.Action != BookRow || c.CategoryID != "" || !own[to] || currencies[to] != row.Amount.Currency()),
+			row.State == RowFaulty && c.Action != "" && c.Action != SkipRow,
 			row.State == RowFaulty && c.CategoryID != "",
 			c.CategoryID != "" && categories[c.CategoryID] != kind,
 			!slices.Contains([]Action{"", BookRow, SkipRow, ConnectRow}, c.Action),
 			(c.Action == ConnectRow) != (c.TransactionID != ""),
-			c.Action == ConnectRow && !slices.Contains(row.Candidates, c.TransactionID):
+			c.Action == ConnectRow && !slices.Contains(row.Candidates, c.TransactionID) && row.counterpart(c.TransactionID) == nil:
 			return Review{}, ErrChoice
 		}
 		if c.Action != "" {
@@ -678,6 +754,9 @@ type BookedRow struct {
 	State         RowState
 	Entry         *Entry
 	TransactionID string
+	// Merge turns the current version of the transaction into a transfer. It
+	// returns the reversal and the new version.
+	Merge func(Entry) (reversal, transfer Entry)
 }
 
 var uncategorized = map[string]string{"en": "Not categorized", "de": "Nicht kategorisiert"}
@@ -723,12 +802,23 @@ func (s *Service) booking(scope space.Scope, review Review, accounts []Account, 
 			return Booking{}, ErrUndecided
 		case ConnectRow:
 			booked.TransactionID = r.Choice.TransactionID
+			if r.counterpart(booked.TransactionID) != nil {
+				booked.Merge = func(old Entry) (Entry, Entry) {
+					// It keeps its day: that is what the other account shows.
+					e := transfer(review.AccountID, old.Postings[0].AccountID, r.Amount)
+					e.Date, e.TransactionID = old.Date, old.TransactionID
+					return s.stamp(scope, old.opposite()), s.stamp(scope, e)
+				}
+			}
 		case BookRow:
 			kind, t := Spending, Expense
 			if r.Amount.Sign() > 0 {
 				kind, t = Earning, Income
 			}
 			category := r.Choice.CategoryID
+			if r.Choice.TransferAccountID != "" {
+				kind, category = Transfer, r.Choice.TransferAccountID
+			}
 			if category == "" {
 				if category = collect[t]; category == "" {
 					name, ok := uncategorized[locale]
@@ -752,12 +842,26 @@ func (s *Service) booking(scope space.Scope, review Review, accounts []Account, 
 	return out, nil
 }
 
-// bookedEntry turns a row into an expense or income. The text goes into the
-// note, so that it can be found; the row keeps it in any case.
-func bookedEntry(r StatementRow, accountID string, kind EntryKind, categoryID string) (Entry, error) {
-	e := Entry{Kind: kind, Draft: Draft{Date: Date(r.Booked),
-		Postings: []Posting{{accountID, r.Amount}, {categoryID, r.Amount.Neg()}}}}
-	if o := r.Original; o.Currency() != "" && o.Currency() != r.Amount.Currency() {
+// transfer has the account that money leaves first. change is that of the own
+// account.
+func transfer(own, other string, change money.Amount) Entry {
+	postings := []Posting{{own, change}, {other, change.Neg()}}
+	if change.Sign() > 0 {
+		slices.Reverse(postings)
+	}
+	return Entry{Kind: Transfer, Draft: Draft{Postings: postings}}
+}
+
+// bookedEntry turns a row into an expense, an income or a transfer; other is
+// the category or the other account. The text goes into the note, so that it
+// can be found; the row keeps it in any case.
+func bookedEntry(r StatementRow, accountID string, kind EntryKind, other string) (Entry, error) {
+	e := Entry{Kind: kind, Draft: Draft{Postings: []Posting{{accountID, r.Amount}, {other, r.Amount.Neg()}}}}
+	if kind == Transfer {
+		e = transfer(accountID, other, r.Amount)
+	}
+	e.Date = Date(r.Booked)
+	if o := r.Original; kind != Transfer && o.Currency() != "" && o.Currency() != r.Amount.Currency() {
 		if o.Sign() < 0 {
 			o = o.Neg()
 		}
@@ -778,7 +882,8 @@ func bookedEntry(r StatementRow, accountID string, kind EntryKind, categoryID st
 }
 
 // UndoImport reverses the transactions of an import and releases its lines.
-// Transactions that existed before stay. If one was changed since, nothing
+// Transactions that existed before stay; those that the import turned into
+// transfers are again what they were. If one was changed since, nothing
 // happens and the result is an UndoError.
 func (s *Service) UndoImport(ctx context.Context, scope space.Scope, operation, id string) (Review, error) {
 	if !scope.Can(space.Post) {
@@ -788,7 +893,9 @@ func (s *Service) UndoImport(ctx context.Context, scope space.Scope, operation, 
 	if err != nil {
 		return Review{}, err
 	}
-	err = s.store.UndoImport(ctx, scope, op, id, func(e Entry) Entry { return s.stamp(scope, e.opposite()) })
+	err = s.store.UndoImport(ctx, scope, op, id, func(e Entry) Entry { return s.stamp(scope, e.opposite()) }, func(e Entry) Entry {
+		return s.stamp(scope, Entry{Kind: e.Kind, TransactionID: e.TransactionID, Draft: e.Draft})
+	})
 	if err != nil {
 		return Review{}, err
 	}

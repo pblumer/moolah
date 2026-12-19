@@ -80,7 +80,8 @@ func (s *Store) Post(ctx context.Context, scope space.Scope, op ledger.Operation
 func checkRules(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Entry) error {
 	var broken bool
 	switch e.Kind {
-	case ledger.Spending, ledger.Refund:
+	// A transfer can have been an expense before; then it must have no refunds.
+	case ledger.Spending, ledger.Refund, ledger.Transfer:
 		expense := e.TransactionID
 		if e.Kind == ledger.Refund {
 			expense = e.Refunds

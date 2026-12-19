@@ -1,6 +1,6 @@
 # Statement import and categorization
 
-Status: design and validation plan. Since M2.4, CAMT.053 and CSV files can be read, reviewed, booked and undone as decided in [ADR-0011](../adr/0011-statement-import.md). Actual provider layouts require representative test files; no provider is verified yet.
+Status: design and validation plan. Since M2.5, CAMT.053 and CSV files can be read, reviewed, booked, undone and compared with the balances of the bank as decided in [ADR-0011](../adr/0011-statement-import.md). Actual provider layouts require representative test files; no provider is verified yet.
 
 ## Initial formats and provider priorities
 

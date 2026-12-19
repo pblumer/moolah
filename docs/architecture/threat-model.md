@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M2.4 (2026-12-19). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M2.5 (2026-12-19). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -37,6 +37,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | A malicious or damaged statement file | Limits for size, rows, columns, fields, depth and elements; no document types, entities or external references; invisible and control characters removed; unclear dates, numbers and directions are reported | `TestRefusedXML`, `TestRefusedCSV`, `TestInference`, `FuzzCAMT`, `FuzzCSV` | Texts are shown as text only, also in lists of choices (browser test with markup and instructions). They can still mislead a person |
 | An upload misuses the program | The file is part of a JSON request, so session, role, origin and content type are checked before anything is read; one file at a time, at most 20 MB; other routes keep their limit of 16 KB | `TestRefusedUploads`, route test | A signed-in person can fill the disk with drafts |
 | An import counts payments twice or hides some | Drafts count nowhere; every row has a state and a decision; booking compares again inside of its transaction and refuses if anything changed; everything is booked or nothing; one line per account and transaction | `TestDuplicates`, `TestRandomOverlaps`, `TestSimultaneousImports`, `TestKillDuringImport`, `TestImportTriggers` | Files without references that begin or end in the middle of a day, see ADR-0011. Not tried with real statements |
+| A payment between own accounts counts as an expense, or two different payments become one | Only suggested, within the space; a person decides; the former version stays visible and comes back with undo; differences to the bank are shown, never balanced | `TestMonthsInAnyOrder`, `TestMerge`, `TestCounterparts`, `TestReconcile`, `TestTransferTriggers` | A person can confirm a wrong suggestion. Other currencies are not recognized |
 | A reviewer books something | The role may only prepare imports; checked by route and use case | Route test, `TestRefusedImports` | - |
 | Statement texts leak | They are only in the rows and notes of the space, never in errors, logs or the audit trail | `TestImport`, `TestRefusedUploads`, `TestImportTriggers` | Discarded drafts remain in earlier backups. The text of a booked row cannot be removed |
 | Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |

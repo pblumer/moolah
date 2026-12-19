@@ -5,11 +5,13 @@ import {
   type Account,
   ApiError,
   api,
+  type BalanceComparison,
   type FileColumns,
   type FilePart,
   type Import,
   type ImportReview,
   type ImportRow,
+  type Reconciliation,
   type RowAction,
   type RowChoice,
   type RowResult,
@@ -365,6 +367,7 @@ function save(target: Opened): Promise<void> {
         }
         if (target === opened) describeImport(target);
       }
+      if (target === opened) await showBalances(target);
     } finally {
       target.saving = undefined;
     }
@@ -442,19 +445,120 @@ function describeImport({ review, names }: Opened): void {
   render();
 }
 
+// Comparing with the balances of the bank
+
+const balances = find<HTMLElement>("#import-balances");
+const balanceList = find<HTMLElement>("#balance-list");
+let comparing = 0;
+
+async function showBalances(target: Opened): Promise<void> {
+  comparing++;
+  const mine = comparing;
+  const periods = await api.reconcile(target.space, target.review.id);
+  if (target !== opened || mine !== comparing) return;
+  balances.hidden = periods.length === 0;
+  find<HTMLElement>("#balance-draft").hidden = target.review.state !== "draft";
+  balanceList.replaceChildren(...periods.flatMap((one) => describeBalances(target, one)));
+  render();
+}
+
+function describeBalances(target: Opened, one: Reconciliation): HTMLElement[] {
+  const { names, review } = target;
+  const currency = names.accounts.get(review.account_id)?.currency ?? "";
+  // No line break after the sign
+  const shown = (amount: string) => money(amount, currency).replace("-", "-\u2060");
+  const out: HTMLElement[] = [];
+  const compare = (key: string, date: string, balance?: BalanceComparison) => {
+    if (!balance) return;
+    const equal = !/[1-9]/.test(balance.difference);
+    const line = phrase("p", equal ? `balance.${key}_equal` : `balance.${key}_differs`, {
+      date: day(date),
+      bank: shown(balance.bank),
+      ledger: shown(balance.ledger),
+      difference: shown(balance.difference),
+    });
+    line.className = equal ? "equal" : "notice";
+    out.push(line);
+  };
+  compare("opening", one.from, one.opening);
+  const suggested = one.suggested_opening;
+  if (suggested && mayPost(currentSpace())) {
+    const { replaces } = suggested;
+    const zero = !/[1-9]/.test(suggested.amount);
+    const key = !replaces
+      ? "balance.record_opening"
+      : zero
+        ? "balance.delete_opening"
+        : "balance.move_opening";
+    const button = phrase("button", key, {
+      date: day(suggested.date),
+      amount: shown(suggested.amount),
+    }) as HTMLButtonElement;
+    button.type = "button";
+    button.className = "secondary";
+    const operation = crypto.randomUUID();
+    button.addEventListener(
+      "click",
+      () =>
+        void run(async () => {
+          const content = {
+            operation,
+            kind: "opening" as const,
+            date: suggested.date,
+            account_id: review.account_id,
+            to_account_id: "",
+            amount: suggested.amount,
+            parts: [],
+            refunds: "",
+          };
+          if (replaces && zero) await api.deleteTransaction(target.space, replaces, operation);
+          else if (replaces) await api.correct(target.space, replaces, content);
+          else await api.record(target.space, content);
+          if (target === opened) await showBalances(target);
+          showSaved("settings.saved");
+        }),
+    );
+    out.push(button);
+  }
+  if (one.later_opening) out.push(phrase("p", "balance.gap", { date: day(one.later_opening.date) }));
+  compare("closing", one.to, one.closing);
+  const differs = /[1-9]/.test(one.closing?.difference ?? "");
+  if (differs && one.left_out > 0) out.push(phrase("p", "balance.left_out", { count: one.left_out }));
+  for (const [key, changes] of [
+    ["balance.unconfirmed", one.unconfirmed],
+    ["balance.changed", one.changed],
+  ] as const) {
+    if (changes.length === 0) continue;
+    const entries = document.createElement("ul");
+    entries.append(
+      ...changes.map(({ transaction, change }) => {
+        const entry = document.createElement("li");
+        const link = text("a", aboutTransaction(names, transaction)) as HTMLAnchorElement;
+        link.href = `#/transaction/${transaction.id}`;
+        entry.append(link, ` (${shown(change)})`);
+        return entry;
+      }),
+    );
+    out.push(phrase("p", key), entries);
+  }
+  return out;
+}
+
 /** An existing transaction in a few words, with a link. */
-function known(names: Names, key: string, one: Transaction): HTMLElement {
+function known(names: Names, key: string, one: Transaction, values = {}): HTMLElement {
   const entry = text("p", "", "hint");
   const link = document.createElement("a");
   link.href = `#/transaction/${one.id}`;
   link.textContent = aboutTransaction(names, one);
-  entry.append(phrase("span", key), " ", link);
+  entry.append(phrase("span", key, values), " ", link);
   return entry;
 }
 
 function aboutTransaction(names: Names, one: Transaction): string {
-  const categories = one.parts.map((part) => categoryName(names, part.category_id)).join(", ");
-  return [day(one.date), categories, labelLine(one.labels)?.textContent].filter(Boolean).join(" · ");
+  const about = one.to_account_id
+    ? `${accountName(names, one.account_id)} → ${accountName(names, one.to_account_id)}`
+    : one.parts.map((part) => categoryName(names, part.category_id)).join(", ");
+  return [day(one.date), about, labelLine(one.labels)?.textContent].filter(Boolean).join(" · ");
 }
 
 function showRow({ names, review }: Opened, row: ImportRow): HTMLLIElement {
@@ -483,6 +587,16 @@ function showRow({ names, review }: Opened, row: ImportRow): HTMLLIElement {
   if (row.match) entry.append(known(names, "row.match", row.match));
   if (review.state === "draft")
     for (const one of row.candidates) entry.append(known(names, "row.candidate", one));
+  if (review.state === "draft")
+    for (const { account_id, date, transaction } of row.counterparts) {
+      const account = accountName(names, account_id);
+      if (transaction) entry.append(known(names, "row.counterpart", transaction, { account }));
+      else {
+        const line = text("p", "", "hint");
+        line.append(phrase("span", "row.counterpart_draft", { account, date: day(date) }));
+        entry.append(line);
+      }
+    }
 
   if (mayChange() && row.state !== "faulty") entry.append(decide(names, row));
   else if (review.state !== "draft") {
@@ -497,6 +611,17 @@ function showRow({ names, review }: Opened, row: ImportRow): HTMLLIElement {
     if (line.hasChildNodes()) entry.append(line);
   }
   return entry;
+}
+
+/** Accounts from or to which the row can be a transfer, the likely ones first. */
+function transferAccounts(names: Names, row: ImportRow): Account[] {
+  const likely = new Set(row.counterparts.map(({ account_id }) => account_id));
+  return [...names.accounts.values()]
+    .filter(
+      ({ id, currency, closed }) =>
+        id !== opened?.review.account_id && currency === row.amount?.currency && !closed,
+    )
+    .toSorted((a, b) => Number(likely.has(b.id)) - Number(likely.has(a.id)));
 }
 
 /** The fields to decide about a row. */
@@ -522,8 +647,26 @@ function decide(names: Names, row: ImportRow): HTMLElement {
     ...row.candidates.map((one) =>
       option("import.connect_row", `connect ${one.id}`, { transaction: aboutTransaction(names, one) }),
     ),
+    ...row.counterparts.flatMap(({ account_id, transaction }) =>
+      transaction
+        ? option("import.merge_row", `connect ${transaction.id}`, {
+            account: accountName(names, account_id),
+            transaction: aboutTransaction(names, transaction),
+          })
+        : [],
+    ),
+    ...transferAccounts(names, row).map(({ id, name }) =>
+      option(
+        row.amount?.amount.startsWith("-") ? "import.transfer_to" : "import.transfer_from",
+        `book ${id}`,
+        {
+          account: name,
+        },
+      ),
+    ),
   );
-  action.value = row.action === "connect" ? `connect ${row.connect_id}` : row.action;
+  const target = row.action === "connect" ? row.connect_id : row.transfer_account_id;
+  action.value = [row.action, target].filter(Boolean).join(" ");
 
   const category = document.createElement("select");
   category.name = "category";
@@ -544,12 +687,14 @@ function decide(names: Names, row: ImportRow): HTMLElement {
     const target = opened;
     if (!target) return;
     describe();
-    const [chosen = "", transaction_id = ""] = action.value.split(" ");
+    const [chosen = "", other = ""] = action.value.split(" ");
+    const transfer = chosen === "book" && other !== "";
     target.waiting.set(row.number, {
       number: row.number,
       action: (action.value === suggested ? "" : chosen) as RowAction,
-      category_id: category.value,
-      transaction_id,
+      category_id: transfer ? "" : category.value,
+      transaction_id: chosen === "connect" ? other : "",
+      transfer_account_id: transfer ? other : "",
     });
     // Two rows cannot have the same transaction, so a choice can end another one.
     const connecting = row.action === "connect" || chosen === "connect";
@@ -599,7 +744,7 @@ async function show(id: string, count = 0): Promise<void> {
     operation: crypto.randomUUID(),
   };
   describeImport(opened);
-  await showRows(opened, count);
+  await Promise.all([showRows(opened, count), showBalances(opened)]);
   body.hidden = false;
 }
 
@@ -611,6 +756,8 @@ function forgetImport(): void {
   for (const selector of ["#import-account", "#import-about", "#import-sums", "#import-notes"])
     find<HTMLElement>(selector).replaceChildren();
   rowList.replaceChildren();
+  balanceList.replaceChildren();
+  balances.hidden = true;
   changedSince.replaceChildren();
 }
 

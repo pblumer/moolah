@@ -231,6 +231,17 @@ func measureImport(t *testing.T, b book, account string) {
 		b.commit(t, r)
 		booking := time.Since(start)
 		start = time.Now()
+		if got := b.reconcile(t, r.ID); len(got) != 0 {
+			t.Error(got)
+		}
+		if _, err := b.store.Flow(t.Context(), b.scope, account, "2024-01-01", "2025-12-30"); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%d rows: comparing balances %v", c.rows, time.Since(start).Round(time.Millisecond))
+		if time.Since(start) > 5*time.Second {
+			t.Errorf("comparing %d rows takes too long", c.rows)
+		}
+		start = time.Now()
 		if _, err := b.UndoImport(t.Context(), b.scope, uuid.New().String(), r.ID); err != nil {
 			t.Fatal(err)
 		}
