@@ -101,7 +101,7 @@ See the [test data policy](../testdata/README.md).
 
 ## Structure reports
 
-Parsers need the layout of real statements, but real statements must not be shared. `moolah structure --input FILE --output report.txt` runs locally, needs no data directory and sends nothing. It reads CSV and XML files up to 20 MB; PDF follows in M2.7.
+Parsers need the layout of real statements, but real statements must not be shared. `moolah structure --input FILE --output report.txt` runs locally, needs no data directory and sends nothing. It reads CSV and XML files up to 20 MB; PDF follows as decided in [ADR-0012](adr/0012-pdf-text.md).
 
 Letters become `x`, digits `9`. Only words of the list in `internal/structure/mask.go` (column titles, currencies) and names and codes of ISO 20022 stay readable. Still visible are the number of rows, the number of digits up to four, punctuation, and which currencies occur. Read the report before you pass it on. If a column title was masked, name it separately. Never commit a report; write synthetic fixtures with the same structure.
 

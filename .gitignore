@@ -20,3 +20,7 @@
 *.xml
 *.xlsx
 !/testdata/**
+
+# Invented files of the PDF spike
+!/spikes/0012-pdf/testdata/**
+/spikes/0012-pdf/bin/
