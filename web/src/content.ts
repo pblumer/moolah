@@ -4,7 +4,7 @@ import { formatAmount, formatDecimal, regional } from "./amount.ts";
 import { ApiError } from "./api.ts";
 import { find } from "./page.ts";
 import { visit } from "./pages.ts";
-import { currentSpace, mayPost } from "./spaces.ts";
+import { currentSpace, mayPost, mayPrepare } from "./spaces.ts";
 
 export function field<T extends HTMLElement = HTMLSelectElement>(form: HTMLFormElement, name: string): T {
   return form.elements.namedItem(name) as unknown as T;
@@ -79,10 +79,13 @@ export function spaceId(): string {
   return space.id;
 }
 
-/** Only owners and editors can change something. */
+/** Only owners and editors can change something; reviewers can prepare imports, too. */
 export function allowChanges(): void {
-  const allowed = mayPost(currentSpace());
-  for (const element of document.querySelectorAll<HTMLElement>("[data-change]")) element.hidden = !allowed;
+  for (const [selector, allowed] of [
+    ["[data-change]", mayPost(currentSpace())],
+    ["[data-prepare]", mayPrepare(currentSpace())],
+  ] as const)
+    for (const element of document.querySelectorAll<HTMLElement>(selector)) element.hidden = !allowed;
 }
 
 export function item(path: string, name: string): HTMLLIElement {

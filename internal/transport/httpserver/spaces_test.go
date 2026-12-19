@@ -109,6 +109,7 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/transactions/{transaction}/unlinking": `{"operation":"{operation}","version":"{movement}"}`,
 	"GET /api/v1/spaces/{space}/imports":                               "",
 	"POST /api/v1/spaces/{space}/imports":                              statementFile,
+	"POST /api/v1/spaces/{space}/imports/columns":                      `{"file":"YTtiCg==","separator":""}`,
 	"GET /api/v1/spaces/{space}/imports/{import}":                      "",
 	"GET /api/v1/spaces/{space}/imports/{import}/rows":                 "",
 	"PUT /api/v1/spaces/{space}/imports/{import}/rows":                 `{"review":"{review}","rows":[{"number":1,"action":"","category_id":"{category}"}]}`,

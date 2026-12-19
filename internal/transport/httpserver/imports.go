@@ -49,11 +49,11 @@ type importView struct {
 type importReviewView struct {
 	importView
 	// BookedAs is an import with the same file that counts already.
-	BookedAs string `json:"booked_as,omitempty"`
-	Review   string `json:"review,omitempty"` // only of drafts
-	// Counts by state, and by what booking does or did.
-	States  map[ledger.RowState]int `json:"states"`
-	Actions map[string]int          `json:"actions"`
+	BookedAs string                  `json:"booked_as,omitempty"`
+	Review   string                  `json:"review,omitempty"` // only of drafts
+	States   map[ledger.RowState]int `json:"states"`
+	// Results counts every row once, by what booking does or did with it.
+	Results map[string]int `json:"results"`
 }
 
 type importRowView struct {
@@ -101,16 +101,24 @@ func (a *api) replyImport(w http.ResponseWriter, status int, r ledger.Review, er
 		return
 	}
 	out := importReviewView{importView: viewImport(r.Import), BookedAs: r.BookedAs, Review: r.Token,
-		States: map[ledger.RowState]int{}, Actions: map[string]int{}}
+		States: map[ledger.RowState]int{}, Results: map[string]int{}}
 	for _, row := range r.Rows {
 		out.States[row.State]++
-		action := string(row.Action)
-		if action == "" {
-			action = "undecided"
-		}
-		out.Actions[action]++
+		out.Results[rowResult(row)]++
 	}
 	reply(w, status, out)
+}
+
+// rowResult tells rows that a person left out from those that are not booked
+// for another reason.
+func rowResult(r ledger.ReviewedRow) string {
+	switch {
+	case r.Action == "":
+		return "undecided"
+	case r.Action == ledger.SkipRow && (r.State == ledger.RowPresent || r.State == ledger.RowFaulty):
+		return string(r.State)
+	}
+	return string(r.Action)
 }
 
 func (a *api) listImports(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
@@ -126,15 +134,49 @@ func (a *api) listImports(w http.ResponseWriter, r *http.Request, c caller, scop
 	reply(w, http.StatusOK, out)
 }
 
+// upload waits until there is room for a file. Without room, done is nil.
+func (a *api) upload(r *http.Request) (done func()) {
+	select {
+	case a.uploads <- struct{}{}:
+		return func() { <-a.uploads }
+	case <-r.Context().Done():
+		return nil
+	}
+}
+
+// previewColumns shows the first rows of a text file and keeps nothing.
+func (a *api) previewColumns(w http.ResponseWriter, r *http.Request, _ caller, _ space.Scope) {
+	done := a.upload(r)
+	if done == nil {
+		return
+	}
+	defer done()
+	var in struct {
+		File      []byte `json:"file"`
+		Separator string `json:"separator"`
+	}
+	if !a.readUpTo(w, r, &in, maxUploadBytes) {
+		return
+	}
+	separator, rows, err := importer.Preview(r.Context(), in.File, in.Separator)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	reply(w, http.StatusOK, struct {
+		Separator string          `json:"separator"`
+		Rows      []importer.Line `json:"rows"`
+	}{separator, rows})
+}
+
 // prepareImport takes the file inside of JSON, so that the checks of all other
 // requests apply to it, too.
 func (a *api) prepareImport(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
-	select {
-	case a.uploads <- struct{}{}:
-		defer func() { <-a.uploads }()
-	case <-r.Context().Done():
+	done := a.upload(r)
+	if done == nil {
 		return
 	}
+	defer done()
 	var in struct {
 		Operation string `json:"operation"`
 		ledger.ImportInput

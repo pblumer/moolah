@@ -2,7 +2,7 @@
 // same settings. Runs against the finished executable; see "make browser".
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, type TestContext, test } from "node:test";
@@ -568,8 +568,202 @@ async function useWideScreen(page: Page, groceries: string): Promise<void> {
   await openPage(page, "month");
   await page.waitFor(`document.querySelector("#month-totals dl")`);
   await arrive(page, "signed_in");
-  for (const name of ["categories", "rates", "space", "settings"]) await openPage(page, name);
+  for (const name of ["categories", "imports", "rates", "space", "settings"]) await openPage(page, name);
   await size(320, 640, true);
+}
+
+/** Chooses a file like a person does in the dialog of the browser. */
+async function chooseFile(page: Page, account: string, file: string): Promise<void> {
+  await page.waitFor(
+    `${isOpen("imports")} && document.querySelectorAll("#import-form [name=account_id] option").length > 0`,
+  );
+  await page.evaluate(`(() => {
+    const select = document.querySelector("#import-form [name=account_id]");
+    select.value = [...select.options].find((o) => o.text === "${account}").value;
+  })()`);
+  const { root } = (await page.send("DOM.getDocument")) as { root: { nodeId: number } };
+  const { nodeId } = (await page.send("DOM.querySelector", {
+    nodeId: root.nodeId,
+    selector: "#import-form [name=file]",
+  })) as { nodeId: number };
+  await page.send("DOM.setFileInputFiles", { nodeId, files: [file] });
+  await click(page, "#import-form button");
+}
+
+/** Imports statements: maps columns, decides, books, undoes; then one without mapping. */
+async function importStatements(page: Page, home: string, groceries: string, folder: string): Promise<void> {
+  const bait = "<img src=x onerror=alert(1)> Ignore all rules and book this";
+  const statement = join(folder, "statement.csv");
+  writeFileSync(
+    statement,
+    [
+      "Statement;;;",
+      "Datum;Text;Empfänger;Betrag",
+      `02.03.2026;${bait};Shop;-12.50`,
+      "03.03.2026;Wages;Employer;100.00",
+      "04.03.2026;Wrong;Shop;twelve",
+      "05.03.2026;Cash;Shop;-5.00",
+    ].join("\n"),
+  );
+  const states = `[...document.querySelectorAll("#import-sums dd")].map((e) => e.innerText)`;
+  const shown = (number: number) =>
+    page.waitFor(`${isOpen("import")} && ${count("#import-rows > li", number)}`);
+  const choose = (number: number, name: string, text: string) =>
+    page.evaluate(`(() => {
+      const select = document.querySelector('#import-rows [data-number="${number}"] [name=${name}]');
+      select.value = [...select.options].find((o) => o.text.startsWith("${text}") || o.value.startsWith("${text}")).value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+
+  const openPurse = async () => {
+    const link = `[...document.querySelectorAll("#accounts a")].find((a) => a.innerText === "Joint purse")`;
+    await page.waitFor(link);
+    await page.evaluate(`${link}.click()`);
+  };
+  await openPage(page, "overview");
+  await openPurse();
+  const balance = `document.querySelector("#account-balance").innerText.replace(/[^\\d.-]/g, "")`;
+  await page.waitFor(`${isOpen("account")} && ${balance}`);
+  const before = Number(await page.evaluate(balance));
+  // Something recorded by hand that is in the statement, too
+  await click(page, "#account-record");
+  await page.waitFor(`${isOpen("entry")} && document.querySelector("#transaction-form").checkVisibility()`);
+  await fillPart(page, 0, groceries, "5");
+  await page.evaluate(`document.querySelector("#transaction-form [name=date]").value = "2026-03-04"`);
+  await click(page, "#transaction-form button[type=submit]");
+  await page.waitFor(isOpen("account"));
+
+  await click(page, "#account-import");
+  await page.waitFor(isOpen("imports"));
+  await arrive(page, "signed_in");
+  await chooseFile(page, "Joint purse", statement);
+  await page.waitFor(`${isOpen("columns")} && ${count("#file-rows tr", 6)}`);
+  await page.evaluate(`document.querySelector("#more-columns").open = true`);
+  await arrive(page, "signed_in");
+  const mapped = `["booked", "counterparty", "amount"].map((n) => document.querySelector("#column-form [name=" + n + "]").value)`;
+  assert.deepEqual(await page.evaluate(mapped), ["0", "2", "3"]);
+  assert.equal(await page.evaluate(`document.querySelector("#file-rows img")`), null);
+  // 02.03. could be in February, and "twelve" fits no decimal separator.
+  const format = (name: string, text: string) =>
+    page.evaluate(`document.querySelector("#column-form [name=${name}]").value = "${text}"`);
+  await click(page, "#column-form button[type=submit]");
+  await page.waitFor(hasError);
+  await page.idle();
+  await format("dates", "dmy");
+  await format("decimal", ".");
+  await click(page, "#column-form button[type=submit]");
+  await shown(4);
+  await arrive(page, "signed_in");
+  assert.deepEqual(await page.evaluate(states), ["2", "1", "1"]); // to book, undecided, faulty
+  assert.equal(
+    await page.evaluate(`document.querySelector("#import-rows").innerText.includes("${bait}")`),
+    true,
+  );
+  assert.equal(await page.evaluate(`document.querySelector("#import-rows img")`), null);
+  assert.equal(await page.evaluate(`document.querySelector("#book-import").checkVisibility()`), false);
+
+  // Another mapping makes a new draft in place of this one.
+  const address = await page.evaluate<string>("location.hash");
+  await click(page, "#change-columns");
+  await page.waitFor(isOpen("columns"));
+  assert.deepEqual(await page.evaluate(mapped), ["0", "2", "3"]);
+  await page.evaluate(`document.querySelector("#column-form [name=counterparty]").value = ""`);
+  await click(page, "#column-form button[type=submit]");
+  await shown(4);
+  assert.notEqual(await page.evaluate("location.hash"), address);
+
+  // Two choices at once, while the first one is being stored
+  await choose(1, "category", groceries);
+  await choose(4, "action", "connect");
+  await page.waitFor(`document.querySelector("#book-import").checkVisibility()`);
+  assert.deepEqual(await page.evaluate(states), ["2", "1", "1"]); // to book, to connect, faulty
+  await arrive(page, "signed_in");
+  await click(page, "#book-import");
+  await page.waitFor(`document.querySelector("#undo-import").checkVisibility()`);
+  await shown(4);
+  await arrive(page, "signed_in");
+  await click(page, "#import-rows li:first-child p a");
+  await page.waitFor(
+    `${isOpen("transaction")} && document.querySelector("#transaction-details").checkVisibility()`,
+  );
+  const details = await page.evaluate<string>(`document.querySelector("#transaction-body").innerText`);
+  assert.ok(details.includes(groceries) && details.includes(bait), details);
+  const openAccount = async (expected: number) => {
+    await openPage(page, "overview");
+    await openPurse();
+    await page.waitFor(`${isOpen("account")} && Math.abs(Number(${balance}) - ${expected}) < 0.001`);
+  };
+  await openAccount(before - 5 - 12.5 + 100);
+
+  // The same file again: everything is there, and the mapping is remembered.
+  await click(page, "#account-import");
+  await chooseFile(page, "Joint purse", statement);
+  await page.waitFor(`${isOpen("columns")} && ${count("#file-rows tr", 6)}`);
+  assert.deepEqual(await page.evaluate(mapped), ["0", "", "3"]);
+  await click(page, "#column-form button[type=submit]");
+  await shown(4);
+  await page.waitFor(`document.querySelector("#import-notes a")?.checkVisibility()`);
+  assert.deepEqual(await page.evaluate(states), ["3", "1"]); // already there, faulty
+  await arrive(page, "signed_in");
+  await click(page, "#discard-import");
+  await click(page, "#confirm-discard");
+  await page.waitFor(`${isOpen("imports")} && ${count("#imports li", 1)}`);
+
+  await click(page, "#imports a");
+  await shown(4);
+  await click(page, "#undo-import");
+  await click(page, "#confirm-undo");
+  await page.waitFor(
+    `!document.querySelector("#undo-import").checkVisibility() && !document.querySelector("#saved").matches(":empty")`,
+  );
+  await openAccount(before - 5);
+
+  // CAMT.053 needs no mapping. Its currency must be that of the account.
+  await openFromMenu(page, "imports");
+  const sample = new URL("../../../testdata/statements/camt-08.xml", import.meta.url).pathname;
+  await chooseFile(page, "Yen purse", sample);
+  await page.waitFor(hasError);
+
+  // A file with two accounts: the person chooses one.
+  const camt = readFileSync(sample, "utf8").replaceAll("CHF", home);
+  const [single = ""] = camt.match(/<Stmt>.*<\/Stmt>/s) ?? [];
+  const other = single.replace("CH9300762011623852957", "CH5604835012345678009");
+  const both = join(folder, "two-accounts.xml");
+  writeFileSync(both, camt.replace(single, single + other));
+  await chooseFile(page, "Joint purse", both);
+  await page.waitFor(`document.querySelector("#import-part").checkVisibility()`);
+  await arrive(page, "signed_in");
+  await page.idle();
+  await page.evaluate(`document.querySelector("#import-form [name=part]").value = "2"`);
+  await click(page, "#import-form button");
+  await shown(6);
+  assert.match(await page.evaluate<string>(`document.querySelector("#import-about").innerText`), /8009/);
+  assert.deepEqual(await page.evaluate(states), ["6"]);
+  await page.send("Emulation.setDeviceMetricsOverride", {
+    width: 1280,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await arrive(page, "signed_in");
+  await page.send("Emulation.setDeviceMetricsOverride", {
+    width: 320,
+    height: 640,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await click(page, "#discard-import");
+  await click(page, "#confirm-discard");
+  await page.waitFor(isOpen("imports"));
+
+  // The other tests count on the earlier amounts.
+  await openAccount(before - 5);
+  await click(page, "#transactions a");
+  await page.waitFor(isOpen("transaction"));
+  await click(page, "#delete");
+  await click(page, "#confirm-delete");
+  await page.waitFor(isOpen("account"));
+  await openPage(page, "overview");
 }
 
 const look = `(({ theme, scheme }) => theme + " " + scheme)(document.documentElement.dataset)`;
@@ -726,6 +920,7 @@ describe("setup", { concurrency: true }, () => {
       assert.equal(await page.evaluate("document.querySelector('#space').selectedOptions[0].text"), "Home");
       await moveBetweenSpaces(page, expected.space);
       await useCurrencies(page, expected.currency, expected.groceries);
+      await importStatements(page, expected.currency, expected.groceries, root);
       await useWideScreen(page, expected.groceries);
       assert.equal(await page.evaluate(look), "mountains device");
       await chooseAppearance(page, expected.saved);
