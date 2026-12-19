@@ -302,3 +302,22 @@ func TestSignIn(t *testing.T) {
 	b.base = base
 	b.expectState("signed_in") // the session survives a crash
 }
+
+// TestPDF starts the executable a second time, by itself.
+func TestPDF(t *testing.T) {
+	t.Parallel()
+	file := func(name string) string {
+		path, err := filepath.Abs("../../testdata/pdf/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	report := must(t, "structure", "--input", file("browser.pdf"))
+	if !strings.Contains(report, "[Betrag CHF]") || strings.Contains(report, "Markt") {
+		t.Errorf("%s", report)
+	}
+	if out, err := finish(t, "structure", "--input", file("password.pdf")); err == nil || !strings.Contains(out, "password") {
+		t.Errorf("%v %s", err, out)
+	}
+}
