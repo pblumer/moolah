@@ -19,7 +19,7 @@ Not compared: `pdfcpu` does not read text with positions; `go-fitz` needs a nati
 
 ## Evidence
 
-Code: [`spikes/0012-pdf`](../../spikes/0012-pdf). Run `go test -v .` there; `CANDIDATES=seehuhn` limits it to option A. All statements are invented: 60 payments with umlauts, foreign currency and trailing minus signs, written by Chromium, Ghostscript, qpdf and by hand. Measured on linux/amd64 with 20 threads.
+Code: [`spikes/0012-pdf`](../../spikes/0012-pdf). Run `go test -v .` there; `CANDIDATES=seehuhn` limits it to option A. All statements are invented: 60 payments with umlauts, foreign currency and trailing minus signs, written by Chromium, Ghostscript, qpdf and by hand. Measured on linux/amd64 with 20 threads. Option A gave the same results on Linux, macOS and Windows runners in CI run 50513295438, including ending processes and the memory limit.
 
 | Check | A | B | C |
 | --- | --- | --- | --- |
