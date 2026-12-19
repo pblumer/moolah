@@ -1,6 +1,6 @@
 # Development
 
-Status: M2.2. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. A command describes the structure of statement files. Parsers for CAMT.053 and CSV exist, but nothing can be imported yet. Do not enter or import real financial data.
+Status: M2.3. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. A command describes the structure of statement files. CAMT.053 and CSV statements can be imported through the API; the pages for it follow in M2.4. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -118,6 +118,16 @@ For CSV, a `Profile` names the columns by title or number. Date order and decima
 Limits: 20 MB, 20,000 rows, 200 columns, 10,000 bytes per field, 40 levels and 500,000 elements per XML entry, no document types. Texts are cut after 500 characters, with a remark. Of an account number only the last four characters are kept.
 
 `testdata/statements/generate.py` writes the fixtures and their expected rows without code of the program. Add a message version or a bank only together with a fixture.
+
+## Imports
+
+`internal/ledger/statement.go` decides, `internal/storage/sqlite/statement.go` stores. `ImportContent.review` is a pure function: it compares the rows with earlier lines and with transactions that have no line yet, and gives every row a state, a reason and an action. The same function runs for the page and again inside of the booking transaction.
+
+The token of a review covers states and decisions of all rows. Every change of a draft names the token that the person saw; if it is no longer right, nothing happens and the answer is `changed_meanwhile`.
+
+Rows are never changed. A row with a transaction that was not released is a statement line. Undoing releases the lines and reverses what the import created.
+
+A booking runs thousands of statements in one transaction. `prepared` keeps them compiled, because SQLite compiles all triggers of a table with each statement. `make measure` checks 5,000 rows (preview 5 s, booking 10 s) and the largest possible file.
 
 ## Ledger rules
 

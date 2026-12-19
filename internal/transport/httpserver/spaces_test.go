@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -51,7 +52,7 @@ func newHousehold(t *testing.T) household {
 		t.Fatal(err)
 	}
 	h := household{app: a, people: map[string]*client{"owner": anna}, shared: shared.ID, private: spaces[0].ID}
-	for name, role := range map[string]space.Role{"editor": space.Editor, "viewer": space.Viewer, "stranger": ""} {
+	for name, role := range map[string]space.Role{"editor": space.Editor, "reviewer": space.Reviewer, "viewer": space.Viewer, "stranger": ""} {
 		p, err := a.Identity().AddPerson(t.Context(), admin, identity.Owner{LoginName: name, Password: password,
 			Settings: settings.Settings{Locale: "en", TimeZone: "UTC", Currency: "EUR", FiscalYearStartMonth: 1}})
 		if err != nil {
@@ -73,7 +74,8 @@ func newHousehold(t *testing.T) household {
 
 // spaceCases has one valid request for every route below a space. {account},
 // {category}, {transaction}, {rate} and {movement} are new in the shared space,
-// {operation} is a new operation ID. {counterpart} fits the movement; it is in
+// {operation} is a new operation ID. {import} is a draft with the {review}, or
+// a booked import for the route that undoes it. {counterpart} fits the movement; it is in
 // {other}, a space of the person who asks.
 var spaceCases = map[string]string{
 	"GET /api/v1/spaces/{space}":          "",
@@ -105,7 +107,20 @@ var spaceCases = map[string]string{
 	"PUT /api/v1/spaces/{space}/transactions/{transaction}/link": `{"operation":"{operation}","version":"{movement}","confirmed":false,
 		"other":{"space_id":"{other}","transaction_id":"{counterpart}","version":"{counterpart}"}}`,
 	"POST /api/v1/spaces/{space}/transactions/{transaction}/unlinking": `{"operation":"{operation}","version":"{movement}"}`,
+	"GET /api/v1/spaces/{space}/imports":                               "",
+	"POST /api/v1/spaces/{space}/imports":                              statementFile,
+	"GET /api/v1/spaces/{space}/imports/{import}":                      "",
+	"GET /api/v1/spaces/{space}/imports/{import}/rows":                 "",
+	"PUT /api/v1/spaces/{space}/imports/{import}/rows":                 `{"review":"{review}","rows":[{"number":1,"action":"","category_id":"{category}"}]}`,
+	"POST /api/v1/spaces/{space}/imports/{import}/deletion":            `{"review":"{review}"}`,
+	"POST /api/v1/spaces/{space}/imports/{import}/booking":             `{"operation":"{operation}","review":"{review}"}`,
+	"POST /api/v1/spaces/{space}/imports/{import}/undoing":             `{"operation":"{operation}"}`,
 }
+
+// statementFile is a text file with one payment.
+var statementFile = `{"operation":"{operation}","account_id":"{account}","file":"` +
+	base64.StdEncoding.EncodeToString([]byte("Date;Text;Amount\n2026-01-02;Secret shop;-5.50\n")) + `",
+	"mapping":{"separator":";","currency":"CHF","dates":"ymd","decimal":".","booked":{"title":"Date"},"amount":{"title":"Amount"},"texts":[{"title":"Text"}]}}`
 
 const spending = `"kind":"expense","date":"2026-01-02","account_id":"{account}","to_account_id":"","amount":"",
 	"parts":[{"category_id":"{category}","amount":"5.5"}],"refunds":""}`
@@ -131,6 +146,8 @@ func (h household) fill(t *testing.T, who string) func(string) string {
 	}
 	rate := h.post(t, "owner", path+"/rates", `{"operation":"{operation}","date":"`+day()+`","base":"EUR","quote":"CHF","value":"0.9","source":"Bank"}`)
 	values = append(values, "{rate}", rate["id"].(string), "{day}", day())
+	draft := h.post(t, "owner", path+"/imports", strings.ReplaceAll(statementFile, "{account}", h.newAccount(t)))
+	values = append(values, "{import}", draft["id"].(string), "{review}", draft["review"].(string))
 	return strings.NewReplacer(append(values, "{transaction}", id, "{other}", other,
 		"{movement}", h.movement(t, "owner", h.shared, "sent"), "{counterpart}", h.movement(t, who, other, "received"))...).Replace
 }
@@ -158,9 +175,10 @@ func TestSpaceRoutes(t *testing.T) {
 		}
 	}
 	mayUse := map[space.Capability][]string{
-		space.View:   {"viewer", "editor", "owner"},
-		space.Post:   {"editor", "owner"},
-		space.Manage: {"owner"},
+		space.View:    {"viewer", "reviewer", "editor", "owner"},
+		space.Prepare: {"reviewer", "editor", "owner"},
+		space.Post:    {"editor", "owner"},
+		space.Manage:  {"owner"},
 	}
 	for pattern, needs := range routes {
 		body, ok := spaceCases[pattern]
@@ -178,12 +196,16 @@ func TestSpaceRoutes(t *testing.T) {
 		}
 		request := func(who, id string) (int, map[string]any) {
 			fill := h.fill(t, who)
+			if strings.HasSuffix(path, "/undoing") {
+				h.post(t, "owner", "/api/v1/spaces/"+h.shared+"/imports/"+fill("{import}")+"/booking", fill(`{"operation":"{operation}","review":"{review}"}`))
+				fill = strings.NewReplacer("{import}", fill("{import}"), "{operation}", uuid.New().String()).Replace
+			}
 			status, got, _ := h.people[who].do(method, fill(strings.Replace(path, "{space}", id, 1)), fill(body))
 			return status, got
 		}
 
 		// The owner comes last, because the request may change something.
-		for _, who := range []string{"viewer", "editor", "owner"} {
+		for _, who := range []string{"viewer", "reviewer", "editor", "owner"} {
 			status, got := request(who, h.shared)
 			if slices.Contains(mayUse[needs], who) {
 				if status >= 300 {
@@ -199,7 +221,7 @@ func TestSpaceRoutes(t *testing.T) {
 		if missing != 404 || code(want) != "space_not_found" {
 			t.Errorf("%s for an unknown space: %d %v", pattern, missing, want)
 		}
-		for _, who := range []string{"stranger", "editor", "viewer"} {
+		for _, who := range []string{"stranger", "editor", "reviewer", "viewer"} {
 			if status, got := request(who, h.private); status != missing || !reflect.DeepEqual(got, want) {
 				t.Errorf("%s reveals a private space to %s: %d %v", pattern, who, status, got)
 			}
@@ -209,8 +231,8 @@ func TestSpaceRoutes(t *testing.T) {
 		}
 		// The owner of both spaces cannot reach content through the wrong one.
 		for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
-			"{rate}": "rate_not_found"} {
-			if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions")) {
+			"{rate}": "rate_not_found", "{import}": "import_not_found"} {
+			if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions") && pattern != "POST /api/v1/spaces/{space}/imports") {
 				continue
 			}
 			if status, got := request("owner", h.private); status != 404 || code(got) != want {

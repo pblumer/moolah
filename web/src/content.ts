@@ -4,7 +4,7 @@ import { formatAmount, formatDecimal, regional } from "./amount.ts";
 import { ApiError } from "./api.ts";
 import { find } from "./page.ts";
 import { visit } from "./pages.ts";
-import { currentSpace } from "./spaces.ts";
+import { currentSpace, mayPost } from "./spaces.ts";
 
 export function field<T extends HTMLElement = HTMLSelectElement>(form: HTMLFormElement, name: string): T {
   return form.elements.namedItem(name) as unknown as T;
@@ -81,7 +81,7 @@ export function spaceId(): string {
 
 /** Only owners and editors can change something. */
 export function allowChanges(): void {
-  const allowed = currentSpace()?.role !== "viewer";
+  const allowed = mayPost(currentSpace());
   for (const element of document.querySelectorAll<HTMLElement>("[data-change]")) element.hidden = !allowed;
 }
 

@@ -1,7 +1,7 @@
 # ADR-0011 — Importing statements without counting twice
 
 Date: 2026-12-19
-Status: Accepted by the product owner on 2026-12-19. Not implemented yet.
+Status: Accepted by the product owner on 2026-12-19. Drafts, duplicates, booking and undo are implemented since M2.3; suggesting opening balances, comparing balances and keeping original files follow in M2.5 and M2.9.
 
 ## Context
 
@@ -58,6 +58,17 @@ Statements overlap, are imported repeatedly and describe the same payment from t
 - Two banks' texts for the same payment stay visible side by side.
 - A statement line contains text about other people. It must not appear in logs, error messages or the audit trail.
 - The five days are a starting value, to be checked with fixtures.
+
+## Details decided during implementation (M2.3)
+
+They only ask a person more often than the table above. None of them books or drops anything by itself.
+
+- A line explains at most one row. Rows with an equal reference are matched first.
+- A known reference that occurs more often than there are lines is uncertain, and so is one that occurs twice in a new file.
+- Rows that equal a line except for a unique reference are uncertain instead of already there: either these are two payments, or the bank changed its references.
+- The text can only be compared between files that write it the same way. If the line came from another format or column mapping, a row with the same date and amount is uncertain instead of new.
+- A decision of a person counts only as long as the state of the row stays the same.
+- Not recognizable: a file without references that ends in the middle of a day, followed by one that starts there. Equal payments of this day are then suggested as already there, although they are different ones. Files of whole days are not affected.
 
 ## Evidence to collect
 

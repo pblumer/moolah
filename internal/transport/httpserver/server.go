@@ -18,10 +18,14 @@ import (
 
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/branding"
+	"github.com/pblumer/moolah/internal/importer"
 )
 
 const (
-	maxBodyBytes    = 1 << 20
+	// maxUploadBytes is enough for a statement file in base64. Only signed-in
+	// people reach the route that reads this much; api.read has the limits of
+	// the others.
+	maxUploadBytes  = importer.MaxBytes/3*4 + maxJSONBytes
 	maxHeaderBytes  = 16 << 10
 	shutdownTimeout = 5 * time.Second
 
@@ -131,7 +135,7 @@ func NewHandler(config Config, port int) (http.Handler, error) {
 		return nil, fmt.Errorf("read embedded frontend: %w", err)
 	}
 
-	return secureHeaders(requireHost(hosts, http.MaxBytesHandler(mux, maxBodyBytes))), nil
+	return secureHeaders(requireHost(hosts, http.MaxBytesHandler(mux, maxUploadBytes))), nil
 }
 
 func renderIndex(assets fs.FS) ([]byte, error) {

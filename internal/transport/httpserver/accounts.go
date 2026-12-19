@@ -26,10 +26,12 @@ type categoryView struct {
 	ParentID string      `json:"parent_id,omitempty"`
 	Closed   bool        `json:"closed"`
 	Version  int64       `json:"version"`
+	// Uncategorized marks the category for imported rows without one.
+	Uncategorized bool `json:"uncategorized,omitempty"`
 }
 
 func viewCategory(a ledger.Account) categoryView {
-	return categoryView{a.ID, a.Type, a.Name, a.ParentID, a.Closed, a.Version}
+	return categoryView{a.ID, a.Type, a.Name, a.ParentID, a.Closed, a.Version, a.Uncategorized}
 }
 
 // today is the calendar day of the person.

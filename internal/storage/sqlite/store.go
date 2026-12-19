@@ -58,11 +58,15 @@ func Open(ctx context.Context, path string, key vault.DatabaseKey) (*Store, erro
 		if err := c.Exec("PRAGMA hexkey='" + hex.EncodeToString(key[:]) + "'"); err != nil {
 			return ErrWrongKey
 		}
-		return c.Exec(`PRAGMA busy_timeout=5000;
+		// Every statement with triggers keeps a journal of its own. In memory it
+		// needs no file, which would have to be encrypted.
+		// Booking a large import can block other changes for some seconds.
+		return c.Exec(`PRAGMA busy_timeout=60000;
 			PRAGMA trusted_schema=OFF;
 			PRAGMA foreign_keys=ON;
 			PRAGMA synchronous=FULL;
-			PRAGMA journal_mode=WAL;`)
+			PRAGMA journal_mode=WAL;
+			PRAGMA temp_store=MEMORY;`)
 	})
 	if err != nil {
 		return nil, openError(err)

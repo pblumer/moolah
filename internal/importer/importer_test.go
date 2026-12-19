@@ -480,3 +480,27 @@ func FuzzCSV(f *testing.F) {
 		}
 	})
 }
+
+// One file can have several accounts, and several statements for each.
+func TestAccountsInFile(t *testing.T) {
+	statement := func(id, currency string) string {
+		return `<Stmt><Acct><Id>` + id + `</Id><Ccy>` + currency + `</Ccy></Acct></Stmt>`
+	}
+	const first, second = "<IBAN>CH9300762011623852957</IBAN>", "<Othr><Id>000012345678</Id></Othr>"
+	got, err := ParseCAMT(t.Context(), []byte(`<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt>`+
+		statement(first, "CHF")+statement(second, "CHF")+statement(first, "CHF")+statement(first, "EUR")+statement("", "CHF")+statement("", "CHF")+
+		`</BkToCstmrStmt></Document>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var accounts []int
+	for _, s := range got {
+		accounts = append(accounts, s.Account)
+		if s.number != "" {
+			t.Error("the account number was kept")
+		}
+	}
+	if !slices.Equal(accounts, []int{1, 2, 1, 3, 4, 5}) {
+		t.Error(accounts)
+	}
+}

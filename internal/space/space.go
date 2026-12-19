@@ -36,24 +36,27 @@ const (
 type Role string
 
 const (
-	Owner  Role = "owner"
-	Editor Role = "editor"
-	Viewer Role = "viewer"
+	Owner    Role = "owner"
+	Editor   Role = "editor"
+	Reviewer Role = "reviewer"
+	Viewer   Role = "viewer"
 )
 
 // Capability is what a use case needs.
 type Capability int
 
 const (
-	View Capability = iota + 1
-	Post            // record and reverse entries
+	View    Capability = iota + 1
+	Prepare            // prepare an import for somebody who may book it
+	Post               // record and reverse entries
 	Manage
 )
 
 var capabilities = map[Role][]Capability{
-	Owner:  {View, Post, Manage},
-	Editor: {View, Post},
-	Viewer: {View},
+	Owner:    {View, Prepare, Post, Manage},
+	Editor:   {View, Prepare, Post},
+	Reviewer: {View, Prepare},
+	Viewer:   {View},
 }
 
 func (r Role) can(c Capability) bool {

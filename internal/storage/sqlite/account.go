@@ -11,10 +11,10 @@ import (
 )
 
 const selectAccount = `SELECT id, kind, type, coalesce(currency, ''), name, institution, reference,
-	coalesce(parent_id, ''), closed, version FROM account WHERE space_id = ?`
+	coalesce(parent_id, ''), closed, version, uncategorized FROM account WHERE space_id = ?`
 
 func scanAccount(scan func(...any) error) (a ledger.Account, err error) {
-	err = scan(&a.ID, &a.Kind, &a.Type, &a.Currency, &a.Name, &a.Institution, &a.Reference, &a.ParentID, &a.Closed, &a.Version)
+	err = scan(&a.ID, &a.Kind, &a.Type, &a.Currency, &a.Name, &a.Institution, &a.Reference, &a.ParentID, &a.Closed, &a.Version, &a.Uncategorized)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ledger.ErrAccount
 	}
@@ -22,7 +22,11 @@ func scanAccount(scan func(...any) error) (a ledger.Account, err error) {
 }
 
 func (s *Store) Accounts(ctx context.Context, scope space.Scope) ([]ledger.Account, error) {
-	rows, err := s.db.QueryContext(ctx, selectAccount+" ORDER BY created_at, id", scope.SpaceID())
+	return listAccounts(ctx, s.db, scope)
+}
+
+func listAccounts(ctx context.Context, q querier, scope space.Scope) ([]ledger.Account, error) {
+	rows, err := q.QueryContext(ctx, selectAccount+" ORDER BY created_at, id", scope.SpaceID())
 	if err != nil {
 		return nil, err
 	}
@@ -68,9 +72,9 @@ func (s *Store) CreateAccount(ctx context.Context, scope space.Scope, op ledger.
 
 func insertAccount(ctx context.Context, tx *sql.Tx, spaceID string, a ledger.Account) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO account
-		(id, space_id, kind, type, currency, name, institution, reference, parent_id, created_at)
-		VALUES (?, ?, ?, ?, nullif(?, ''), ?, ?, ?, nullif(?, ''), ?)`,
-		a.ID, spaceID, a.Kind, a.Type, a.Currency, a.Name, a.Institution, a.Reference, a.ParentID, now())
+		(id, space_id, kind, type, currency, name, institution, reference, parent_id, created_at, uncategorized)
+		VALUES (?, ?, ?, ?, nullif(?, ''), ?, ?, ?, nullif(?, ''), ?, ?)`,
+		a.ID, spaceID, a.Kind, a.Type, a.Currency, a.Name, a.Institution, a.Reference, a.ParentID, now(), a.Uncategorized)
 	return err
 }
 

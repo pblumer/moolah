@@ -114,7 +114,7 @@ func checkRules(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Ent
 // SQLite expects few and would read all of them.
 const currentEntry = "+e.reverses_id IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reverses_id = e.id)"
 
-func insertEntry(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Entry) error {
+func insertEntry(ctx context.Context, tx writer, scope space.Scope, e ledger.Entry) error {
 	if e.Reverses != "" {
 		var taken bool
 		if err := tx.QueryRowContext(ctx, `SELECT reverses_id IS NOT NULL OR EXISTS (SELECT 1 FROM entry WHERE reverses_id = e.id)
@@ -178,11 +178,77 @@ func (s *Store) Entry(ctx context.Context, scope space.Scope, id string) (ledger
 // entries loads entries in the order of the IDs. It leaves out unknown ones.
 // With CROSS JOIN, SQLite starts with the IDs instead of the whole space.
 func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([]ledger.Entry, error) {
+	return loadEntries(ctx, s.db, scope, ids)
+}
+
+// querier is the database or a transaction.
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// writer is a transaction, or one that keeps its statements.
+type writer interface {
+	querier
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// prepared keeps the statements of a transaction. SQLite compiles all triggers
+// of a table with every statement, which takes longer than running it.
+type prepared struct {
+	tx         *sql.Tx
+	statements map[string]*sql.Stmt
+}
+
+func prepare(tx *sql.Tx) *prepared { return &prepared{tx, map[string]*sql.Stmt{}} }
+
+func (p *prepared) get(ctx context.Context, query string) (*sql.Stmt, error) {
+	if s := p.statements[query]; s != nil {
+		return s, nil
+	}
+	s, err := p.tx.PrepareContext(ctx, query)
+	if err == nil {
+		p.statements[query] = s
+	}
+	return s, err
+}
+
+func (p *prepared) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	s, err := p.get(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	return s.ExecContext(ctx, args...)
+}
+
+func (p *prepared) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	s, err := p.get(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	return s.QueryContext(ctx, args...)
+}
+
+func (p *prepared) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	s, err := p.get(ctx, query)
+	if err != nil {
+		return p.tx.QueryRowContext(ctx, query, args...) // returns the error
+	}
+	return s.QueryRowContext(ctx, args...)
+}
+
+func (p *prepared) close() {
+	for _, s := range p.statements {
+		_ = s.Close()
+	}
+}
+
+func loadEntries(ctx context.Context, q querier, scope space.Scope, ids []string) ([]ledger.Entry, error) {
 	list, err := json.Marshal(ids)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT e.id, e.transaction_id, e.kind, coalesce(e.refunds_id, ''), e.date,
+	rows, err := q.QueryContext(ctx, `SELECT e.id, e.transaction_id, e.kind, coalesce(e.refunds_id, ''), e.date,
 		coalesce(e.reverses_id, ''), coalesce(r.id, ''), e.created_by, p.login_name, e.created_at,
 		CASE WHEN e.kind NOT IN ('sent', 'received') OR e.reverses_id IS NOT NULL OR r.id IS NOT NULL THEN ''
 			ELSE coalesce((SELECT CASE WHEN `+active+` THEN 'linked' ELSE 'reversed' END FROM `+linked+`
@@ -220,7 +286,7 @@ func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([
 		return nil, err
 	}
 
-	lines, err := s.db.QueryContext(ctx, `SELECT p.entry_id, p.account_id, p.minor, p.currency, p.scale
+	lines, err := q.QueryContext(ctx, `SELECT p.entry_id, p.account_id, p.minor, p.currency, p.scale
 		FROM json_each(?) j CROSS JOIN posting p ON p.entry_id = j.value WHERE +p.space_id = ? ORDER BY j.key, p.position`,
 		string(list), scope.SpaceID())
 	if err != nil {
@@ -244,11 +310,18 @@ func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([
 	if err := lines.Err(); err != nil {
 		return nil, err
 	}
-	return out, s.addLabels(ctx, scope, string(list), out)
+	return out, addLabels(ctx, q, scope, string(list), out)
 }
 
 func (s *Store) entriesWhere(ctx context.Context, scope space.Scope, query string, args ...any) ([]ledger.Entry, error) {
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	ids, err := collectIDs(s.db.QueryContext(ctx, query, args...))
+	if err != nil {
+		return nil, err
+	}
+	return s.entries(ctx, scope, ids)
+}
+
+func collectIDs(rows *sql.Rows, err error) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -261,10 +334,7 @@ func (s *Store) entriesWhere(ctx context.Context, scope space.Scope, query strin
 		}
 		ids = append(ids, id)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return s.entries(ctx, scope, ids)
+	return ids, rows.Err()
 }
 
 func (s *Store) Transaction(ctx context.Context, scope space.Scope, id string) ([]ledger.Entry, error) {

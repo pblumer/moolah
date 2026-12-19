@@ -33,7 +33,7 @@ import { addLabelFields, fillLabels, labelLine, readLabels, suggestLabels } from
 import { accountName, categoryColor, categoryName, loadNames, type Names, noNames } from "./names.ts";
 import { attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage, visit } from "./pages.ts";
-import { currentSpace, onForget, openInSpace, otherSpaces, spaceName } from "./spaces.ts";
+import { currentSpace, mayPost, onForget, openInSpace, otherSpaces, spaceName } from "./spaces.ts";
 
 const form = find<HTMLFormElement>("#transaction-form");
 
@@ -119,7 +119,7 @@ async function addTransactions(target: HTMLElement, deleted: boolean): Promise<v
 export async function showTransactions({ id: accountId, currency, closed }: Account): Promise<void> {
   shownAccount = accountId;
   shownCurrency = currency;
-  quick.hidden = closed || currentSpace()?.role === "viewer";
+  quick.hidden = closed || !mayPost(currentSpace());
   quick.reset();
   field<HTMLInputElement>(quick, "date").value = today();
   quickOperation = crypto.randomUUID();

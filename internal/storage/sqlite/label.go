@@ -15,7 +15,7 @@ import (
 )
 
 // labelName returns the ID of a name and adds it if it is new.
-func labelName(ctx context.Context, tx *sql.Tx, scope space.Scope, kind, name string) (id string, err error) {
+func labelName(ctx context.Context, tx writer, scope space.Scope, kind, name string) (id string, err error) {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO label_name (id, space_id, kind, name, key, created_at) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (space_id, kind, key) DO NOTHING`, uuid.NewV7().String(), scope.SpaceID(), kind, name, ledger.Fold(name), now()); err != nil {
 		return "", err
@@ -25,7 +25,7 @@ func labelName(ctx context.Context, tx *sql.Tx, scope space.Scope, kind, name st
 	return id, err
 }
 
-func insertLabels(ctx context.Context, tx *sql.Tx, scope space.Scope, transactionID string, l ledger.Labels) error {
+func insertLabels(ctx context.Context, tx writer, scope space.Scope, transactionID string, l ledger.Labels) error {
 	var counterparty any
 	if l.Counterparty != "" {
 		id, err := labelName(ctx, tx, scope, "counterparty", l.Counterparty)
@@ -85,8 +85,8 @@ func scanLabels(rows *sql.Rows, more ...any) (ledger.Labels, error) {
 }
 
 // addLabels sets the labels of entries. ids are their IDs as a JSON list.
-func (s *Store) addLabels(ctx context.Context, scope space.Scope, ids string, entries []ledger.Entry) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT l.transaction_id, `+labelColumns+` FROM label l
+func addLabels(ctx context.Context, q querier, scope space.Scope, ids string, entries []ledger.Entry) error {
+	rows, err := q.QueryContext(ctx, `SELECT l.transaction_id, `+labelColumns+` FROM label l
 		WHERE l.space_id = ? AND l.transaction_id IN (SELECT e.transaction_id FROM json_each(?) j CROSS JOIN entry e ON e.id = j.value)
 			AND `+lastLabel, scope.SpaceID(), ids)
 	if err != nil {

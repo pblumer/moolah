@@ -48,6 +48,8 @@ type Account struct {
 	ParentID string // of a subcategory
 	Closed   bool
 	Version  int64
+	// Uncategorized marks the category for imported rows without one.
+	Uncategorized bool
 }
 
 func (a Account) holdsMoney() bool { return a.Kind == Bank || a.Kind == Cash || a.Kind == Card }

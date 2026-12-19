@@ -49,6 +49,9 @@ func TestCrashChild(t *testing.T) {
 	if spaceID, ok := strings.CutPrefix(mode, "ledger:"); ok {
 		postUntilKilled(t, openBook(t, s, "anna", spaceID))
 	}
+	if spaceID, ok := strings.CutPrefix(mode, "import:"); ok {
+		importUntilKilled(t, openBook(t, s, "anna", spaceID))
+	}
 	for {
 		if err := s.AuditSystem(context.Background(), "crash"); err != nil {
 			t.Fatal(err)

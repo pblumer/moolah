@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
 )
 
@@ -197,6 +198,46 @@ func TestMeasure(t *testing.T) {
 		t.Logf("%-26s %4d ms (slowest %d ms)", c.name, times[2].Milliseconds(), times[4].Milliseconds())
 		if times[2] > limit {
 			t.Errorf("%s takes %v, more than %v", c.name, times[2], limit)
+		}
+	}
+	measureImport(t, b, banks[0])
+}
+
+// measureImport checks the targets of the M2 plan for 5,000 rows. The largest
+// possible file has to fit into the time that the server has for an answer.
+func measureImport(t *testing.T, b book, account string) {
+	for _, c := range []struct {
+		rows               int
+		previews, bookings time.Duration
+	}{{5000, 5 * time.Second, 10 * time.Second}, {importer.MaxRows - 1, 60 * time.Second, 60 * time.Second}} {
+		var payments []payment
+		for i := range c.rows { // many of them resemble transactions of the last two years
+			payments = append(payments, payment{time.Date(2024, 1, 1+i*730/c.rows, 0, 0, 0, 0, time.UTC).Format(time.DateOnly),
+				fmt.Sprintf("-%d.%02d", i*7%500, 1+i%99), fmt.Sprintf("Shop %d, card payment of the day", i%400), fmt.Sprintf("%d-%d", c.rows, i)})
+		}
+		start := time.Now()
+		r := b.prepare(t, account, file(payments...), columns(true))
+		preview := time.Since(start)
+		var choices []ledger.Choice
+		for _, row := range r.Rows {
+			if row.Action == "" {
+				choices = append(choices, ledger.Choice{Number: row.Number, Action: ledger.BookRow})
+			}
+		}
+		start = time.Now()
+		r = b.choose(t, r, choices...)
+		chosen := time.Since(start)
+		start = time.Now()
+		b.commit(t, r)
+		booking := time.Since(start)
+		start = time.Now()
+		if _, err := b.UndoImport(t.Context(), b.scope, uuid.New().String(), r.ID); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%d rows: preview %v, %d decisions %v, booking %v, undo %v", c.rows, preview.Round(time.Millisecond), len(choices),
+			chosen.Round(time.Millisecond), booking.Round(time.Millisecond), time.Since(start).Round(time.Millisecond))
+		if preview > c.previews || booking > c.bookings {
+			t.Errorf("%d rows take too long", c.rows)
 		}
 	}
 }

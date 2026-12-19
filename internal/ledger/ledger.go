@@ -198,6 +198,22 @@ type Store interface {
 	AccountEntries(ctx context.Context, scope space.Scope, accountID string, after *Cursor, deleted bool, limit int) ([]Entry, []money.Amount, error)
 	// CategorySums adds up income and expenses of a period.
 	CategorySums(ctx context.Context, scope space.Scope, from, to Date) (map[string][]money.Amount, error)
+	CreateImport(ctx context.Context, scope space.Scope, op Operation, im Import, rows []StatementRow) (id string, err error)
+	// Imports returns the newest first. All functions for one import return
+	// ErrImport if there is none in this space.
+	Imports(ctx context.Context, scope space.Scope) ([]Import, error)
+	ImportContent(ctx context.Context, scope space.Scope, id string) (ImportContent, error)
+	// SaveChoices and DeleteImport return ErrImportState unless it is a draft,
+	// and ErrConflict for an old version.
+	SaveChoices(ctx context.Context, scope space.Scope, id string, version int64, choices []Choice) error
+	DeleteImport(ctx context.Context, scope space.Scope, id string, version int64) error
+	// BookImport calls plan inside of the transaction that stores its result,
+	// so nothing can change in between.
+	BookImport(ctx context.Context, scope space.Scope, op Operation, id string, plan func(ImportContent, []Account) (Booking, error)) error
+	// UndoImport returns an UndoError if a transaction was changed since.
+	UndoImport(ctx context.Context, scope space.Scope, op Operation, id string, reverse func(Entry) Entry) error
+	// LastEntries returns the last version of each transaction.
+	LastEntries(ctx context.Context, scope space.Scope, transactionIDs []string) ([]Entry, error)
 	// Entry returns ErrNotFound for entries of other spaces, too.
 	Entry(ctx context.Context, scope space.Scope, id string) (Entry, error)
 	// Balances adds up the postings on accounts until the end of each day.

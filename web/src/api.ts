@@ -28,7 +28,7 @@ export interface Space extends SpaceDetails {
   id: string;
   kind: "private" | "shared";
   version: number;
-  role: "owner" | "editor" | "viewer";
+  role: "owner" | "editor" | "reviewer" | "viewer";
 }
 
 export interface AccountDetails {
@@ -62,6 +62,8 @@ export interface Category {
   parent_id?: string;
   closed: boolean;
   version: number;
+  /** Collects imported rows without a category. */
+  uncategorized?: boolean;
 }
 
 export interface NewCategory {
