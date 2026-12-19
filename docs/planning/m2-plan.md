@@ -91,6 +91,8 @@ Done: `internal/ledger/rule.go`, `internal/storage/sqlite/rule.go` with its test
 
 Compare Go libraries that read text with positions, without CGO and with a compatible license. Check hostile files, memory and time limits, and whether reading has to happen in a separate process of the same executable. The result is ADR-0012, or the statement that PDF is not supported yet. Scanned pages are recognized and refused.
 
+Done: [`spikes/0012-pdf`](../../spikes/0012-pdf) and the proposal [ADR-0012](../adr/0012-pdf-text.md). Reading PDF files starts after its acceptance, first in `moolah structure`.
+
 ### M2.8 - Provider profiles
 
 Profiles for PostFinance, Migros Bank, UBS and Viseca, each built from a structure report and tested with synthetic files of the same structure. A list states which formats and versions are supported. A provider without a report is not advertised; the CSV mapping remains available for it.
