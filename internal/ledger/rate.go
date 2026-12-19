@@ -124,11 +124,15 @@ func (s *Service) converter(ctx context.Context, scope space.Scope, until Date) 
 	if err != nil {
 		return nil, err
 	}
+	return s.converterTo(ctx, scope, until, about.Currency)
+}
+
+func (s *Service) converterTo(ctx context.Context, scope space.Scope, until Date, currency string) (*converter, error) {
 	rates, err := s.store.Rates(ctx, scope, until)
 	if err != nil {
 		return nil, err
 	}
-	c := &converter{about.Currency, map[string][]Rate{}, map[string]UsedRate{}}
+	c := &converter{currency, map[string][]Rate{}, map[string]UsedRate{}}
 	for _, r := range rates {
 		switch c.home {
 		case r.Value.Base():

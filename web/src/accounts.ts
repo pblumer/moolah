@@ -3,6 +3,7 @@
 import { addAmounts, decimals, negate, parseAmount } from "./amount.ts";
 import { type Account, ApiError, api, type Category, type Worth, type WorthAt } from "./api.ts";
 import { describeCurrencies } from "./choices.ts";
+import { showThisBudget } from "./comparison.ts";
 import {
   allowChanges,
   change,
@@ -95,6 +96,7 @@ onPage("overview", async () => {
   allowChanges();
   render();
   if (accounts.length > 0) await showThisMonth();
+  await showThisBudget();
 });
 
 function describeWorth(worth: Worth, history: readonly WorthAt[]): void {

@@ -364,6 +364,9 @@ async function planBudget(page: Page, groceries: string, left: readonly string[]
   await openPage(page, "budgets");
   await page.waitFor(`document.querySelector("#no-budgets").checkVisibility()`);
 
+  // The period of today, whatever the program suggests
+  await page.idle();
+  await page.evaluate(`document.querySelector("#start-budget [name=first_month]").selectedIndex = 1`);
   // The first draft is made with the keyboard alone.
   await tabTo(page, "#start-budget button");
   await page.press("Enter");
@@ -462,7 +465,46 @@ async function planBudget(page: Page, groceries: string, left: readonly string[]
   assert.equal(await page.evaluate(`${columns}.size`), 13);
   await arrive(page, "signed_in");
   await size(320, 640, true);
-  await openPage(page, "budgets");
+  await compareBudget(page, groceries);
+}
+
+/** Looks at what was spent of the budget, and at the transactions behind it. */
+async function compareBudget(page: Page, groceries: string): Promise<void> {
+  const digits = (selector: string) =>
+    page.evaluate<string>(
+      `document.querySelector(${JSON.stringify(selector)}).textContent.replace(/[^\\d.,]+/g, " ").trim()`,
+    );
+  await openPage(page, "overview");
+  await page.waitFor(`document.querySelector("#this-budget").checkVisibility()`);
+  await arrive(page, "signed_in");
+  assert.match(await digits("#this-budget-content p"), /^75\.50 ?,? ?100\.00/);
+  await tabTo(page, `#this-budget a[href="#/comparison"]`);
+  await page.press("Enter");
+  await page.waitFor(`${isOpen("comparison")} && ${count("#comparison-rows li", 1)}`);
+  await arrive(page, "signed_in");
+  // The subcategory belongs to the line of its main category.
+  assert.equal(await page.evaluate(`document.querySelector("#comparison-rows a").innerText`), groceries);
+  assert.equal(await digits("#comparison-rows li .amount"), "75.50");
+  assert.equal(await digits("#comparison-rows li .hint"), "100.00 24.50");
+  await page.evaluate(`document.querySelector("#comparison-period [value=to_date]").click()`);
+  await page.waitFor(`document.querySelector("#comparison-rows li .amount").innerText.includes("75.50")`);
+  await arrive(page, "signed_in");
+  await click(page, "#comparison-rows a");
+  await page.waitFor(`${isOpen("search")} && ${count("#found li", 1)}`);
+  assert.notEqual(await page.evaluate(`document.querySelector("#search-form [name=from]").value`), "");
+  assert.equal(await page.evaluate("location.hash"), "#/search");
+  await arrive(page, "signed_in");
+  await click(page, "#reset-search");
+  await page.waitFor(`document.querySelectorAll("#found li").length > 1`);
+  await page.evaluate("history.back()");
+  await page.waitFor(`${isOpen("comparison")} && ${count("#comparison-rows li", 1)}`);
+  for (let i = 0; i < 12; i++) {
+    const title = await page.evaluate<string>(`document.querySelector("#comparison-title").innerText`);
+    await click(page, "#next-comparison");
+    await page.waitFor(`document.querySelector("#comparison-title").innerText !== ${JSON.stringify(title)}`);
+  }
+  await page.waitFor(`document.querySelector("#no-comparison").checkVisibility()`);
+  await arrive(page, "signed_in");
 }
 
 async function moveBetweenSpaces(page: Page, privateSpace: string): Promise<void> {

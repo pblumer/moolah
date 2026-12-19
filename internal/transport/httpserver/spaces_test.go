@@ -135,6 +135,7 @@ var spaceCases = map[string]string{
 	"GET /api/v1/spaces/{space}/budgets/{budget}":                      "",
 	"PUT /api/v1/spaces/{space}/budgets/{budget}":                      `{"version":2,"lines":[{"category_id":"{category}","amounts":` + amounts + `}]}`,
 	"POST /api/v1/spaces/{space}/budgets/{budget}/deletion":            `{"version":2}`,
+	"GET /api/v1/spaces/{space}/budgets/{budget}/comparison/{until}":   "",
 	"POST /api/v1/spaces/{space}/budgets/{budget}/adoption":            `{"operation":"{operation}","version":2}`,
 }
 
@@ -186,11 +187,12 @@ func (h household) fill(t *testing.T, who string) func(string) string {
 	values = append(values, "{rule}", ids[0], "{rules}", string(order))
 	values = append(values, "{import}", draft["id"].(string), "{review}", draft["review"].(string))
 	year := func() string { return fmt.Sprintf("%d-04", 2000+budgetYears.Add(1)) }
-	budget := h.post(t, "owner", path+"/budgets", `{"operation":"{operation}","first_month":"`+year()+`"}`)["id"].(string)
+	first := year()
+	budget := h.post(t, "owner", path+"/budgets", `{"operation":"{operation}","first_month":"`+first+`"}`)["id"].(string)
 	if status, got, _ := h.people["owner"].do("PUT", path+"/budgets/"+budget, `{"version":1,"lines":[{"movement":"sent","amounts":`+amounts+`}]}`); status != 200 {
 		t.Fatal(got)
 	}
-	values = append(values, "{budget}", budget, "{free}", year())
+	values = append(values, "{budget}", budget, "{until}", first, "{free}", year())
 	return strings.NewReplacer(append(values, "{transaction}", id, "{other}", other,
 		"{movement}", h.movement(t, "owner", h.shared, "sent"), "{counterpart}", h.movement(t, who, other, "received"))...).Replace
 }

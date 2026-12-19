@@ -16,6 +16,12 @@ export function monthsFrom(first: string): string[] {
   return Array.from({ length: 12 }, (_, i) => name(index(first) + i));
 }
 
+/** The last day of a month. */
+export function lastDay(month: string): string {
+  const [year = 0, number = 1] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
+}
+
 /**
  * First months for a budget: the year before today's, today's and the next two.
  * Those that overlap another budget are left out, unless they are the same.

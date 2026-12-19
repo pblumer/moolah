@@ -419,6 +419,38 @@ export interface BudgetRevision extends BudgetAbout {
   totals: Record<"income" | "expenses" | "sent" | "received" | "left", BudgetYear>;
 }
 
+export interface ComparisonValues {
+  planned: string;
+  actual: string;
+  /** Actual less planned. */
+  difference: string;
+}
+
+export interface ComparisonPair {
+  month: ComparisonValues;
+  /** From the first month of the budget. */
+  to_date: ComparisonValues;
+}
+
+export interface ComparisonRow extends ComparisonPair {
+  category_id?: string;
+  movement?: "sent" | "received";
+  budgeted: boolean;
+}
+
+type Flow = Record<"income" | "expenses" | "sent" | "received", string>;
+
+/** What was planned and what happened, in the currency of the budget. */
+export interface Comparison {
+  first_month: string;
+  month: string;
+  currency: string;
+  rows: ComparisonRow[];
+  totals: Record<"income" | "expenses" | "sent" | "received" | "left", ComparisonPair>;
+  /** Without an exchange rate, and therefore not in the rows. */
+  missing: { currency: string; month: Flow; to_date: Flow }[];
+}
+
 /** More about some errors. */
 export interface ErrorDetails {
   accounts?: FilePart[];
@@ -602,6 +634,8 @@ export const api = {
   /** One revision of a budget. */
   budget: (space: string, id: string) =>
     call("GET", `spaces/${space}/budgets/${encodeURIComponent(id)}`) as Promise<BudgetRevision>,
+  compareBudget: (space: string, id: string, until: string) =>
+    call("GET", `spaces/${space}/budgets/${id}/comparison/${until}`) as Promise<Comparison>,
   /** Copies another revision, if it is not empty. */
   startBudget: (space: string, operation: string, first_month: string, copy_of: string) =>
     call("POST", `spaces/${space}/budgets`, { operation, first_month, copy_of }) as Promise<BudgetRevision>,

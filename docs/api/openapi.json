@@ -3534,6 +3534,57 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/budgets/{budget}/comparison/{until}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "budget",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "ID of a revision of a budget."
+        },
+        {
+          "name": "until",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "description": "A month of the budget."
+        }
+      ],
+      "get": {
+        "summary": "Compare a month and the year to date with what happened",
+        "description": "Actual values are those of the monthly reports, in the currency of the budget. The year to date adds up the months from the first one of the budget.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetComparison"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5364,6 +5415,169 @@
             }
           }
         ]
+      },
+      "BudgetValues": {
+        "type": "object",
+        "required": [
+          "planned",
+          "actual",
+          "difference"
+        ],
+        "properties": {
+          "planned": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "actual": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "difference": {
+            "$ref": "#/components/schemas/Decimal",
+            "description": "Actual less planned."
+          }
+        }
+      },
+      "BudgetPair": {
+        "type": "object",
+        "required": [
+          "month",
+          "to_date"
+        ],
+        "properties": {
+          "month": {
+            "$ref": "#/components/schemas/BudgetValues"
+          },
+          "to_date": {
+            "$ref": "#/components/schemas/BudgetValues"
+          }
+        }
+      },
+      "BudgetFlow": {
+        "type": "object",
+        "required": [
+          "income",
+          "expenses",
+          "sent",
+          "received"
+        ],
+        "properties": {
+          "income": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "expenses": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "sent": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "received": {
+            "$ref": "#/components/schemas/Decimal"
+          }
+        }
+      },
+      "BudgetComparison": {
+        "type": "object",
+        "required": [
+          "first_month",
+          "month",
+          "currency",
+          "rows",
+          "totals",
+          "missing"
+        ],
+        "properties": {
+          "first_month": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "rows": {
+            "type": "array",
+            "description": "All lines of the budget, then categories and movements without one.",
+            "items": {
+              "type": "object",
+              "required": [
+                "budgeted",
+                "month",
+                "to_date"
+              ],
+              "properties": {
+                "category_id": {
+                  "type": "string"
+                },
+                "movement": {
+                  "type": "string",
+                  "enum": [
+                    "sent",
+                    "received"
+                  ]
+                },
+                "budgeted": {
+                  "type": "boolean"
+                },
+                "month": {
+                  "$ref": "#/components/schemas/BudgetValues"
+                },
+                "to_date": {
+                  "$ref": "#/components/schemas/BudgetValues"
+                }
+              }
+            }
+          },
+          "totals": {
+            "type": "object",
+            "required": [
+              "income",
+              "expenses",
+              "sent",
+              "received",
+              "left"
+            ],
+            "properties": {
+              "income": {
+                "$ref": "#/components/schemas/BudgetPair"
+              },
+              "expenses": {
+                "$ref": "#/components/schemas/BudgetPair"
+              },
+              "sent": {
+                "$ref": "#/components/schemas/BudgetPair"
+              },
+              "received": {
+                "$ref": "#/components/schemas/BudgetPair"
+              },
+              "left": {
+                "$ref": "#/components/schemas/BudgetPair"
+              }
+            }
+          },
+          "missing": {
+            "type": "array",
+            "description": "Amounts without an exchange rate, which are not in the rows. The comparison is complete if this is empty.",
+            "items": {
+              "type": "object",
+              "required": [
+                "currency",
+                "month",
+                "to_date"
+              ],
+              "properties": {
+                "currency": {
+                  "$ref": "#/components/schemas/Currency"
+                },
+                "month": {
+                  "$ref": "#/components/schemas/BudgetFlow"
+                },
+                "to_date": {
+                  "$ref": "#/components/schemas/BudgetFlow"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

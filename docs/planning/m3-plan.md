@@ -49,6 +49,8 @@ Done: `web/src/budget.ts` and `web/src/plan.ts`, checked by `planBudget` in the 
 
 Acceptance: a synthetic year with refunds, splits, transfers, card payments, other currencies and contributions; results agree with a separate calculation and with the monthly reports.
 
+Done: `internal/budget/compare.go`, checked by `TestComparison` against `testdata/comparison.py` and the monthly reports; pages in `web/src/comparison.ts`. Two limits: payments to and from other spaces have no link to their transactions, because the search cannot filter them. The link of a main category also finds its subcategories, even if they have their own lines.
+
 ### M3.4 - Recurring payments
 
 - Candidates as in ADR-0013, with the payments they are based on. Confirm, change, reject or enter by hand; a rejected candidate does not come back.

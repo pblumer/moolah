@@ -125,6 +125,7 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("PUT /api/v1/spaces/{space}/budgets/{budget}", space.Prepare, a.saveBudget)
 	a.space("POST /api/v1/spaces/{space}/budgets/{budget}/deletion", space.Prepare, a.discardBudget)
 	a.space("POST /api/v1/spaces/{space}/budgets/{budget}/adoption", space.Post, a.adoptBudget)
+	a.space("GET /api/v1/spaces/{space}/budgets/{budget}/comparison/{until}", space.View, a.compareBudget)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -459,6 +460,8 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusNotFound, "budget_not_found")
 	case errors.Is(err, budget.ErrMonth):
 		fail(w, http.StatusUnprocessableEntity, "budget_month_invalid")
+	case errors.Is(err, budget.ErrOutside):
+		fail(w, http.StatusUnprocessableEntity, "budget_month_outside")
 	case errors.Is(err, budget.ErrOverlap):
 		fail(w, http.StatusConflict, "budget_overlaps")
 	case errors.Is(err, budget.ErrDraft):
