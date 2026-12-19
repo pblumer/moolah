@@ -16,5 +16,6 @@ Records capture accepted design directions from the product discussion (accepted
 | [ADR-0010](0010-currencies-and-conversion.md) | Balance per currency, conversion only in reports | Accepted |
 | [ADR-0011](0011-statement-import.md) | Reviewed statement import, duplicates, undo | Accepted |
 | [ADR-0012](0012-pdf-text.md) | Reading text from PDF statements | Accepted |
+| [ADR-0013](0013-annual-budget.md) | Annual budget, revisions, proposal | Proposed |
 
 Next proposed decisions (before relevant implementation): REST/MCP implementation and version, forecast/statistical algorithm, backup format, synchronized operation/conflict model (post-beta), dependency/license scans, locale and accessibility test approach. These are not implicitly approved by this document.

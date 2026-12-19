@@ -6,7 +6,7 @@ As of 2026-12-19. Other files are refused or need a mapping; nothing is guessed.
 | --- | --- | --- |
 | CAMT.053 (XML) of any bank | Versions 001.02, 001.04 and 001.08 | Invented files according to the standard; no file of a real bank checked yet |
 | CSV or text table of any bank | Yes, a person says once what the columns mean | Invented files |
-| PDF bill of the Cumulus credit card of Migros Bank, issued by Viseca | German, layout of December 2026, purchases in francs and other currencies, several cards | Structure report and extracts of one real bill, rebuilt as an invented file |
+| PDF bill of the Cumulus credit card of Migros Bank, issued by Viseca | German, layout of December 2026, purchases in francs and other currencies, several cards | Structure report and extracts of one real bill, rebuilt as an invented file. The product owner imported one real bill on 2026-12-19 and found no mistake |
 
 Not supported: other PDF files, among them those of PostFinance, UBS, accounts of Migros Bank and other cards of Viseca; scanned files; PDF files with a password. For PostFinance, UBS and accounts of Migros Bank, use CAMT.053 or CSV.
 
