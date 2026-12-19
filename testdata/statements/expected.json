@@ -1,0 +1,630 @@
+{
+  "camt-02.xml": {
+    "opening": "5000.00",
+    "rows": [
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-85.40",
+        "counterparty": "Muster Lebensmittel",
+        "text": "Einkauf; Filiale Beispielstadt",
+        "bank_reference": "R0001",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0002",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0003",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-12",
+        "value": "2026-01-13",
+        "amount": "-47.55",
+        "counterparty": "Buchladen Exemple",
+        "text": "Livres",
+        "bank_reference": "R0004",
+        "original": "-50.00 EUR"
+      },
+      {
+        "booked": "2026-01-25",
+        "value": "2026-01-25",
+        "amount": "6250.00",
+        "counterparty": "Beispiel AG",
+        "text": "Lohn Januar",
+        "bank_reference": "R0005",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-30",
+        "value": "2026-01-31",
+        "amount": "-1234.05",
+        "counterparty": "Kartenfirma Muster",
+        "text": "Kartenrechnung",
+        "bank_reference": "R0006",
+        "original": ""
+      }
+    ],
+    "closing": "9874.00",
+    "account_ending": "2957"
+  },
+  "camt-02-collective.xml": {
+    "opening": "5000.00",
+    "rows": [
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-85.40",
+        "counterparty": "Muster Lebensmittel",
+        "text": "Einkauf; Filiale Beispielstadt",
+        "bank_reference": "R0001",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0002",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0003",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-12",
+        "value": "2026-01-13",
+        "amount": "-47.55",
+        "counterparty": "Buchladen Exemple",
+        "text": "Livres",
+        "bank_reference": "R0004",
+        "original": "-50.00 EUR"
+      },
+      {
+        "booked": "2026-01-25",
+        "value": "2026-01-25",
+        "amount": "6250.00",
+        "counterparty": "Beispiel AG",
+        "text": "Lohn Januar",
+        "bank_reference": "R0005",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-30",
+        "value": "2026-01-31",
+        "amount": "-1234.05",
+        "counterparty": "Kartenfirma Muster",
+        "text": "Kartenrechnung",
+        "bank_reference": "R0006",
+        "original": ""
+      }
+    ],
+    "closing": "9874.00",
+    "account_ending": "2957"
+  },
+  "camt-04.xml": {
+    "opening": "5000.00",
+    "rows": [
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-85.40",
+        "counterparty": "Muster Lebensmittel",
+        "text": "Einkauf; Filiale Beispielstadt",
+        "bank_reference": "R0001",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0002",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0003",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-12",
+        "value": "2026-01-13",
+        "amount": "-47.55",
+        "counterparty": "Buchladen Exemple",
+        "text": "Livres",
+        "bank_reference": "R0004",
+        "original": "-50.00 EUR"
+      },
+      {
+        "booked": "2026-01-25",
+        "value": "2026-01-25",
+        "amount": "6250.00",
+        "counterparty": "Beispiel AG",
+        "text": "Lohn Januar",
+        "bank_reference": "R0005",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-30",
+        "value": "2026-01-31",
+        "amount": "-1234.05",
+        "counterparty": "Kartenfirma Muster",
+        "text": "Kartenrechnung",
+        "bank_reference": "R0006",
+        "original": ""
+      }
+    ],
+    "closing": "9874.00",
+    "account_ending": "2957"
+  },
+  "camt-04-collective.xml": {
+    "opening": "5000.00",
+    "rows": [
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-85.40",
+        "counterparty": "Muster Lebensmittel",
+        "text": "Einkauf; Filiale Beispielstadt",
+        "bank_reference": "R0001",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0002",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0003",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-12",
+        "value": "2026-01-13",
+        "amount": "-47.55",
+        "counterparty": "Buchladen Exemple",
+        "text": "Livres",
+        "bank_reference": "R0004",
+        "original": "-50.00 EUR"
+      },
+      {
+        "booked": "2026-01-25",
+        "value": "2026-01-25",
+        "amount": "6250.00",
+        "counterparty": "Beispiel AG",
+        "text": "Lohn Januar",
+        "bank_reference": "R0005",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-30",
+        "value": "2026-01-31",
+        "amount": "-1234.05",
+        "counterparty": "Kartenfirma Muster",
+        "text": "Kartenrechnung",
+        "bank_reference": "R0006",
+        "original": ""
+      }
+    ],
+    "closing": "9874.00",
+    "account_ending": "2957"
+  },
+  "camt-08.xml": {
+    "opening": "5000.00",
+    "rows": [
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-85.40",
+        "counterparty": "Muster Lebensmittel",
+        "text": "Einkauf; Filiale Beispielstadt",
+        "bank_reference": "R0001",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0002",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0003",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-12",
+        "value": "2026-01-13",
+        "amount": "-47.55",
+        "counterparty": "Buchladen Exemple",
+        "text": "Livres",
+        "bank_reference": "R0004",
+        "original": "-50.00 EUR"
+      },
+      {
+        "booked": "2026-01-25",
+        "value": "2026-01-25",
+        "amount": "6250.00",
+        "counterparty": "Beispiel AG",
+        "text": "Lohn Januar",
+        "bank_reference": "R0005",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-30",
+        "value": "2026-01-31",
+        "amount": "-1234.05",
+        "counterparty": "Kartenfirma Muster",
+        "text": "Kartenrechnung",
+        "bank_reference": "R0006",
+        "original": ""
+      }
+    ],
+    "closing": "9874.00",
+    "account_ending": "2957"
+  },
+  "camt-08-collective.xml": {
+    "opening": "5000.00",
+    "rows": [
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-85.40",
+        "counterparty": "Muster Lebensmittel",
+        "text": "Einkauf; Filiale Beispielstadt",
+        "bank_reference": "R0001",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0002",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0003",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-12",
+        "value": "2026-01-13",
+        "amount": "-47.55",
+        "counterparty": "Buchladen Exemple",
+        "text": "Livres",
+        "bank_reference": "R0004",
+        "original": "-50.00 EUR"
+      },
+      {
+        "booked": "2026-01-25",
+        "value": "2026-01-25",
+        "amount": "6250.00",
+        "counterparty": "Beispiel AG",
+        "text": "Lohn Januar",
+        "bank_reference": "R0005",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-30",
+        "value": "2026-01-31",
+        "amount": "-1234.05",
+        "counterparty": "Kartenfirma Muster",
+        "text": "Kartenrechnung",
+        "bank_reference": "R0006",
+        "original": ""
+      }
+    ],
+    "closing": "9874.00",
+    "account_ending": "2957"
+  },
+  "signed.csv": {
+    "opening": "5000.00",
+    "rows": [
+      {
+        "booked": "2026-01-30",
+        "value": "2026-01-31",
+        "amount": "-1234.05",
+        "counterparty": "Kartenfirma Muster",
+        "text": "Kartenrechnung",
+        "bank_reference": "R0006",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-25",
+        "value": "2026-01-25",
+        "amount": "6250.00",
+        "counterparty": "Beispiel AG",
+        "text": "Lohn Januar",
+        "bank_reference": "R0005",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-12",
+        "value": "2026-01-13",
+        "amount": "-47.55",
+        "counterparty": "Buchladen Exemple",
+        "text": "Livres",
+        "bank_reference": "R0004",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0003",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0002",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-85.40",
+        "counterparty": "Muster Lebensmittel",
+        "text": "Einkauf; Filiale Beispielstadt",
+        "bank_reference": "R0001",
+        "original": ""
+      }
+    ],
+    "closing": "9874.00",
+    "ignored": [
+      1,
+      2,
+      4,
+      11
+    ],
+    "profile": {
+      "separator": ";",
+      "currency": "CHF",
+      "amount": {
+        "title": "Betrag"
+      },
+      "balance": {
+        "title": "Saldo"
+      },
+      "booked": {
+        "title": "Datum"
+      },
+      "value": {
+        "title": "Valuta"
+      },
+      "texts": [
+        {
+          "title": "Text"
+        }
+      ],
+      "counterparty": {
+        "title": "Empfänger"
+      },
+      "bank_reference": {
+        "title": "Referenz"
+      }
+    }
+  },
+  "two-columns.csv": {
+    "opening": "5000.00",
+    "rows": [
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-85.40",
+        "counterparty": "Muster Lebensmittel",
+        "text": "Einkauf; Filiale Beispielstadt",
+        "bank_reference": "R0001",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0002",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "2026-01-05",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee",
+        "bank_reference": "R0003",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-12",
+        "value": "2026-01-13",
+        "amount": "-47.55",
+        "counterparty": "Buchladen Exemple",
+        "text": "Livres",
+        "bank_reference": "R0004",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-25",
+        "value": "2026-01-25",
+        "amount": "6250.00",
+        "counterparty": "Beispiel AG",
+        "text": "Lohn Januar",
+        "bank_reference": "R0005",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-30",
+        "value": "2026-01-31",
+        "amount": "-1234.05",
+        "counterparty": "Kartenfirma Muster",
+        "text": "Kartenrechnung",
+        "bank_reference": "R0006",
+        "original": ""
+      }
+    ],
+    "closing": "9874.00",
+    "ignored": [
+      1
+    ],
+    "profile": {
+      "separator": "\t",
+      "currency": "CHF",
+      "debit": {
+        "title": "Belastung"
+      },
+      "credit": {
+        "title": "Gutschrift"
+      },
+      "balance": {
+        "title": "Saldo"
+      },
+      "booked": {
+        "title": "Datum"
+      },
+      "value": {
+        "title": "Valuta"
+      },
+      "texts": [
+        {
+          "title": "Text"
+        }
+      ],
+      "counterparty": {
+        "title": "Empfänger"
+      },
+      "bank_reference": {
+        "title": "Referenz"
+      }
+    }
+  },
+  "card.csv": {
+    "opening": "",
+    "rows": [
+      {
+        "booked": "2026-01-05",
+        "value": "",
+        "amount": "-85.40",
+        "counterparty": "Muster Lebensmittel",
+        "text": "Einkauf; Filiale Beispielstadt Zeile \"2\"",
+        "bank_reference": "",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee Zeile \"2\"",
+        "bank_reference": "",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-05",
+        "value": "",
+        "amount": "-4.50",
+        "counterparty": "Café Zürich",
+        "text": "Kaffee Zeile \"2\"",
+        "bank_reference": "",
+        "original": ""
+      },
+      {
+        "booked": "2026-01-12",
+        "value": "",
+        "amount": "-47.55",
+        "counterparty": "Buchladen Exemple",
+        "text": "Livres Zeile \"2\"",
+        "bank_reference": "",
+        "original": "-50.00 EUR"
+      },
+      {
+        "booked": "2026-01-30",
+        "value": "",
+        "amount": "-1234.05",
+        "counterparty": "Kartenfirma Muster",
+        "text": "Kartenrechnung Zeile \"2\"",
+        "bank_reference": "",
+        "original": ""
+      }
+    ],
+    "closing": "",
+    "profile": {
+      "separator": ",",
+      "currency": "CHF",
+      "invert": true,
+      "booked": {
+        "number": 1
+      },
+      "texts": [
+        {
+          "number": 2
+        }
+      ],
+      "counterparty": {
+        "number": 3
+      },
+      "amount": {
+        "number": 4
+      },
+      "original_amount": {
+        "number": 5
+      },
+      "original_currency": {
+        "number": 6
+      }
+    }
+  }
+}

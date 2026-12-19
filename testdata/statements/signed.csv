@@ -1,0 +1,11 @@
+Kontoauszug;;;;;;
+Konto;CH9300762011623852957;;;;;
+
+Datum;Valuta;Text;Empfänger;Betrag;Saldo;Referenz
+30.01.2026;31.01.2026;"Kartenrechnung";Kartenfirma Muster;-1'234.05;9'874.00;R0006
+25.01.2026;25.01.2026;"Lohn Januar";Beispiel AG;6'250.00;11'108.05;R0005
+12.01.2026;13.01.2026;"Livres";Buchladen Exemple;-47.55;4'858.05;R0004
+05.01.2026;05.01.2026;"Kaffee";Café Zürich;-4.50;4'905.60;R0003
+05.01.2026;05.01.2026;"Kaffee";Café Zürich;-4.50;4'910.10;R0002
+05.01.2026;05.01.2026;"Einkauf; Filiale Beispielstadt";Muster Lebensmittel;-85.40;4'914.60;R0001
+Alle Angaben ohne Gewähr;;;;;;

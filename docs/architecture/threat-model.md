@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M2.1 (2026-12-19). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M2.2 (2026-12-19). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -34,6 +34,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | The search or a note reveals something | The search runs only in the space of the request and looks up accounts there; labels stay on the own side of a movement; suggestions come from one space; search terms are not in the page address or the log | Route test, `TestLabels`, `TestLabelsOfMovements`, `TestSearch`, `TestOneSideOfAMovement` | Everybody with access to a space reads all its notes, also earlier ones in the history. A note cannot be removed from there |
 | A wrong or missing exchange rate distorts a report | Rates change only reports, never the ledger; nothing is converted without a rate; reports list the rates used and warn when they are missing or old; corrections keep the earlier rate | Property tests of the conversion, `TestConvertedMonth`, `TestRates` | Rates are entered by hand and not checked for plausibility; everybody who may post in a space can change its reports this way |
 | A structure report of a statement reveals its content | Only words of a fixed list and ISO 20022 names stay readable, everything else becomes a pattern; errors never quote the file; nothing is sent | `TestSecretsInEveryCell`, `TestCAMT`, `FuzzMask` | Shows the number of rows, the size of small amounts, currencies and punctuation. The person must read it before passing it on |
+| A malicious or damaged statement file | Limits for size, rows, columns, fields, depth and elements; no document types, entities or external references; invisible and control characters removed; unclear dates, numbers and directions are reported | `TestRefusedXML`, `TestRefusedCSV`, `TestInference`, `FuzzCAMT`, `FuzzCSV` | The parsers are not connected to the program yet. Texts can still mislead a person |
 | Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
 | Setup link leaks | Fragment is not sent to servers, removed from the address bar, 30 minutes, one use, private file without a terminal | Browser, API and smoke tests | Visible in the terminal and possibly to the browser's extensions |
 | Interrupted setup, write or migration | Setup appears in one step; transactions; backup before each migration | Crash tests with killed processes on three systems | Power failure is untested |
