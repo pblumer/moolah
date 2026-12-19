@@ -264,7 +264,7 @@ func (s *Service) Record(ctx context.Context, scope space.Scope, operation strin
 	if !scope.Can(space.Post) {
 		return History{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "transaction.record", in)
+	op, err := NewOperation(scope, operation, "transaction.record", in)
 	if err != nil {
 		return History{}, err
 	}
@@ -318,7 +318,7 @@ func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id,
 	if !scope.Can(space.Post) {
 		return History{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "transaction.correct", []any{id, version, in})
+	op, err := NewOperation(scope, operation, "transaction.correct", []any{id, version, in})
 	if err != nil {
 		return History{}, err
 	}
@@ -360,7 +360,7 @@ func (s *Service) Delete(ctx context.Context, scope space.Scope, operation, id, 
 	if !scope.Can(space.Post) {
 		return History{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "transaction.delete", []string{id, version})
+	op, err := NewOperation(scope, operation, "transaction.delete", []string{id, version})
 	if err != nil {
 		return History{}, err
 	}

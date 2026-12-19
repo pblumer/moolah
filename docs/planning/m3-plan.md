@@ -28,6 +28,8 @@ Seven narrow PRs. Each leaves `main` usable. A budget can be entered by hand aft
 
 Acceptance: adopting, replacing and copying; a draft never changes an adopted budget; parent and child cannot both have a line; totals agree with a separate calculation; every route has its case in the access test.
 
+Done: `internal/budget`, `internal/storage/sqlite/budget.go` with its tests, and the routes below `/budgets`. A category that was closed before adoption must be removed or reopened; one that the adopted budget already has may stay. There are no pages yet.
+
 ### M3.2 - Budget page
 
 - A table of categories with the year and twelve months, on a phone one month or category at a time.

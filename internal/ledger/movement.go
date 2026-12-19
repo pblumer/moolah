@@ -213,7 +213,7 @@ func (s *Service) Connect(ctx context.Context, scope space.Scope, operation, id,
 	if !scope.Can(space.Post) {
 		return History{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "movement.link", []any{id, version, otherSpaceID, otherID, otherVersion, confirmed})
+	op, err := NewOperation(scope, operation, "movement.link", []any{id, version, otherSpaceID, otherID, otherVersion, confirmed})
 	if err != nil {
 		return History{}, err
 	}
@@ -246,7 +246,7 @@ func (s *Service) Disconnect(ctx context.Context, scope space.Scope, operation, 
 	if !scope.Can(space.Post) {
 		return History{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "movement.unlink", []string{id, version})
+	op, err := NewOperation(scope, operation, "movement.unlink", []string{id, version})
 	if err != nil {
 		return History{}, err
 	}

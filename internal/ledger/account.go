@@ -107,7 +107,7 @@ func (s *Service) CreateAccount(ctx context.Context, scope space.Scope, operatio
 	if m := in.Opening.Minor(); m > MaxMinor || m < -MaxMinor {
 		return Account{}, ErrPostings
 	}
-	op, err := newOperation(scope, operation, "account.create",
+	op, err := NewOperation(scope, operation, "account.create",
 		[]any{a.Kind, a.Currency, a.Details, in.Opening.Minor(), in.Opening.Scale(), in.OpeningDate})
 	if err != nil {
 		return Account{}, err
@@ -142,7 +142,7 @@ func (s *Service) CreateCategory(ctx context.Context, scope space.Scope, operati
 	if err != nil {
 		return Account{}, err
 	}
-	op, err := newOperation(scope, operation, "category.create", []string{string(t), d.Name, parentID})
+	op, err := NewOperation(scope, operation, "category.create", []string{string(t), d.Name, parentID})
 	if err != nil {
 		return Account{}, err
 	}

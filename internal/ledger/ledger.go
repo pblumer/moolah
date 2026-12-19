@@ -133,7 +133,8 @@ type Operation struct {
 	Hash [sha256.Size]byte
 }
 
-func newOperation(scope space.Scope, id, kind string, input any) (Operation, error) {
+// NewOperation checks the ID. The input is everything the command does.
+func NewOperation(scope space.Scope, id, kind string, input any) (Operation, error) {
 	parsed, err := uuid.Parse(id)
 	if err != nil || parsed.String() != id {
 		return Operation{}, ErrOperation
@@ -271,7 +272,7 @@ func (s *Service) Post(ctx context.Context, scope space.Scope, operation string,
 	for _, p := range d.Postings {
 		content = append(content, line{p.AccountID, p.Amount.Currency(), p.Amount.Minor(), p.Amount.Scale()})
 	}
-	op, err := newOperation(scope, operation, "entry.post", content)
+	op, err := NewOperation(scope, operation, "entry.post", content)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -284,7 +285,7 @@ func (s *Service) Reverse(ctx context.Context, scope space.Scope, operation, ent
 	if !scope.Can(space.Post) {
 		return Entry{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "entry.reverse", entryID)
+	op, err := NewOperation(scope, operation, "entry.reverse", entryID)
 	if err != nil {
 		return Entry{}, err
 	}

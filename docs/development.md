@@ -117,6 +117,10 @@ The other process gets only the file, ends after 10 seconds or above 256 MB, and
 
 `DAMAGED=1500 go test -run TestDamaged -v ./internal/pdftext` tries more damaged files. Do this before updating the library. The files in `testdata/pdf` come from `spikes/0012-pdf/testdata/generate.py`.
 
+## Budgets
+
+`internal/budget` has the rules of [ADR-0013](adr/0013-annual-budget.md). A budget is a period of a space; its content stands in revisions. Saving replaces all lines of a draft and needs the version that was read. Adopted and archived revisions never change, which triggers enforce, too. Over the API, budgets work since M3.1; the pages follow with M3.2.
+
 ## Statement parsers
 
 `internal/importer` returns rows, balances and codes for problems. A row with a problem cannot be booked as it is; a remark is only information. Errors concern the whole file and never quote it. Positive amounts raise the balance of the account, so a card purchase is negative.

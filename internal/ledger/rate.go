@@ -64,7 +64,7 @@ func (s *Service) AddRate(ctx context.Context, scope space.Scope, operation stri
 	if !scope.Can(space.Post) {
 		return Rate{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "rate.record", []any{date, base, quote, value, source})
+	op, err := NewOperation(scope, operation, "rate.record", []any{date, base, quote, value, source})
 	if err != nil {
 		return Rate{}, err
 	}
@@ -80,7 +80,7 @@ func (s *Service) CorrectRate(ctx context.Context, scope space.Scope, operation,
 	if !scope.Can(space.Post) {
 		return Rate{}, space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "rate.correct", []string{id, value, source})
+	op, err := NewOperation(scope, operation, "rate.correct", []string{id, value, source})
 	if err != nil {
 		return Rate{}, err
 	}
@@ -100,7 +100,7 @@ func (s *Service) DeleteRate(ctx context.Context, scope space.Scope, operation, 
 	if !scope.Can(space.Post) {
 		return space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "rate.delete", id)
+	op, err := NewOperation(scope, operation, "rate.delete", id)
 	if err != nil {
 		return err
 	}

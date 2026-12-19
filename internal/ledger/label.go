@@ -93,7 +93,7 @@ func (s *Service) SetLabels(ctx context.Context, scope space.Scope, operation, i
 	if err != nil {
 		return History{}, err
 	}
-	op, err := newOperation(scope, operation, "transaction.label", []any{id, revision, in})
+	op, err := NewOperation(scope, operation, "transaction.label", []any{id, revision, in})
 	if err != nil {
 		return History{}, err
 	}

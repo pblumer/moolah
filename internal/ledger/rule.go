@@ -145,7 +145,7 @@ func (s *Service) AddRule(ctx context.Context, scope space.Scope, operation stri
 	if !scope.Can(space.Post) {
 		return "", space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "rule.add", in)
+	op, err := NewOperation(scope, operation, "rule.add", in)
 	if err != nil {
 		return "", err
 	}
@@ -462,7 +462,7 @@ func (s *Service) Categorize(ctx context.Context, scope space.Scope, operation s
 	if !scope.Can(space.Post) {
 		return space.ErrForbidden
 	}
-	op, err := newOperation(scope, operation, "inbox.categorize", choices)
+	op, err := NewOperation(scope, operation, "inbox.categorize", choices)
 	if err != nil {
 		return err
 	}
