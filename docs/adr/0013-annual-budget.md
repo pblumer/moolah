@@ -1,7 +1,7 @@
 # ADR-0013 — Annual budget and how it is proposed
 
 Date: 2026-12-19
-Status: Proposed. Refines [ADR-0005](0005-annual-budget-and-import.md).
+Status: Accepted by the product owner on 2026-12-19. Refines [ADR-0005](0005-annual-budget-and-import.md).
 
 ## Context
 

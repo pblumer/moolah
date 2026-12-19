@@ -1,6 +1,6 @@
 # M3 implementation plan
 
-Status: proposed on 2026-12-19, together with [ADR-0013](../adr/0013-annual-budget.md). Scope is work package M3 of the [beta program](beta-program.md).
+Status: approved by the product owner on 2026-12-19, together with [ADR-0013](../adr/0013-annual-budget.md). Scope is work package M3 of the [beta program](beta-program.md).
 
 ## Outcome
 
@@ -96,11 +96,11 @@ With 100,000 entries on the CI runner: proposal within 5 seconds, comparison of 
 - **Incomplete accounts.** With card bills only, income and bank payments are missing. The proposal shows which accounts it is based on.
 - **Wide table on small screens.** M3.2 is built for the phone from the start.
 
-## To decide
+## Decided on 2026-12-19
 
-| Decision | Proposal |
+| Decision | Result |
 | --- | --- |
-| ADR-0013: revisions, lines, calculation of the proposal | Accept |
+| ADR-0013: revisions, lines, calculation of the proposal | Accepted |
 | Amounts of the proposal | Average of complete months, one-off expenses visible and removable, rounded to ten units |
 | What is left in a month | Not carried over; month and year to date are shown |
 | Who adopts | Owners and editors; reviewers prepare drafts |
