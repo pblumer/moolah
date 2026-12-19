@@ -380,6 +380,45 @@ export interface FilePart {
   rows: number;
 }
 
+/** A revision of a budget without its amounts. */
+export interface BudgetAbout {
+  id: string;
+  number: number;
+  state: "draft" | "adopted" | "archived";
+  version: number;
+  created_by: string;
+  created_at: string;
+  adopted_by?: string;
+  adopted_at?: string;
+}
+
+export interface Budget {
+  first_month: string;
+  currency: string;
+  /** The newest first. */
+  revisions: BudgetAbout[];
+}
+
+/** Has a category, or is for payments to or from other spaces. */
+export interface BudgetLine {
+  category_id?: string;
+  movement?: "sent" | "received";
+  /** Twelve exact decimal numbers. */
+  amounts: string[];
+}
+
+export interface BudgetYear {
+  amounts: string[];
+  total: string;
+}
+
+export interface BudgetRevision extends BudgetAbout {
+  first_month: string;
+  currency: string;
+  lines: (BudgetLine & BudgetYear)[];
+  totals: Record<"income" | "expenses" | "sent" | "received" | "left", BudgetYear>;
+}
+
 /** More about some errors. */
 export interface ErrorDetails {
   accounts?: FilePart[];
@@ -559,5 +598,18 @@ export const api = {
   deleteOriginal: (space: string, { id }: Import) =>
     call("POST", `spaces/${space}/imports/${id}/original/deletion`, {}),
   deleteOriginals: (space: string) => call("POST", `spaces/${space}/originals/deletion`, {}),
+  budgets: (space: string) => call("GET", `spaces/${space}/budgets`) as Promise<Budget[]>,
+  /** One revision of a budget. */
+  budget: (space: string, id: string) =>
+    call("GET", `spaces/${space}/budgets/${encodeURIComponent(id)}`) as Promise<BudgetRevision>,
+  /** Copies another revision, if it is not empty. */
+  startBudget: (space: string, operation: string, first_month: string, copy_of: string) =>
+    call("POST", `spaces/${space}/budgets`, { operation, first_month, copy_of }) as Promise<BudgetRevision>,
+  saveBudget: (space: string, { id, version }: BudgetAbout, lines: BudgetLine[]) =>
+    call("PUT", `spaces/${space}/budgets/${id}`, { version, lines }) as Promise<BudgetRevision>,
+  discardBudget: (space: string, { id, version }: BudgetAbout) =>
+    call("POST", `spaces/${space}/budgets/${id}/deletion`, { version }),
+  adoptBudget: (space: string, { id, version }: BudgetAbout, operation: string) =>
+    call("POST", `spaces/${space}/budgets/${id}/adoption`, { operation, version }) as Promise<BudgetRevision>,
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
 };

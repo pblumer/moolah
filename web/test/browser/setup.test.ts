@@ -146,7 +146,7 @@ async function createAccounts(
   await page.evaluate(`document.querySelector("#toggle-account").click()`);
   await page.waitFor(`!document.querySelector("#account-closed").checkVisibility()`);
 
-  await openPage(page, "categories");
+  await openFromMenu(page, "categories");
   const names = `[...document.querySelectorAll("#expense-categories a")].map((a) => a.innerText)`;
   await page.waitFor(`${names}.includes("${groceries}")`);
   assert.equal(await page.evaluate(`document.querySelectorAll('[data-page="categories"] li').length`), 20);
@@ -344,6 +344,127 @@ async function labelAndSearch(page: Page, groceries: string): Promise<void> {
 }
 
 /** Sends money to the other space, then links two sides recorded apart. */
+/** Presses Tab until something has the focus, like a person without a mouse. */
+async function tabTo(page: Page, condition: string): Promise<void> {
+  await page.idle();
+  for (let i = 0; i < 80; i++) {
+    if (
+      await page.evaluate<boolean>(`Boolean(document.activeElement?.matches(${JSON.stringify(condition)}))`)
+    )
+      return;
+    await page.press("Tab");
+  }
+  assert.fail(`the keyboard does not reach ${condition}`);
+}
+
+/** Plans a year, adopts it, and changes it with a second draft. */
+async function planBudget(page: Page, groceries: string, left: readonly string[]): Promise<void> {
+  const sums = `document.querySelector("#budget-sums .net dd")?.innerText.replace(/\\s/g, " ").replaceAll("’", "'").replaceAll("−", "-").replace("CHF-", "CHF -")`;
+  const shows = (amount: string) => `${isOpen("budget")} && ${sums} === ${JSON.stringify(amount)}`;
+  await openPage(page, "budgets");
+  await page.waitFor(`document.querySelector("#no-budgets").checkVisibility()`);
+
+  // The first draft is made with the keyboard alone.
+  await tabTo(page, "#start-budget button");
+  await page.press("Enter");
+  await page.waitFor(`${isOpen("budget")} && document.querySelector("#plan tbody")`);
+  await arrive(page, "signed_in");
+  assert.equal(await page.evaluate(`document.querySelector("#adopt").checkVisibility()`), false, "empty");
+  const path = await page.evaluate<string>(
+    `[...document.querySelectorAll("#plan a")].find((a) => a.innerText === "${groceries}").getAttribute("href")`,
+  );
+  await tabTo(page, `a[href="${path}"]`);
+  await page.press("Enter");
+  await page.waitFor(`document.querySelector("#line-form")?.checkVisibility()`);
+  await arrive(page, "signed_in");
+  await tabTo(page, "#line-form [name=same]");
+  await page.type("1.234");
+  await page.press("Enter");
+  await page.waitFor(hasError);
+  await page.idle();
+  await page.evaluate(`document.querySelector("#line-form [name=same]").select()`);
+  await page.type("100");
+  const preview = `document.querySelector("#line-sums").innerText.replace(/[^\\d.,]/g, "")`;
+  assert.match(await page.evaluate<string>(preview), /200\.00.*200\.00/, "the sums follow the entry");
+  await page.press("Enter");
+  await page.waitFor(shows(left[0] ?? ""));
+  await page.evaluate("scrollTo(0, 99999)");
+  await page.waitFor(`scrollY > 300`);
+  const top = `document.querySelector("#budget-sums .net dd").getBoundingClientRect().top`;
+  assert.ok((await page.evaluate<number>(top)) >= 0, "the sums stay in view");
+  await arrive(page, "signed_in");
+  // The main category has a line, so its subcategory cannot get one.
+  assert.equal(await page.evaluate(`document.querySelector("#plan").innerText.includes("Market")`), false);
+  await tabTo(page, "#adopt");
+  await page.press("Enter");
+  await page.waitFor(`document.activeElement.id === "confirm-adopt"`);
+  await page.idle();
+  await page.press("Enter");
+  await page.waitFor(`document.querySelector("#revise").checkVisibility()`);
+  await page.idle();
+  assert.equal(await page.evaluate(count("#plan a", 0)), true, "an adopted budget does not change");
+
+  // A phone shows one month after the other.
+  await page.evaluate(`(() => {
+    const select = document.querySelector("#budget-period");
+    select.value = "3";
+    select.dispatchEvent(new Event("change"));
+  })()`);
+  const columns = `new Set([...document.querySelectorAll("#plan td")].filter((e) => e.checkVisibility()).map((e) => e.dataset.column))`;
+  assert.deepEqual(await page.evaluate(`[...${columns}]`), ["3"]);
+  assert.match(await page.evaluate<string>(sums), /100\.00$/);
+
+  // The second draft starts with the same amounts. 1300 in two months, then one of them by hand.
+  await click(page, "#revise");
+  await page.waitFor(`${isOpen("budget")} && document.querySelector("#no-changes").checkVisibility()`);
+  await page.idle();
+  const line = `[...document.querySelectorAll("#plan a")].find((a) => a.innerText === "${groceries}")`;
+  await page.evaluate(`${line}.click()`);
+  await page.waitFor(`document.querySelector("#line-form").checkVisibility()`);
+  const choose = (method: string) =>
+    page.evaluate(`document.querySelector('#line-form [name=method][value=${method}]').click()`);
+  await choose("year");
+  await arrive(page, "signed_in");
+  assert.equal(await page.evaluate(`document.querySelector("#line-form [name=year]").value`), "1200.00");
+  await page.evaluate(
+    `document.querySelectorAll("#line-due input").forEach((one) => { one.checked = false; })`,
+  );
+  await fill(page, "#line-form", { year: "1300" });
+  await page.waitFor(hasError); // no month is chosen
+  await page.idle();
+  await page.evaluate(
+    `document.querySelectorAll("#line-due input").forEach((one, i) => { if (i % 6 === 2) one.click(); })`,
+  );
+  await choose("months");
+  await arrive(page, "signed_in");
+  const entered = `[...document.querySelectorAll("#line-months input")].map((one) => one.value).join()`;
+  assert.equal(await page.evaluate(entered), ",,650.00,,,,,,650.00,,,");
+  await fill(page, "#line-form", {});
+  await page.waitFor(`${isOpen("budget")} && ${count("#budget-changes li", 2)}`);
+  await page.evaluate(`(() => {
+    const select = document.querySelector("#budget-period");
+    select.value = "0";
+    select.dispatchEvent(new Event("change"));
+  })()`);
+  await page.waitFor(shows(left[1] ?? ""));
+  await arrive(page, "signed_in");
+
+  // Discarding the draft keeps the budget in force; a wide screen shows all its months.
+  await click(page, "#discard-budget");
+  await click(page, "#confirm-discard-budget");
+  await page.waitFor(`${isOpen("budgets")} && ${count("#budgets li", 1)}`);
+  await arrive(page, "signed_in");
+  await page.evaluate(`document.querySelector("#budgets a").click()`);
+  await page.waitFor(shows(left[0] ?? ""));
+  const size = (width: number, height: number, mobile: boolean) =>
+    page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
+  await size(1280, 800, false);
+  assert.equal(await page.evaluate(`${columns}.size`), 13);
+  await arrive(page, "signed_in");
+  await size(320, 640, true);
+  await openPage(page, "budgets");
+}
+
 async function moveBetweenSpaces(page: Page, privateSpace: string): Promise<void> {
   const change = async (name: string) => {
     await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
@@ -1063,6 +1184,7 @@ describe("setup", { concurrency: true }, () => {
         balances: ["CHF 1'234.50", "CHF-250.40"],
         final: ["CHF 877.60", "CHF 0.00"],
         months: ["CHF 65.50", "CHF 75.50"],
+        planned: ["CHF -1'200.00", "CHF -1'300.00"],
         groceries: "Lebensmittel",
         title: "Schritt 1 von 3: Daten schützen",
         saved: "Gespeichert.",
@@ -1078,6 +1200,7 @@ describe("setup", { concurrency: true }, () => {
         balances: ["£1,234.50", "-£250.40"],
         final: ["£877.60", "£0.00"],
         months: ["£65.50", "£75.50"],
+        planned: ["-£1,200.00", "-£1,300.00"],
         groceries: "Groceries",
         title: "Step 1 of 3: Protect your data",
         saved: "Saved.",
@@ -1157,6 +1280,7 @@ describe("setup", { concurrency: true }, () => {
       await createAccounts(page, expected.balances, expected.groceries);
       await recordTransactions(page, expected.groceries, expected.months);
       await labelAndSearch(page, expected.groceries);
+      await planBudget(page, expected.groceries, expected.planned);
       await openFromMenu(page, "space");
       assert.equal(await choice("#edit-space", "currency"), expected.currency);
       assert.equal(await choice("#edit-space", "fiscal_year_start_month"), "4");

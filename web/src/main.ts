@@ -22,6 +22,7 @@ import {
 } from "./page.ts";
 import { describeRates } from "./rates.ts";
 import { describeRuleCurrencies } from "./rules.ts";
+import "./budget.ts";
 import "./search.ts";
 import { closeSpaces, describeSpaces, openSpaces, setDefaults } from "./spaces.ts";
 import { describeTransactions } from "./transactions.ts";

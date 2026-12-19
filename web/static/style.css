@@ -296,7 +296,8 @@
     --hero: light-dark(#86c9f7, #153f5c);
   }
 
-  [data-theme="colors"] [data-page="month"] {
+  [data-theme="colors"]
+    :is([data-page="month"], [data-page="budgets"], [data-page="budget"], [data-page="budget-line"]) {
     --hero: light-dark(#cdbcff, #3d3269);
   }
 
@@ -1098,6 +1099,80 @@
     background: var(--tint);
   }
 
+  /* A budget: on a phone with one column of amounts, and nothing to scroll. */
+  .plan table {
+    width: 100%;
+    font-size: 1rem;
+  }
+
+  .plan :is(th, td) {
+    text-align: end;
+  }
+
+  .plan :is(th:first-child, td:first-child) {
+    max-width: none;
+    overflow: visible;
+    font-weight: inherit;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--text);
+  }
+
+  .plan .other {
+    display: none;
+  }
+
+  .plan .group th {
+    padding-block: 1rem 0.375rem;
+    font-weight: 600;
+  }
+
+  .plan .total {
+    font-weight: 600;
+  }
+
+  .plan tbody:last-child tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .plan tr:has(a) > * {
+    padding-block: 0;
+  }
+
+  /* What is planned stays in view while the categories move. */
+  .stuck {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 0.5rem 0.75rem;
+  }
+
+  .hero:has(+ .stuck) {
+    padding-bottom: 0.25rem;
+    border-bottom: 0;
+  }
+
+  html:has([data-page="budget"]:not([hidden])) {
+    scroll-padding-top: 9rem;
+  }
+
+  .stuck .sums {
+    gap: 0.25rem 1.25rem;
+  }
+
+  .stuck .sums dd {
+    font-size: 1.125rem;
+  }
+
+  .hero.stuck .sums .net dd {
+    font-size: 1.75rem;
+  }
+
+  .quiet {
+    color: var(--soft);
+  }
+
   /* Day and amount, then everything else below each other */
   .import-rows > li {
     display: grid;
@@ -1595,6 +1670,14 @@
       padding-bottom: calc(1.25rem + var(--lift));
     }
 
+    .stuck {
+      padding-block: 0.5rem 1rem;
+    }
+
+    .hero:has(+ .stuck) {
+      padding-bottom: 0.25rem;
+    }
+
     .scenic {
       padding-bottom: 0;
     }
@@ -1683,6 +1766,30 @@
 
     .import-rows > li > .amount {
       grid-area: 1 / 4;
+    }
+
+    /* All months; the categories stay when the rest moves. */
+    .plan .other {
+      display: table-cell;
+    }
+
+    .plan table {
+      font-size: 0.875rem;
+    }
+
+    .plan :is(th, td) {
+      padding-inline: 0.5rem;
+    }
+
+    .plan tr:not(.group) > th:first-child {
+      position: sticky;
+      left: 0;
+      min-width: 11rem;
+      background: var(--card);
+    }
+
+    #period-choice {
+      display: none;
     }
 
     #search-filters .pair {
