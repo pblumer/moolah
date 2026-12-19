@@ -1,6 +1,6 @@
 # Development
 
-Status: M2.4. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. A command describes the structure of statement files. CAMT.053 and CSV statements can be imported, reviewed, booked and undone. Do not enter or import real financial data.
+Status: M2.5. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. A command describes the structure of statement files. CAMT.053 and CSV statements can be imported, reviewed, booked and undone; payments between own accounts are recognized, and balances are compared. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -128,6 +128,10 @@ The token of a review covers states and decisions of all rows. Every change of a
 The pages are in `web/src/imports.ts`. A CSV file first gets an answer with its first rows (`POST /imports/columns`, nothing is stored), then the person confirms what the columns mean. `web/src/mapping.ts` suggests this by the titles, or takes it from the last import of the account that still exists; there is no separate store. Titles are preferred to numbers, so that moved columns are found. The file stays in the memory of the page. Changing the columns makes a new draft and discards the old one with its decisions; after reloading the page, the file has to be chosen again.
 
 Decisions are stored one after the other while the person goes on. Booking waits for them.
+
+A row can be booked as a transfer (`transfer_id`) or connected to an expense or income of another account, which then becomes a transfer. `merged_id` names that version and `restored_id` the one that undoing made, so that neither counts as a correction by a person.
+
+`internal/ledger/reconcile.go` compares the balances of a file with the ledger, for drafts as if they were booked. It only reads; the page records an opening balance through the usual route after a click. Statements that continue each other count as one period, and at most the newest 24 periods are compared.
 
 Rows are never changed. A row with a transaction that was not released is a statement line. Undoing releases the lines and reverses what the import created.
 

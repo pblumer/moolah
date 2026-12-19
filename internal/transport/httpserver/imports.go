@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -76,11 +77,49 @@ type importRowView struct {
 	Reason           ledger.Reason     `json:"reason,omitempty"`
 	Match            *transactionView  `json:"match,omitempty"`
 	Candidates       []transactionView `json:"candidates"`
+	Counterparts     []counterpartView `json:"counterparts"`
 	Action           ledger.Action     `json:"action"` // empty: undecided
 	CategoryID       string            `json:"category_id,omitempty"`
+	TransferID       string            `json:"transfer_account_id,omitempty"`
 	ConnectID        string            `json:"connect_id,omitempty"`
 	TransactionID    string            `json:"transaction_id,omitempty"`
 	Released         bool              `json:"released"`
+}
+
+// counterpartView is without a transaction if the payment is only in a draft.
+type counterpartView struct {
+	AccountID   string           `json:"account_id"`
+	Date        string           `json:"date"`
+	Transaction *transactionView `json:"transaction,omitempty"`
+}
+
+type comparisonView struct {
+	Bank       string `json:"bank"`
+	Ledger     string `json:"ledger"`
+	Difference string `json:"difference"`
+}
+
+type changeView struct {
+	Transaction transactionView `json:"transaction"`
+	Change      string          `json:"change"`
+}
+
+type openingView struct {
+	Date     ledger.Date      `json:"date"`
+	Amount   string           `json:"amount"`
+	Replaces *transactionView `json:"replaces,omitempty"`
+}
+
+type reconciledView struct {
+	From           ledger.Date      `json:"from"`
+	To             ledger.Date      `json:"to"`
+	Opening        *comparisonView  `json:"opening,omitempty"`
+	Closing        *comparisonView  `json:"closing,omitempty"`
+	SuggestOpening *openingView     `json:"suggested_opening,omitempty"`
+	LaterOpening   *transactionView `json:"later_opening,omitempty"`
+	Unconfirmed    []changeView     `json:"unconfirmed"`
+	Changed        []changeView     `json:"changed"`
+	LeftOut        int              `json:"left_out"` // rows
 }
 
 func viewImport(im ledger.Import) importView {
@@ -230,6 +269,11 @@ func (a *api) listImportRows(w http.ResponseWriter, r *http.Request, c caller, s
 		}
 		page = append(page, row)
 		ids = append(ids, row.Candidates...)
+		for _, o := range row.Counterparts {
+			if o.TransactionID != "" {
+				ids = append(ids, o.TransactionID)
+			}
+		}
 		if row.Match != "" {
 			ids = append(ids, row.Match)
 		}
@@ -250,10 +294,21 @@ func viewImportRow(r ledger.ReviewedRow, known map[string]ledger.Transaction) im
 		Amount: viewMoney(r.Amount), Original: viewMoney(r.Original), Text: r.Text, Counterparty: r.Counterparty,
 		BankReference: r.BankReference, PaymentReference: r.PaymentReference, Reversal: r.Reversal,
 		Problems: append([]importer.Code{}, r.Problems...), Notes: append([]importer.Code{}, r.Notes...),
-		State: r.State, Reason: r.Reason, Candidates: []transactionView{}, Action: r.Action, CategoryID: r.Choice.CategoryID,
+		State: r.State, Reason: r.Reason, Candidates: []transactionView{}, Counterparts: []counterpartView{}, Action: r.Action, CategoryID: r.Choice.CategoryID,
 		TransactionID: r.TransactionID, Released: r.Released}
 	if r.Action == ledger.ConnectRow {
 		v.ConnectID = r.Choice.TransactionID
+	}
+	if r.Action == ledger.BookRow {
+		v.TransferID = r.Choice.TransferAccountID
+	}
+	for _, o := range r.Counterparts {
+		side := counterpartView{AccountID: o.AccountID, Date: o.Date}
+		if t, ok := known[o.TransactionID]; ok {
+			transaction := viewTransaction(t)
+			side.Transaction = &transaction
+		}
+		v.Counterparts = append(v.Counterparts, side)
 	}
 	if t, ok := known[r.Match]; ok {
 		match := viewTransaction(t)
@@ -265,6 +320,64 @@ func viewImportRow(r ledger.ReviewedRow, known map[string]ledger.Transaction) im
 		}
 	}
 	return v
+}
+
+// reconcileImport compares the balances of the file with the ledger.
+func (a *api) reconcileImport(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	periods, err := c.ledger.Reconcile(r.Context(), scope, r.PathValue("import"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	var ids []string
+	for _, p := range periods {
+		for _, u := range append(slices.Clone(p.Unconfirmed), p.Changed...) {
+			ids = append(ids, u.TransactionID)
+		}
+		if p.SuggestOpening != nil && p.SuggestOpening.Replaces != "" {
+			ids = append(ids, p.SuggestOpening.Replaces)
+		}
+		if p.LaterOpening != "" {
+			ids = append(ids, p.LaterOpening)
+		}
+	}
+	known, err := c.ledger.CurrentTransactions(r.Context(), scope, ids)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	compared := func(c *ledger.Comparison) *comparisonView {
+		if c == nil {
+			return nil
+		}
+		return &comparisonView{c.Bank.Decimal(), c.Ledger.Decimal(), c.Difference.Decimal()}
+	}
+	changes := func(all []ledger.Unconfirmed) []changeView {
+		out := []changeView{}
+		for _, u := range all {
+			if t, ok := known[u.TransactionID]; ok {
+				out = append(out, changeView{viewTransaction(t), u.Change.Decimal()})
+			}
+		}
+		return out
+	}
+	out := []reconciledView{}
+	for _, p := range periods {
+		v := reconciledView{p.From, p.To, compared(p.Opening), compared(p.Closing), nil, nil, changes(p.Unconfirmed), changes(p.Changed), len(p.LeftOut)}
+		if t, ok := known[p.LaterOpening]; ok {
+			later := viewTransaction(t)
+			v.LaterOpening = &later
+		}
+		if o := p.SuggestOpening; o != nil {
+			v.SuggestOpening = &openingView{Date: o.Date, Amount: o.Amount.Decimal()}
+			if t, ok := known[o.Replaces]; ok {
+				replaces := viewTransaction(t)
+				v.SuggestOpening.Replaces = &replaces
+			}
+		}
+		out = append(out, v)
+	}
+	reply(w, http.StatusOK, out)
 }
 
 func (a *api) chooseImportRows(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -75,6 +76,68 @@ func TestImport(t *testing.T) {
 	}
 	if strings.Contains(logged.String(), "Buchladen") || logged.Len() > 0 {
 		t.Error("log:", logged.String())
+	}
+}
+
+// TestImportTransfer connects the statements of two accounts.
+func TestImportTransfer(t *testing.T) {
+	h := newHousehold(t)
+	path := "/api/v1/spaces/" + h.shared
+	bank, card := h.newAccount(t), h.newAccount(t)
+	prepare := func(account, row string) (map[string]any, string) {
+		file := base64.StdEncoding.EncodeToString([]byte("Date;Amount;Text;Balance\n" + row + "\n"))
+		draft := h.post(t, "reviewer", path+"/imports", `{"operation":"{operation}","account_id":"`+account+`","file":"`+file+`","mapping":{
+			"separator":";","currency":"CHF","dates":"ymd","decimal":".","booked":{"title":"Date"},"amount":{"title":"Amount"},
+			"texts":[{"title":"Text"}],"balance":{"title":"Balance"}}}`)
+		return draft, path + "/imports/" + draft["id"].(string)
+	}
+	row := func(at string) map[string]any {
+		_, page, _ := h.people["viewer"].do("GET", at+"/rows", "")
+		return page["rows"].([]any)[0].(map[string]any)
+	}
+	choose := func(at string, draft map[string]any, choice string) (int, map[string]any) {
+		status, got, _ := h.people["reviewer"].do("PUT", at+"/rows", `{"review":"`+draft["review"].(string)+`","rows":[{"number":1,`+choice+`}]}`)
+		return status, got
+	}
+	_, atFirst := prepare(bank, "2026-01-30;-120.50;Card bill;879.50")
+	second, atSecond := prepare(card, "2026-02-02;120.50;Payment;0")
+	if got := row(atSecond); got["reason"] != "other_draft" || fmt.Sprint(got["counterparts"]) != "[map[account_id:"+bank+" date:2026-01-30]]" {
+		t.Error(got)
+	}
+	if status, got := choose(atSecond, second, `"action":"book","transfer_account_id":"`+card+`"`); status != 422 {
+		t.Error("transfer to itself:", status, got)
+	}
+	_, first, _ := h.people["viewer"].do("GET", atFirst, "")
+	status, first := choose(atFirst, first, `"action":"book"`)
+	if status != 200 {
+		t.Fatal(first)
+	}
+	h.post(t, "editor", atFirst+"/booking", `{"operation":"{operation}","review":"`+first["review"].(string)+`"}`)
+	got := row(atSecond)
+	transaction := got["counterparts"].([]any)[0].(map[string]any)["transaction"].(map[string]any)
+	if got["reason"] != "other_account" || transaction["kind"] != "expense" {
+		t.Fatal(got)
+	}
+	_, second, _ = h.people["viewer"].do("GET", atSecond, "")
+	if status, second = choose(atSecond, second, `"action":"connect","transaction_id":"`+transaction["id"].(string)+`"`); status != 200 {
+		t.Fatal(second)
+	}
+	h.post(t, "editor", atSecond+"/booking", `{"operation":"{operation}","review":"`+second["review"].(string)+`"}`)
+	if _, got, _ := h.people["viewer"].do("GET", path+"/transactions/"+transaction["id"].(string), ""); got["kind"] != "transfer" || got["to_account_id"] != card {
+		t.Error(got)
+	}
+
+	w, r := httptest.NewRecorder(), httptest.NewRequest("GET", atFirst+"/reconciliation", nil)
+	r.Host = "127.0.0.1:7420"
+	r.AddCookie(h.people["viewer"].cookie)
+	h.people["viewer"].handler.ServeHTTP(w, r)
+	var periods []any
+	if err := json.Unmarshal(w.Body.Bytes(), &periods); err != nil {
+		t.Fatal(err, w.Body)
+	}
+	if want := "map[changed:[] closing:map[bank:879.50 difference:1000.00 ledger:-120.50] from:2026-01-30 left_out:0 " +
+		"opening:map[bank:1000.00 difference:1000.00 ledger:0.00] suggested_opening:map[amount:1000.00 date:2026-01-29] to:2026-01-30 unconfirmed:[]]"; len(periods) != 1 || fmt.Sprint(periods[0]) != want {
+		t.Errorf("%v", periods)
 	}
 }
 

@@ -174,15 +174,163 @@ func importContent(ctx context.Context, q querier, scope space.Scope, id string)
 	if c.Lines, err = statementLines(ctx, q, scope, c.AccountID, from, to, references); err != nil {
 		return c, err
 	}
-	c.Unconfirmed, err = unconfirmed(ctx, q, scope, c.AccountID, from, to, amounts)
+	if c.Unconfirmed, err = unconfirmed(ctx, q, scope, c.AccountID, from, to, amounts); err != nil {
+		return c, err
+	}
+	c.Counterparts, err = counterparts(ctx, q, scope, c.AccountID, from, to, amounts)
 	return c, err
+}
+
+// counterparts looks in the other open accounts for the opposite amounts.
+func counterparts(ctx context.Context, q querier, scope space.Scope, accountID, from, to string, amounts map[int64]bool) ([]ledger.Counterpart, error) {
+	opposite := make([]int64, 0, len(amounts))
+	for a := range amounts {
+		opposite = append(opposite, -a)
+	}
+	slices.Sort(opposite)
+	content, err := json.Marshal(opposite)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.QueryContext(ctx, `WITH other AS (
+			SELECT a.id, a.currency FROM account a WHERE a.space_id = ?1 AND a.id <> ?2 AND a.kind IN ('bank', 'cash', 'card') AND a.closed = 0
+				AND a.currency = (SELECT currency FROM account WHERE id = ?2)),
+		amount AS (SELECT value AS minor FROM json_each(?7))
+		SELECT a.id, e.transaction_id, e.id, e.date AS day, p.minor, p.currency, p.scale,
+			coalesce((SELECT r.payment_reference FROM statement_row r WHERE r.account_id = a.id AND r.transaction_id = e.transaction_id
+				AND `+activeLine+`), '')
+		FROM other a CROSS JOIN posting p CROSS JOIN entry e ON e.id = p.entry_id
+		WHERE p.space_id = ?1 AND p.account_id = a.id AND p.date BETWEEN date(?3, ?5) AND date(?4, ?6)
+			AND p.minor IN (SELECT minor FROM amount) AND e.kind IN ('expense', 'income') AND e.original_currency IS NULL AND `+currentEntry+`
+			AND NOT EXISTS (SELECT 1 FROM entry f WHERE f.refunds_id = e.transaction_id AND f.reverses_id IS NULL
+				AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reverses_id = f.id))
+		UNION ALL
+		SELECT a.id, '', '', s.booked, s.minor, s.currency, s.scale, s.payment_reference
+		FROM statement_import i CROSS JOIN other a ON a.id = i.account_id CROSS JOIN statement_row s ON s.import_id = i.id
+		WHERE i.space_id = ?1 AND i.state = 'draft' AND s.problems IN ('[]', 'null') AND s.currency = a.currency
+			AND s.booked BETWEEN date(?3, ?5) AND date(?4, ?6) AND s.minor IN (SELECT minor FROM amount)
+			AND NOT EXISTS (SELECT 1 FROM statement_row r WHERE r.account_id = a.id AND r.booked = s.booked AND r.minor = s.minor AND `+activeLine+`)
+		ORDER BY 2 DESC, day, 1`, scope.SpaceID(), accountID, from, to, fmt.Sprintf("-%d days", ledger.NearDays),
+		fmt.Sprintf("+%d days", ledger.NearDays), string(content))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ledger.Counterpart
+	for rows.Next() {
+		var c ledger.Counterpart
+		var minor int64
+		var currency string
+		var scale int
+		if err := rows.Scan(&c.AccountID, &c.TransactionID, &c.EntryID, &c.Date, &minor, &currency, &scale, &c.Reference); err != nil {
+			return nil, err
+		}
+		if c.Change, err = money.Restore(minor, currency, scale); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// Flow counts a transaction on the day of its line, if it has one, because two
+// banks can book a transfer on different days. An opening balance is there from
+// the beginning of its day.
+func (s *Store) Flow(ctx context.Context, scope space.Scope, accountID string, from, to ledger.Date) (f ledger.Flow, err error) {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return f, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var before, until int64
+	var currency string
+	var scale int
+	const flow = `WITH flow AS (
+		SELECT e.transaction_id AS id, e.kind, r.number IS NOT NULL AS confirmed, coalesce(r.booked, e.date) AS day, p.minor
+		FROM posting p CROSS JOIN entry e ON e.id = p.entry_id
+		LEFT JOIN statement_row r ON r.account_id = ?2 AND r.transaction_id = e.transaction_id AND ` + activeLine + `
+		WHERE p.space_id = ?1 AND p.account_id = ?2 AND ` + currentEntry + `) `
+	err = tx.QueryRowContext(ctx, flow+`SELECT a.currency,
+			coalesce((SELECT scale FROM posting WHERE space_id = ?1 AND account_id = ?2 LIMIT 1), 0),
+			coalesce((SELECT sum(minor) FROM flow WHERE day < ?3 OR kind = 'opening' AND day = ?3), 0),
+			coalesce((SELECT sum(minor) FROM flow WHERE day <= ?4), 0),
+			EXISTS (SELECT 1 FROM flow WHERE day < ?3 OR kind = 'opening' AND day = ?3)
+		FROM account a WHERE a.space_id = ?1 AND a.id = ?2`, scope.SpaceID(), accountID, from, to).Scan(&currency, &scale, &before, &until, &f.Started)
+	if err != nil {
+		return f, err
+	}
+	zero, err := money.New(0, currency)
+	if err != nil {
+		return f, err
+	}
+	f.Before, f.Until = zero, zero
+	if before != 0 || until != 0 {
+		var err1, err2 error
+		f.Before, err1 = money.Restore(before, currency, scale)
+		f.Until, err2 = money.Restore(until, currency, scale)
+		if err := errors.Join(err1, err2); err != nil {
+			return f, err
+		}
+	}
+	later, err := scanFlow(tx.QueryContext(ctx, flow+`SELECT id, day, minor, ?4, ?5 FROM flow WHERE kind = 'opening' AND day > ?3`,
+		scope.SpaceID(), accountID, from, currency, scale))
+	if err != nil {
+		return f, err
+	}
+	if len(later) > 0 {
+		f.LaterOpening = &later[0]
+		var sum int64
+		if err := tx.QueryRowContext(ctx, flow+"SELECT coalesce(sum(minor), 0) FROM flow WHERE kind <> 'opening' AND day <= ?3",
+			scope.SpaceID(), accountID, later[0].Date).Scan(&sum); err != nil {
+			return f, err
+		}
+		if f.UntilOpening, err = money.Restore(sum, currency, scale); err != nil {
+			return f, err
+		}
+	}
+	f.Unconfirmed, err = scanFlow(tx.QueryContext(ctx, flow+`SELECT id, day, minor, ?5, ?6 FROM flow
+		WHERE confirmed = 0 AND kind <> 'opening' AND day BETWEEN ?3 AND ?4 ORDER BY day, id`, scope.SpaceID(), accountID, from, to, currency, scale))
+	if err != nil {
+		return f, err
+	}
+	// Lines whose transaction was deleted or corrected since. Reversals cancel
+	// out, so the sum over all versions is that of the current one.
+	f.Changed, err = scanFlow(tx.QueryContext(ctx, `SELECT id, booked, now - minor, currency, scale FROM (
+			SELECT r.transaction_id AS id, r.booked, r.minor, r.currency, r.scale, coalesce((SELECT sum(p.minor)
+				FROM entry e CROSS JOIN posting p ON p.entry_id = e.id
+				WHERE e.transaction_id = r.transaction_id AND p.account_id = r.account_id), 0) AS now
+			FROM statement_row r WHERE r.account_id = ?2 AND r.space_id = ?1 AND `+activeLine+` AND r.booked BETWEEN ?3 AND ?4)
+		WHERE now <> minor ORDER BY booked, id`, scope.SpaceID(), accountID, from, to))
+	return f, err
+}
+
+func scanFlow(rows *sql.Rows, err error) ([]ledger.Unconfirmed, error) {
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ledger.Unconfirmed
+	for rows.Next() {
+		var u ledger.Unconfirmed
+		var minor int64
+		var currency string
+		var scale int
+		if err := rows.Scan(&u.TransactionID, &u.Date, &minor, &currency, &scale); err != nil {
+			return nil, err
+		}
+		if u.Change, err = money.Restore(minor, currency, scale); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
 }
 
 func statementRows(ctx context.Context, q querier, scope space.Scope, id string) ([]ledger.StatementRow, error) {
 	rows, err := q.QueryContext(ctx, `SELECT number, statement, position, detail, booked, value, coalesce(minor, 0), coalesce(currency, ''),
 		coalesce(scale, 0), coalesce(original_minor, 0), coalesce(original_currency, ''), coalesce(original_scale, 0), text, counterparty,
 		bank_reference, payment_reference, reversal, problems, notes, action, action_for, coalesce(category_id, ''), coalesce(connect_id, ''),
-		state, coalesce(transaction_id, ''), created, released
+		coalesce(transfer_id, ''), state, coalesce(transaction_id, ''), created, released
 		FROM statement_row WHERE import_id = ? AND space_id = ? ORDER BY number`, id, scope.SpaceID())
 	if err != nil {
 		return nil, err
@@ -196,7 +344,7 @@ func statementRows(ctx context.Context, q querier, scope space.Scope, id string)
 		var scale, originalScale int
 		if err := rows.Scan(&r.Number, &r.Statement, &r.Position, &r.Detail, &r.Booked, &r.Value, &minor, &currency, &scale,
 			&originalMinor, &originalCurrency, &originalScale, &r.Text, &r.Counterparty, &r.BankReference, &r.PaymentReference,
-			&r.Reversal, &problems, &notes, &r.Choice.Action, &r.Choice.For, &r.Choice.CategoryID, &r.Choice.TransactionID,
+			&r.Reversal, &problems, &notes, &r.Choice.Action, &r.Choice.For, &r.Choice.CategoryID, &r.Choice.TransactionID, &r.Choice.TransferAccountID,
 			&r.State, &r.TransactionID, &r.Created, &r.Released); err != nil {
 			return nil, err
 		}
@@ -320,8 +468,9 @@ func (s *Store) SaveChoices(ctx context.Context, scope space.Scope, id string, v
 			return err
 		}
 		for _, c := range choices {
-			res, err := tx.ExecContext(ctx, `UPDATE statement_row SET action = ?, action_for = ?, category_id = nullif(?, ''), connect_id = nullif(?, '')
-				WHERE import_id = ? AND space_id = ? AND number = ?`, c.Action, c.For, c.CategoryID, c.TransactionID, id, scope.SpaceID(), c.Number)
+			res, err := tx.ExecContext(ctx, `UPDATE statement_row SET action = ?, action_for = ?, category_id = nullif(?, ''), connect_id = nullif(?, ''),
+				transfer_id = nullif(?, '')
+				WHERE import_id = ? AND space_id = ? AND number = ?`, c.Action, c.For, c.CategoryID, c.TransactionID, c.TransferAccountID, id, scope.SpaceID(), c.Number)
 			if err := expectOne(res, err, ledger.ErrChoice); err != nil {
 				return err
 			}
@@ -376,8 +525,22 @@ func (s *Store) BookImport(ctx context.Context, scope space.Scope, op ledger.Ope
 					return err
 				}
 			}
-			res, err := p.ExecContext(ctx, `UPDATE statement_row SET state = ?, transaction_id = nullif(?, ''), created = ?
-				WHERE import_id = ? AND space_id = ? AND number = ?`, r.State, r.TransactionID, r.Entry != nil, id, scope.SpaceID(), c.Rows[i].Number)
+			merged := ""
+			if r.Merge != nil {
+				old, err := currentVersion(ctx, p, scope, r.TransactionID)
+				if err != nil {
+					return err
+				}
+				reversal, transfer := r.Merge(old)
+				for _, e := range []ledger.Entry{reversal, transfer} {
+					if err := insertEntry(ctx, p, scope, e); err != nil {
+						return err
+					}
+				}
+				merged = transfer.ID
+			}
+			res, err := p.ExecContext(ctx, `UPDATE statement_row SET state = ?, transaction_id = nullif(?, ''), created = ?, merged_id = nullif(?, '')
+				WHERE import_id = ? AND space_id = ? AND number = ?`, r.State, r.TransactionID, r.Entry != nil, merged, id, scope.SpaceID(), c.Rows[i].Number)
 			if err := expectOne(res, err, ledger.ErrImport); err != nil {
 				return err
 			}
@@ -389,7 +552,26 @@ func (s *Store) BookImport(ctx context.Context, scope space.Scope, op ledger.Ope
 	return err
 }
 
-func (s *Store) UndoImport(ctx context.Context, scope space.Scope, op ledger.Operation, id string, reverse func(ledger.Entry) ledger.Entry) error {
+func currentVersion(ctx context.Context, q querier, scope space.Scope, transactionID string) (ledger.Entry, error) {
+	ids, err := collectIDs(q.QueryContext(ctx, "SELECT e.id FROM entry e WHERE e.transaction_id = ? AND "+currentEntry, transactionID))
+	if err != nil {
+		return ledger.Entry{}, err
+	}
+	entries, err := loadEntries(ctx, q, scope, ids)
+	if err == nil && len(entries) != 1 {
+		err = ledger.ErrConflict
+	}
+	if err != nil {
+		return ledger.Entry{}, err
+	}
+	return entries[0], nil
+}
+
+// byImport has the versions that imports made, or took back by undoing. They are
+// no changes by a person.
+const byImport = "SELECT merged_id FROM statement_row WHERE restored_id IS NOT NULL UNION ALL SELECT restored_id FROM statement_row WHERE restored_id IS NOT NULL"
+
+func (s *Store) UndoImport(ctx context.Context, scope space.Scope, op ledger.Operation, id string, reverse, restore func(ledger.Entry) ledger.Entry) error {
 	_, err := s.once(ctx, scope, op, "import.undone", id, func(tx *sql.Tx) error {
 		var state ledger.ImportState
 		if err := tx.QueryRowContext(ctx, "SELECT state FROM statement_import WHERE space_id = ? AND id = ?", scope.SpaceID(), id).Scan(&state); err != nil {
@@ -401,12 +583,14 @@ func (s *Store) UndoImport(ctx context.Context, scope space.Scope, op ledger.Ope
 		if state != ledger.ImportBooked {
 			return ledger.ErrImportState
 		}
-		const created = " FROM statement_row s WHERE s.import_id = ? AND s.space_id = ? AND s.created = 1 AND "
+		const created = " FROM statement_row s WHERE s.import_id = ?1 AND s.space_id = ?2 AND s.created = 1 AND "
+		const corrected = "SELECT 1 FROM entry e WHERE e.transaction_id = s.transaction_id AND +e.reverses_id IS NULL AND e.id "
 		changed, err := collectIDs(tx.QueryContext(ctx, "SELECT s.transaction_id"+created+`(
-			EXISTS (SELECT 1 FROM entry e WHERE e.transaction_id = s.transaction_id AND e.id <> s.transaction_id AND +e.reverses_id IS NULL)
+			EXISTS (`+corrected+`<> s.transaction_id AND NOT EXISTS (SELECT 1 FROM (`+byImport+`) b WHERE b.merged_id = e.id))
 			OR EXISTS (SELECT 1 FROM entry e WHERE e.refunds_id = s.transaction_id AND `+currentEntry+`)
 			OR EXISTS (SELECT 1 FROM statement_row r WHERE r.transaction_id = s.transaction_id AND r.import_id <> s.import_id AND `+activeLine+`))
-			ORDER BY s.number`, id, scope.SpaceID()))
+			UNION ALL SELECT s.transaction_id FROM statement_row s WHERE s.import_id = ?1 AND s.space_id = ?2 AND s.merged_id IS NOT NULL
+				AND EXISTS (`+corrected+`> s.merged_id)`, id, scope.SpaceID()))
 		if err != nil {
 			return err
 		}
@@ -414,8 +598,8 @@ func (s *Store) UndoImport(ctx context.Context, scope space.Scope, op ledger.Ope
 			return ledger.UndoError{TransactionIDs: changed}
 		}
 		// Deleted transactions need no reversal.
-		current, err := collectIDs(tx.QueryContext(ctx, "SELECT s.transaction_id"+created+`NOT EXISTS (SELECT 1 FROM entry WHERE reverses_id = s.transaction_id)
-			ORDER BY s.number`, id, scope.SpaceID()))
+		current, err := collectIDs(tx.QueryContext(ctx, `SELECT e.id FROM statement_row s CROSS JOIN entry e ON e.transaction_id = s.transaction_id
+			WHERE s.import_id = ? AND s.space_id = ? AND (s.created = 1 OR s.merged_id = e.id) AND `+currentEntry+` ORDER BY s.number`, id, scope.SpaceID()))
 		if err != nil {
 			return err
 		}
@@ -433,6 +617,30 @@ func (s *Store) UndoImport(ctx context.Context, scope space.Scope, op ledger.Ope
 		if _, err := tx.ExecContext(ctx, "UPDATE statement_row SET released = 1 WHERE import_id = ? AND space_id = ? AND transaction_id IS NOT NULL",
 			id, scope.SpaceID()); err != nil {
 			return err
+		}
+		for _, e := range entries {
+			if e.Kind != ledger.Transfer {
+				continue
+			}
+			// Nothing comes back if the import created the transfer.
+			before, err := collectIDs(tx.QueryContext(ctx, `SELECT e.id FROM statement_row s CROSS JOIN entry e ON e.transaction_id = s.transaction_id
+				WHERE s.import_id = ? AND s.merged_id = ? AND e.id < s.merged_id AND +e.reverses_id IS NULL ORDER BY e.id DESC LIMIT 1`, id, e.ID))
+			if err != nil {
+				return err
+			}
+			old, err := loadEntries(ctx, tx, scope, before)
+			if err != nil {
+				return err
+			}
+			for _, o := range old {
+				o = restore(o)
+				if err := insertEntry(ctx, p, scope, o); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, "UPDATE statement_row SET restored_id = ? WHERE import_id = ? AND merged_id = ?", o.ID, id, e.ID); err != nil {
+					return err
+				}
+			}
 		}
 		_, err = tx.ExecContext(ctx, "UPDATE statement_import SET state = 'undone', undone_by = ?, undone_at = ? WHERE space_id = ? AND id = ?",
 			scope.PersonID(), now(), scope.SpaceID(), id)

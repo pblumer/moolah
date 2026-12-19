@@ -631,7 +631,7 @@ func TestSimultaneousImports(t *testing.T) {
 func TestRandomOverlaps(t *testing.T) {
 	t.Parallel()
 	s, _, _ := newStore(t)
-	b := newBook(t, s, "anna")
+	// In one space, the opposite amounts would look like transfers.
 	r := rand.New(rand.NewPCG(11, 12))
 	for round := range 24 {
 		unique := round%2 == 0
@@ -650,11 +650,12 @@ func TestRandomOverlaps(t *testing.T) {
 			}
 			all = append(all, payments)
 		}
-		whole := b.account(t, ledger.Asset, "CHF")
+		another, b := newBook(t, s, fmt.Sprintf("whole%d", round)), newBook(t, s, fmt.Sprintf("cut%d", round))
+		whole := another.account(t, ledger.Asset, "CHF")
 		if n == 0 {
 			continue
 		}
-		b.commit(t, b.prepare(t, whole, file(slices.Concat(all...)...), columns(unique)))
+		another.commit(t, another.prepare(t, whole, file(slices.Concat(all...)...), columns(unique)))
 
 		var pieces [][]payment
 		for from := 0; from < len(all); {
@@ -677,14 +678,14 @@ func TestRandomOverlaps(t *testing.T) {
 			}
 			b.commit(t, draft)
 		}
-		days := func(account string) (out []string) {
+		days := func(b book, account string) (out []string) {
 			for _, item := range b.list(t, account, false) {
 				out = append(out, string(item.Date)+item.Change.Decimal()+item.Labels.Note)
 			}
 			slices.Sort(out)
 			return out
 		}
-		if got, want := days(cut), days(whole); len(want) != n || !slices.Equal(got, want) {
+		if got, want := days(b, cut), days(another, whole); len(want) != n || !slices.Equal(got, want) {
 			t.Fatalf("round %d: %d transactions, want %d", round, len(got), len(want))
 		}
 	}

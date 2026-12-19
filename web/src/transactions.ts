@@ -364,7 +364,9 @@ function describeForm(): void {
     element.hidden = !shown;
     for (const one of element.querySelectorAll<HTMLInputElement>("input, select")) one.disabled = !shown;
   };
-  show("#kind-field", !editing && !refunded && !isOpening);
+  // A payment turned out to be between own accounts.
+  const mayBecome = editing?.kind === "expense" || editing?.kind === "income";
+  show("#kind-field", (!editing || mayBecome) && !refunded && !isOpening);
   show("#account-field", !isOpening);
   show("#to-field", kind === "transfer" || kind === "exchange");
   show("#amount-field", simple);
@@ -407,6 +409,14 @@ const kinds = [...form.querySelectorAll<HTMLInputElement>("[name=kind]")];
 find<HTMLElement>("#kind-field").addEventListener("change", () => {
   kind = value(form, "kind") as TransactionKind;
   describeForm();
+  if (editing) {
+    const arriving = kind === "transfer" && editing.kind === "income";
+    field(form, "account_id").value = arriving ? "" : editing.account_id;
+    describeForm();
+    if (arriving) field(form, "to_account_id").value = editing.account_id;
+    if (kind === "transfer") input("amount").value = editing.amount;
+    describeParts();
+  }
   void attempt(describeOther);
 });
 field(form, "to_account_id").addEventListener("change", describeParts);
@@ -458,7 +468,10 @@ async function openForm(path: string): Promise<void> {
     [...names.accounts.values()].filter((one) => !one.closed).map((one) => one.currency),
   );
   for (const one of kinds) {
-    const impossible = one.value === "exchange" && currencies.size < 2;
+    const impossible =
+      (one.value === "exchange" && currencies.size < 2) ||
+      (editing !== undefined && one.value !== editing.kind && one.value !== "transfer");
+    one.checked = one.value === kind;
     if (impossible) one.disabled = true;
     one.closest("label")?.toggleAttribute("hidden", impossible);
   }

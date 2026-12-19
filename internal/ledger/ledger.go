@@ -210,8 +210,12 @@ type Store interface {
 	// BookImport calls plan inside of the transaction that stores its result,
 	// so nothing can change in between.
 	BookImport(ctx context.Context, scope space.Scope, op Operation, id string, plan func(ImportContent, []Account) (Booking, error)) error
-	// UndoImport returns an UndoError if a transaction was changed since.
-	UndoImport(ctx context.Context, scope space.Scope, op Operation, id string, reverse func(Entry) Entry) error
+	// UndoImport returns an UndoError if a transaction was changed since. It
+	// gets the entries from reverse, and from restore for transactions that the
+	// import turned into transfers.
+	UndoImport(ctx context.Context, scope space.Scope, op Operation, id string, reverse, restore func(Entry) Entry) error
+	// Flow compares an account with a period of its statements.
+	Flow(ctx context.Context, scope space.Scope, accountID string, from, to Date) (Flow, error)
 	// LastEntries returns the last version of each transaction.
 	LastEntries(ctx context.Context, scope space.Scope, transactionIDs []string) ([]Entry, error)
 	// Entry returns ErrNotFound for entries of other spaces, too.

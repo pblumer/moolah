@@ -1154,7 +1154,7 @@
       },
       "put": {
         "summary": "Correct a transaction",
-        "description": "Reverses the version and records a new one. The kind stays. Fails with changed_meanwhile if the version is no longer current.",
+        "description": "Reverses the version and records a new one. The kind stays, except that an expense or income can become a transfer. Fails with changed_meanwhile if the version is no longer current.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2389,7 +2389,11 @@
                         },
                         "transaction_id": {
                           "type": "string",
-                          "description": "One of the candidates, to connect."
+                          "description": "To connect: one of the candidates, or the transaction of a counterpart, which then becomes a transfer."
+                        },
+                        "transfer_account_id": {
+                          "type": "string",
+                          "description": "Another own account with the same currency. The row is booked as a transfer; the action must be book, without a category."
                         }
                       }
                     }
@@ -2423,6 +2427,41 @@
             "$ref": "#/components/responses/Error"
           },
           "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/imports/{import}/reconciliation": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Import"
+        }
+      ],
+      "get": {
+        "summary": "Compare the balances of a statement with the ledger",
+        "description": "For a draft, as if it were booked. Statements that continue each other count as one period; at most 24 periods, the newest ones. Empty if the file has no balances or the import was undone.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reconciliation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           }
         }
@@ -2550,7 +2589,7 @@
       ],
       "post": {
         "summary": "Reverse the transactions of an import",
-        "description": "Connected transactions stay. If transactions were corrected, refunded or connected since, the error import_changed_since lists them and nothing changes.",
+        "description": "Connected transactions stay; those that became a transfer by connecting are again what they were. If transactions were corrected, refunded or connected since, the error import_changed_since lists them and nothing changes.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3834,7 +3873,8 @@
           "state",
           "candidates",
           "action",
-          "released"
+          "released",
+          "counterparts"
         ],
         "properties": {
           "number": {
@@ -3908,7 +3948,9 @@
               "reference_repeated",
               "other_reference",
               "other_source",
-              "maybe_recorded"
+              "maybe_recorded",
+              "other_account",
+              "other_draft"
             ]
           },
           "match": {
@@ -3943,6 +3985,154 @@
           "released": {
             "type": "boolean",
             "description": "The import was undone."
+          },
+          "counterparts": {
+            "type": "array",
+            "description": "Maybe the other side of a payment between own accounts. Without a transaction, it is in a draft.",
+            "items": {
+              "type": "object",
+              "required": [
+                "account_id",
+                "date"
+              ],
+              "properties": {
+                "account_id": {
+                  "type": "string"
+                },
+                "date": {
+                  "$ref": "#/components/schemas/Date"
+                },
+                "transaction": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "transfer_account_id": {
+            "type": "string",
+            "description": "Booked as a transfer with this account."
+          }
+        }
+      },
+      "BalanceComparison": {
+        "type": "object",
+        "required": [
+          "bank",
+          "ledger",
+          "difference"
+        ],
+        "properties": {
+          "bank": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "ledger": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "difference": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              }
+            ],
+            "description": "What is missing in the ledger."
+          }
+        }
+      },
+      "Reconciliation": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "unconfirmed",
+          "changed",
+          "left_out"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "to": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "opening": {
+            "$ref": "#/components/schemas/BalanceComparison"
+          },
+          "closing": {
+            "$ref": "#/components/schemas/BalanceComparison"
+          },
+          "suggested_opening": {
+            "type": "object",
+            "description": "The account has nothing before the statement. Nothing is recorded by itself.",
+            "required": [
+              "date",
+              "amount"
+            ],
+            "properties": {
+              "date": {
+                "$ref": "#/components/schemas/Date"
+              },
+              "amount": {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              "replaces": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Transaction"
+                  }
+                ],
+                "description": "An opening balance on a later day, which has to be corrected instead, or deleted if the amount is zero."
+              }
+            }
+          },
+          "later_opening": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Transaction"
+              }
+            ],
+            "description": "An opening balance on a later day that does not fit: something in between is missing."
+          },
+          "unconfirmed": {
+            "type": "array",
+            "description": "Transactions of the period that no statement shows, 20 at most.",
+            "items": {
+              "type": "object",
+              "required": [
+                "transaction",
+                "change"
+              ],
+              "properties": {
+                "transaction": {
+                  "$ref": "#/components/schemas/Transaction"
+                },
+                "change": {
+                  "$ref": "#/components/schemas/Decimal"
+                }
+              }
+            }
+          },
+          "changed": {
+            "type": "array",
+            "description": "Transactions of statement lines that were corrected or deleted since, 20 at most. The change is that of the ledger against the bank.",
+            "items": {
+              "type": "object",
+              "required": [
+                "transaction",
+                "change"
+              ],
+              "properties": {
+                "transaction": {
+                  "$ref": "#/components/schemas/Transaction"
+                },
+                "change": {
+                  "$ref": "#/components/schemas/Decimal"
+                }
+              }
+            }
+          },
+          "left_out": {
+            "type": "integer",
+            "description": "Rows that are undecided, left out or not readable."
           }
         }
       }

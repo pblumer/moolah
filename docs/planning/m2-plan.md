@@ -54,7 +54,7 @@ As in ADR-0011: an import is a draft until it is booked; rows are new, already t
 
 Acceptance: the same file, overlapping files, two equal payments on one day, repeated and simultaneous booking, and killed processes. Every route has its case in the access test.
 
-Done: `internal/ledger/statement.go` with its tests in `internal/storage/sqlite/statement_test.go`, and the routes below `/imports`. `TestRandomOverlaps` compares overlapping files in random order with a single import. Imported rows become expenses or income; transfers between own accounts and refunds follow with M2.5.
+Done: `internal/ledger/statement.go` with its tests in `internal/storage/sqlite/statement_test.go`, and the routes below `/imports`. `TestRandomOverlaps` compares overlapping files in random order with a single import. Imported rows become expenses or income; transfers between own accounts follow with M2.5.
 
 ### M2.4 - Import pages and CSV mapping
 
@@ -73,6 +73,8 @@ Done: `web/src/imports.ts` and `web/src/mapping.ts`. The browser test maps colum
 - Opening and closing balances are compared with the ledger. A difference is shown with its likely rows; nothing is balanced automatically.
 
 Acceptance: bank and card statements of three months in both orders give the same balances and expenses, and the card payment is no expense.
+
+Done: `internal/ledger/reconcile.go`, the counterparts in `internal/ledger/statement.go` and the tests in `internal/storage/sqlite/transfer_import_test.go`. `TestMonthsInAnyOrder` imports three months in five orders, each with the payment recognized at once or only with the second statement. A refund on a statement still counts as income; connecting it with its expense is not planned yet.
 
 ### M2.6 - Rules, suggestions and inbox
 

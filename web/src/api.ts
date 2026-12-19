@@ -273,7 +273,10 @@ export interface ImportRow {
   reason?: string;
   match?: Transaction;
   candidates: Transaction[];
+  /** Without a transaction, the other side is in a draft. */
+  counterparts: { account_id: string; date: string; transaction?: Transaction }[];
   action: RowAction;
+  transfer_account_id?: string;
   category_id?: string;
   connect_id?: string;
   transaction_id?: string;
@@ -285,6 +288,26 @@ export interface RowChoice {
   action: RowAction;
   category_id: string;
   transaction_id: string;
+  transfer_account_id: string;
+}
+
+export interface BalanceComparison {
+  bank: string;
+  ledger: string;
+  difference: string;
+}
+
+/** Balances of a statement compared with what is recorded. */
+export interface Reconciliation {
+  from: string;
+  to: string;
+  opening?: BalanceComparison;
+  closing?: BalanceComparison;
+  suggested_opening?: { date: string; amount: string; replaces?: Transaction };
+  later_opening?: Transaction;
+  unconfirmed: { transaction: Transaction; change: string }[];
+  changed: { transaction: Transaction; change: string }[];
+  left_out: number;
 }
 
 export interface ImportInput {
@@ -452,6 +475,10 @@ export const api = {
       "GET",
       `spaces/${space}/imports/${encodeURIComponent(id)}/rows?${new URLSearchParams({ after: String(after), state })}`,
     ) as Promise<{ review?: string; rows: ImportRow[]; next?: number }>,
+  reconcile: (space: string, id: string) =>
+    call("GET", `spaces/${space}/imports/${encodeURIComponent(id)}/reconciliation`) as Promise<
+      Reconciliation[]
+    >,
   chooseRows: (space: string, { id, review }: ImportReview, rows: RowChoice[]) =>
     call("PUT", `spaces/${space}/imports/${id}/rows`, { review, rows }) as Promise<ImportReview>,
   discardImport: (space: string, { id, review }: ImportReview) =>
