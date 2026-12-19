@@ -85,6 +85,8 @@ Done: `internal/ledger/reconcile.go`, the counterparts in `internal/ledger/state
 
 Acceptance: precedence, switched-off and conflicting rules; the share of right suggestions on a synthetic year is measured and reported, not promised.
 
+Done: `internal/ledger/rule.go`, `internal/storage/sqlite/rule.go` with its tests, `web/src/rules.ts` and `web/src/inbox.ts`. `TestSuggestionQuality` invents payments of a year, imports them month by month and corrects every wrong suggestion. With the statistics alone, 61% of 300 suggestions were right, 11% wrong and 27% missing; in the next year, with one rule, 87% were right and 13% wrong. These shares depend on the invented payments and say nothing about real statements. In the inbox, only the category is set; the counterparty and tags of a rule apply when importing.
+
 ### M2.7 - PDF spike
 
 Compare Go libraries that read text with positions, without CGO and with a compatible license. Check hostile files, memory and time limits, and whether reading has to happen in a separate process of the same executable. The result is ADR-0012, or the statement that PDF is not supported yet. Scanned pages are recognized and refused.

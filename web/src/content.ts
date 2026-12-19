@@ -48,6 +48,14 @@ export function translated(tag: string, key: string): HTMLElement {
   return element;
 }
 
+/** A translated text with values. */
+export function phrase(tag: string, key: string, values: Record<string, string | number> = {}): HTMLElement {
+  const element = document.createElement(tag);
+  element.dataset["i18n"] = key;
+  element.dataset["i18nValues"] = JSON.stringify(values);
+  return element;
+}
+
 export function money(amount: string, currency: string): string {
   return formatAmount(amount, currency, regional(document.documentElement.lang, navigator.languages));
 }

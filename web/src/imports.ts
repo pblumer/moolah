@@ -15,9 +15,22 @@ import {
   type RowAction,
   type RowChoice,
   type RowResult,
+  type Rule,
   type Transaction,
 } from "./api.ts";
-import { allowChanges, day, field, item, load, moment, money, setText, spaceId, text } from "./content.ts";
+import {
+  allowChanges,
+  day,
+  field,
+  item,
+  load,
+  moment,
+  money,
+  phrase,
+  setText,
+  spaceId,
+  text,
+} from "./content.ts";
 import { labelLine } from "./labels.ts";
 import {
   type Chosen,
@@ -31,6 +44,7 @@ import {
 import { accountName, categoryName, loadNames, type Names } from "./names.ts";
 import { attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
+import { categoryOptions, explain, proposeRule } from "./rules.ts";
 import { currentSpace, mayPost, mayPrepare, onForget } from "./spaces.ts";
 
 const maxBytes = 20 * 2 ** 20;
@@ -47,14 +61,6 @@ interface Source {
   draft?: string;
 }
 let source: Source | undefined;
-
-/** A translated text with values. */
-function phrase(tag: string, key: string, values: Record<string, string | number> = {}): HTMLElement {
-  const element = document.createElement(tag);
-  element.dataset["i18n"] = key;
-  element.dataset["i18nValues"] = JSON.stringify(values);
-  return element;
-}
 
 // Choosing a file
 
@@ -339,6 +345,7 @@ interface Opened {
   space: string;
   review: ImportReview;
   names: Names;
+  rules: Rule[];
   waiting: Map<number, RowChoice>;
   saving?: Promise<void> | undefined;
   next: number;
@@ -428,6 +435,11 @@ function describeImport({ review, names }: Opened): void {
   const button = find<HTMLElement>("#book-import");
   button.dataset["i18n"] = "import.book";
   button.dataset["i18nValues"] = JSON.stringify({ count: book + connect });
+  visible("#accept-suggestions", mayChange() && review.suggested > 0);
+  find<HTMLElement>("#accept-suggestions").dataset["i18nValues"] = JSON.stringify({
+    count: review.suggested,
+  });
+  visible("#to-inbox", review.state === "booked");
   visible("#show-uncertain", draft && undecided > 0);
   visible("#discard-import", draft && mayPrepare(currentSpace()));
   visible("#change-columns", draft && source?.draft === review.id && source.columns !== undefined);
@@ -561,7 +573,7 @@ function aboutTransaction(names: Names, one: Transaction): string {
   return [day(one.date), about, labelLine(one.labels)?.textContent].filter(Boolean).join(" · ");
 }
 
-function showRow({ names, review }: Opened, row: ImportRow): HTMLLIElement {
+function showRow({ names, review, rules }: Opened, row: ImportRow): HTMLLIElement {
   const entry = document.createElement("li");
   entry.dataset["number"] = String(row.number);
   entry.append(
@@ -598,7 +610,13 @@ function showRow({ names, review }: Opened, row: ImportRow): HTMLLIElement {
       }
     }
 
-  if (mayChange() && row.state !== "faulty") entry.append(decide(names, row));
+  const why = text("div", "", "why");
+  if (review.state === "draft" && row.suggestion && !row.category_chosen) {
+    why.append(...explain(names, rules, row.suggestion));
+    entry.append(why);
+  }
+
+  if (mayChange() && row.state !== "faulty") entry.append(decide(names, row, why));
   else if (review.state !== "draft") {
     const result = row.released ? "released" : row.action === "skip" ? "skip_done" : `${row.action}_done`;
     const line = document.createElement("p");
@@ -625,7 +643,7 @@ function transferAccounts(names: Names, row: ImportRow): Account[] {
 }
 
 /** The fields to decide about a row. */
-function decide(names: Names, row: ImportRow): HTMLElement {
+function decide(names: Names, row: ImportRow, why: HTMLElement): HTMLElement {
   const area = text("div", "", "pair");
   const labelled = (key: string, select: HTMLSelectElement) => {
     const label = document.createElement("label");
@@ -671,40 +689,72 @@ function decide(names: Names, row: ImportRow): HTMLElement {
   const category = document.createElement("select");
   category.name = "category";
   const type = row.amount?.amount.startsWith("-") ? "expense" : "income";
-  const options = [...names.categories.values()]
-    .filter((one) => one.type === type && (!one.closed || one.id === row.category_id) && !one.uncategorized)
-    .map((one) => new Option(categoryName(names, one.id), one.id))
-    .toSorted((a, b) => a.text.localeCompare(b.text, document.documentElement.lang));
-  category.append(option("import.uncategorized", ""), ...options);
+  category.append(option("import.uncategorized", ""), ...categoryOptions(names, type, row.category_id));
   category.value = row.category_id ?? "";
+  // Otherwise a rule decides, also if it changes before booking.
+  let chosen = row.category_chosen;
   const categoryField = labelled("field.category", category);
+  const button = (key: string, values = {}) => {
+    const one = phrase("button", key, values) as HTMLButtonElement;
+    one.type = "button";
+    one.className = "secondary";
+    return one;
+  };
+  const suggestion = row.suggestion;
+  const guess = suggestion && !suggestion.by_rule ? suggestion.category_id : undefined;
+  const accept = guess ? button("import.accept", { category: categoryName(names, guess) }) : undefined;
+  accept?.addEventListener("click", () => {
+    category.value = guess ?? "";
+    category.dispatchEvent(new Event("change", { bubbles: true }));
+    category.focus();
+  });
+  const propose = button("rule.propose");
+  propose.addEventListener("click", () => {
+    const target = opened;
+    if (!target) return;
+    const rule = {
+      counterparty: row.counterparty.slice(0, 100),
+      text: row.counterparty ? "" : row.text.slice(0, 100),
+      category_id: category.value,
+    };
+    void run(async () => {
+      await save(target);
+      await proposeRule(rule, `import/${target.review.id}`);
+    });
+  });
   const describe = () => {
-    categoryField.hidden = action.value !== "book";
+    const book = action.value === "book";
+    categoryField.hidden = !book;
+    why.hidden = chosen || (!book && action.value !== "");
+    if (accept) accept.hidden = chosen || !book;
+    propose.hidden = !(book && chosen && category.value && mayPost(currentSpace()));
   };
   describe();
 
-  area.addEventListener("change", () => {
+  area.addEventListener("change", (event) => {
     const target = opened;
     if (!target) return;
+    if (event.target === category) chosen = true;
     describe();
-    const [chosen = "", other = ""] = action.value.split(" ");
-    const transfer = chosen === "book" && other !== "";
+    const [wanted = "", other = ""] = action.value.split(" ");
+    const transfer = wanted === "book" && other !== "";
     target.waiting.set(row.number, {
       number: row.number,
-      action: (action.value === suggested ? "" : chosen) as RowAction,
-      category_id: transfer ? "" : category.value,
-      transaction_id: chosen === "connect" ? other : "",
+      action: (action.value === suggested ? "" : wanted) as RowAction,
+      category_id: transfer || !chosen ? "" : category.value,
+      category_chosen: chosen && !transfer,
+      transaction_id: wanted === "connect" ? other : "",
       transfer_account_id: transfer ? other : "",
     });
     // Two rows cannot have the same transaction, so a choice can end another one.
-    const connecting = row.action === "connect" || chosen === "connect";
-    row.action = chosen as RowAction;
+    const connecting = row.action === "connect" || wanted === "connect";
+    row.action = wanted as RowAction;
     void attempt(async () => {
       await save(target);
       if (connecting && target === opened) await showRows(target, rowList.childElementCount);
     });
   });
-  area.append(labelled("import.action", action), categoryField);
+  area.append(labelled("import.action", action), categoryField, ...(accept ? [accept] : []), propose);
   return area;
 }
 
@@ -733,12 +783,14 @@ async function showRows(target: Opened, count = 0, add = false): Promise<void> {
 
 async function show(id: string, count = 0): Promise<void> {
   const names = await loadNames();
-  const review = await load((space) => api.import(space, id));
-  if (!names || !review) return;
+  const loaded = await load((space) => Promise.all([api.import(space, id), api.rules(space)]));
+  if (!names || !loaded) return;
+  const [review, rules] = loaded;
   opened = {
     space: spaceId(),
     review,
     names,
+    rules,
     waiting: new Map(),
     next: 0,
     operation: crypto.randomUUID(),
@@ -798,6 +850,15 @@ async function step(action: (target: Opened) => Promise<unknown>): Promise<void>
     throw error;
   }
 }
+
+onClick("#accept-suggestions", () =>
+  step(async (target) => {
+    target.review = await api.acceptSuggestions(target.space, target.review);
+    if (target !== opened) return;
+    describeImport(target);
+    await showRows(target, rowList.childElementCount);
+  }),
+);
 
 onClick("#book-import", () =>
   step(async ({ space, review, operation }) => {

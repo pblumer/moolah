@@ -55,6 +55,8 @@ type importReviewView struct {
 	States   map[ledger.RowState]int `json:"states"`
 	// Results counts every row once, by what booking does or did with it.
 	Results map[string]int `json:"results"`
+	// Suggested counts the rows whose category a person can accept.
+	Suggested int `json:"suggested"`
 }
 
 type importRowView struct {
@@ -78,8 +80,10 @@ type importRowView struct {
 	Match            *transactionView  `json:"match,omitempty"`
 	Candidates       []transactionView `json:"candidates"`
 	Counterparts     []counterpartView `json:"counterparts"`
-	Action           ledger.Action     `json:"action"` // empty: undecided
-	CategoryID       string            `json:"category_id,omitempty"`
+	Action           ledger.Action     `json:"action"`                // empty: undecided
+	CategoryID       string            `json:"category_id,omitempty"` // also that of a rule
+	CategoryChosen   bool              `json:"category_chosen"`
+	Suggestion       *suggestionView   `json:"suggestion,omitempty"`
 	TransferID       string            `json:"transfer_account_id,omitempty"`
 	ConnectID        string            `json:"connect_id,omitempty"`
 	TransactionID    string            `json:"transaction_id,omitempty"`
@@ -144,6 +148,9 @@ func (a *api) replyImport(w http.ResponseWriter, status int, r ledger.Review, er
 	for _, row := range r.Rows {
 		out.States[row.State]++
 		out.Results[rowResult(row)]++
+		if r.State == ledger.ImportDraft && row.Acceptable() {
+			out.Suggested++
+		}
 	}
 	reply(w, status, out)
 }
@@ -294,7 +301,8 @@ func viewImportRow(r ledger.ReviewedRow, known map[string]ledger.Transaction) im
 		Amount: viewMoney(r.Amount), Original: viewMoney(r.Original), Text: r.Text, Counterparty: r.Counterparty,
 		BankReference: r.BankReference, PaymentReference: r.PaymentReference, Reversal: r.Reversal,
 		Problems: append([]importer.Code{}, r.Problems...), Notes: append([]importer.Code{}, r.Notes...),
-		State: r.State, Reason: r.Reason, Candidates: []transactionView{}, Counterparts: []counterpartView{}, Action: r.Action, CategoryID: r.Choice.CategoryID,
+		State: r.State, Reason: r.Reason, Candidates: []transactionView{}, Counterparts: []counterpartView{}, Action: r.Action, CategoryID: r.Category(),
+		CategoryChosen: r.Choice.CategoryChosen, Suggestion: viewSuggestion(r.Suggestion),
 		TransactionID: r.TransactionID, Released: r.Released}
 	if r.Action == ledger.ConnectRow {
 		v.ConnectID = r.Choice.TransactionID

@@ -120,6 +120,9 @@ type Choice struct {
 	// TransferAccountID is another own account. The row is then booked as a
 	// transfer and has no category.
 	TransferAccountID string `json:"transfer_account_id"`
+	// CategoryChosen: a person decided about the category, also that there is
+	// none. Otherwise a rule can set it.
+	CategoryChosen bool `json:"category_chosen"`
 	// For is the situation in which the action was chosen. In another one, for
 	// example when the payment has been booked meanwhile, it does not count.
 	For string `json:"-"`
@@ -171,7 +174,7 @@ type Counterpart struct {
 }
 
 // ImportContent is an import with everything it is compared with. The last
-// four are only read for drafts.
+// seven are only read for drafts.
 type ImportContent struct {
 	Import
 	Rows        []StatementRow
@@ -180,6 +183,9 @@ type ImportContent struct {
 	// Counterparts have the opposite amount and are at most NearDays apart.
 	Counterparts []Counterpart
 	BookedAs     string // ID of the booked import of the same file
+	Accounts     []Account
+	Rules        []Rule
+	Frequencies  []Frequency
 }
 
 // NearDays is how far a transaction entered by hand can be from the row.
@@ -222,6 +228,7 @@ type ReviewedRow struct {
 	// Counterparts are ordered by how well they fit. A row can be connected to
 	// those with a transaction, too, which then becomes a transfer.
 	Counterparts []Counterpart
+	Suggestion   *Suggestion
 	Action       Action // empty: a person must decide
 }
 
@@ -449,8 +456,13 @@ func (c ImportContent) review() Review {
 	}
 	c.compare(out.Rows)
 	connected := map[string]bool{}
+	suggester := newSuggester(c.Rules, c.Frequencies, c.Accounts)
 	for i := range out.Rows {
-		out.Rows[i].decide(connected)
+		r := &out.Rows[i]
+		r.decide(connected)
+		if r.State == RowNew || r.State == RowUncertain {
+			r.Suggestion = suggester.suggest(payment{c.AccountID, r.Amount, r.Counterparty, []string{r.Text, r.PaymentReference}})
+		}
 	}
 	out.Token = out.token()
 	return out
@@ -651,7 +663,10 @@ func (r Review) token() string {
 	_ = e.Encode([]any{r.ID, r.Version, r.BookedAs}) // a hash cannot fail
 	for _, row := range r.Rows {
 		_ = e.Encode([]any{row.Number, row.situation(), row.Candidates, row.Action, row.Choice.CategoryID, row.Choice.TransactionID,
-			row.Choice.TransferAccountID})
+			row.Choice.TransferAccountID, row.Choice.CategoryChosen})
+		if s := row.Suggestion; s != nil {
+			_ = e.Encode([]any{s.RuleID, s.CategoryID, s.ByRule, s.Counterparty, s.Tags})
+		}
 		for _, c := range row.Counterparts {
 			_ = e.Encode([]any{c.AccountID, c.TransactionID, c.EntryID, c.Date})
 		}
@@ -706,6 +721,9 @@ func (s *Service) ChooseRows(ctx context.Context, scope space.Scope, id, token s
 		kind := Expense
 		if row.Amount.Sign() > 0 {
 			kind = Income
+		}
+		if c.CategoryID != "" {
+			c.CategoryChosen = true
 		}
 		_, known := categories[c.CategoryID]
 		switch {
@@ -815,7 +833,7 @@ func (s *Service) booking(scope space.Scope, review Review, accounts []Account, 
 			if r.Amount.Sign() > 0 {
 				kind, t = Earning, Income
 			}
-			category := r.Choice.CategoryID
+			category := r.Category()
 			if r.Choice.TransferAccountID != "" {
 				kind, category = Transfer, r.Choice.TransferAccountID
 			}
@@ -830,7 +848,11 @@ func (s *Service) booking(scope space.Scope, review Review, accounts []Account, 
 					category, collect[t] = a.ID, a.ID
 				}
 			}
-			e, err := bookedEntry(r.StatementRow, review.AccountID, kind, category)
+			var labels LabelInput
+			if r.Suggestion != nil && kind != Transfer {
+				labels.Counterparty, labels.Tags = r.Suggestion.Counterparty, r.Suggestion.Tags
+			}
+			e, err := bookedEntry(r.StatementRow, review.AccountID, kind, category, labels)
 			if err != nil {
 				return Booking{}, fmt.Errorf("row %d: %w", r.Number, err)
 			}
@@ -854,8 +876,9 @@ func transfer(own, other string, change money.Amount) Entry {
 
 // bookedEntry turns a row into an expense, an income or a transfer; other is
 // the category or the other account. The text goes into the note, so that it
-// can be found; the row keeps it in any case.
-func bookedEntry(r StatementRow, accountID string, kind EntryKind, other string) (Entry, error) {
+// can be found; the row keeps it in any case. A rule can set the counterparty
+// and tags.
+func bookedEntry(r StatementRow, accountID string, kind EntryKind, other string, labels LabelInput) (Entry, error) {
 	e := Entry{Kind: kind, Draft: Draft{Postings: []Posting{{accountID, r.Amount}, {other, r.Amount.Neg()}}}}
 	if kind == Transfer {
 		e = transfer(accountID, other, r.Amount)
@@ -869,9 +892,12 @@ func bookedEntry(r StatementRow, accountID string, kind EntryKind, other string)
 			e.Original = o
 		}
 	}
-	counterparty := []rune(r.Counterparty)
+	labels.Note = r.Text
+	if labels.Counterparty == "" {
+		labels.Counterparty = shortened(r.Counterparty)
+	}
 	var err error
-	e.Labels, err = LabelInput{Note: r.Text, Counterparty: string(counterparty[:min(len(counterparty), maxLabelLength)])}.labels()
+	e.Labels, err = labels.labels()
 	if err != nil {
 		return Entry{}, err
 	}

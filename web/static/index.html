@@ -10,7 +10,7 @@
     <script type="module" src="/js/main.js"></script>
   </head>
   <body data-state="loading">
-    <svg class="sprite" aria-hidden="true"><symbol id="icon-overview" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></symbol><symbol id="icon-month" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5" /></symbol><symbol id="icon-categories" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01" /></symbol><symbol id="icon-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol><symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol><symbol id="icon-rates" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></symbol><symbol id="icon-space" viewBox="0 0 24 24"><path d="M5 21V4h14v17M3 21h18M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-5h4v5" /></symbol><symbol id="icon-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20" /></symbol><symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" /></symbol><symbol id="icon-import" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M4 15v5h16v-5" /></symbol><symbol id="icon-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol><symbol id="icon-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol><symbol id="icon-bank" viewBox="0 0 24 24"><path d="M4 10l8-5 8 5zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16" /></symbol><symbol id="icon-cash" viewBox="0 0 24 24"><path d="M4 7h16v11H4zM12 10a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" /></symbol><symbol id="icon-card" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18" /></symbol></svg>
+    <svg class="sprite" aria-hidden="true"><symbol id="icon-overview" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></symbol><symbol id="icon-inbox" viewBox="0 0 24 24"><path d="M4 14l3-9h10l3 9v6H4zM4 14h5l1 2h4l1-2h5" /></symbol><symbol id="icon-rules" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h3M11 12h9M4 18h8M16 18h4M16 4v4M9 10v4M14 16v4" /></symbol><symbol id="icon-month" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5" /></symbol><symbol id="icon-categories" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01" /></symbol><symbol id="icon-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol><symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol><symbol id="icon-rates" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4" /></symbol><symbol id="icon-space" viewBox="0 0 24 24"><path d="M5 21V4h14v17M3 21h18M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-5h4v5" /></symbol><symbol id="icon-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15.5 15.5L20 20" /></symbol><symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" /></symbol><symbol id="icon-import" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M4 15v5h16v-5" /></symbol><symbol id="icon-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol><symbol id="icon-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol><symbol id="icon-bank" viewBox="0 0 24 24"><path d="M4 10l8-5 8 5zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16" /></symbol><symbol id="icon-cash" viewBox="0 0 24 24"><path d="M4 7h16v11H4zM12 10a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" /></symbol><symbol id="icon-card" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18" /></symbol></svg>
     <div id="side">
       <header id="top">
         <strong>{{.Name}}</strong>
@@ -33,11 +33,12 @@
         <a href="#/search" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-search" /></svg><span data-i18n="search.title">Search</span></a>
         <a href="#/entry/new" id="record" class="record"><svg class="icon" aria-hidden="true"><use href="#icon-plus" /></svg><span data-i18n="transaction.record_short">Transaction</span></a>
         <a href="#/categories"><svg class="icon" aria-hidden="true"><use href="#icon-categories" /></svg><span data-i18n="nav.categories">Categories</span></a>
+        <a href="#/inbox" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-inbox" /></svg><span data-i18n="inbox.title">Without a category</span></a>
         <a href="#/imports" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-import" /></svg><span data-i18n="import.title">Import statements</span></a>
         <a href="#/rates" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-rates" /></svg><span data-i18n="rate.title">Exchange rates</span></a>
         <a href="#/space" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-space" /></svg><span data-i18n="nav.space">Space</span></a>
         <a href="#/settings" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-settings" /></svg><span data-i18n="nav.settings">Settings</span></a>
-        <a href="#/more" data-for="imports rates space settings" class="narrow"><svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg><span data-i18n="nav.more">More</span></a>
+        <a href="#/more" data-for="inbox imports rates space settings" class="narrow"><svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg><span data-i18n="nav.more">More</span></a>
       </nav>
       <section id="side-accounts" hidden>
         <h2 data-i18n="accounts.title">Accounts</h2>
@@ -301,6 +302,8 @@
 <div id="import-notes" class="fields"></div>
 <div class="actions">
 <button id="book-import" type="button"></button>
+<button id="accept-suggestions" type="button" class="secondary" data-i18n="import.accept_all"></button>
+<a id="to-inbox" href="#/inbox" data-i18n="inbox.title">Without a category</a>
 <button id="show-uncertain" type="button" class="secondary" data-i18n="import.show_uncertain">Show uncertain rows</button>
 <a id="change-columns" href="#/columns" data-i18n="import.change_columns">Change the columns</a>
 <button id="discard-import" type="button" class="secondary" data-i18n="import.discard">Discard</button>
@@ -323,6 +326,65 @@
 </fieldset></form>
 <ul id="import-rows" class="list import-rows"></ul>
 <button id="more-rows" type="button" class="secondary" data-i18n="import.more">Show more</button>
+</div>
+</section>
+
+<section data-page="inbox" hidden>
+<div class="hero">
+<h1 tabindex="-1" data-i18n="inbox.title">Without a category</h1>
+</div>
+<div class="content">
+<p class="hint" data-i18n="inbox.hint">Booked expenses and income that have no category yet. Suggestions count only when you save them. After that, the import of these transactions can no longer be undone as a whole.</p>
+<p><a href="#/rules" data-i18n="rule.title">Rules</a></p>
+<p id="inbox-empty" data-i18n="inbox.empty" hidden>Everything has a category.</p>
+<ul id="inbox" class="list import-rows"></ul>
+<p class="actions"><button id="save-inbox" type="button" hidden></button>
+<button id="more-inbox" type="button" class="secondary" data-i18n="action.more" hidden>Show older ones</button></p>
+</div>
+</section>
+
+<section data-page="rules" data-section="inbox" hidden>
+<div class="hero">
+<a class="back" href="#/inbox"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="inbox.title">Without a category</span></a>
+<h1 tabindex="-1" data-i18n="rule.title">Rules</h1>
+</div>
+<div class="content">
+<p class="hint" data-i18n="rule.hint">The first rule that fits a payment counts. Rules apply to drafts of imports and to suggestions; what is booked stays as it is.</p>
+<p data-change><a href="#/rule/new" data-i18n="rule.new">New rule</a></p>
+<p id="no-rules" data-i18n="rule.none" hidden>No rules yet.</p>
+<ol id="rules" class="list rows rules"></ol>
+</div>
+</section>
+
+<section data-page="rule" data-section="inbox" hidden>
+<div class="hero">
+<a class="back" href="#/rules"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="rule.title">Rules</span></a>
+<h1 id="rule-title" tabindex="-1" data-i18n="rule.new">New rule</h1>
+</div>
+<div class="content sheet">
+<form id="rule-form">
+<fieldset class="fields"><legend data-i18n="rule.conditions">If all of this fits</legend>
+<p class="hint" data-i18n="rule.pattern_hint">A part of the text is enough; * stands for anything in between. Empty fields do not count.</p>
+<label><span data-i18n="field.counterparty">Counterparty</span><input name="counterparty" maxlength="100" autocomplete="off" /></label>
+<label><span data-i18n="rule.text">Text of the bank</span><input name="text" maxlength="100" autocomplete="off" /></label>
+<div class="pair">
+<label><span data-i18n="search.min">Amount from</span><input name="min" inputmode="decimal" autocomplete="off" /></label>
+<label><span data-i18n="search.max">Amount up to</span><input name="max" inputmode="decimal" autocomplete="off" /></label>
+</div>
+<label><span data-i18n="rule.currency">Currency of the amounts</span><select name="currency"></select></label>
+<label><span data-i18n="field.account_journal">Account</span><select name="account_id"></select></label>
+</fieldset>
+<fieldset class="fields"><legend data-i18n="rule.results">Then suggest</legend>
+<label><span data-i18n="field.category">Category</span><select name="category_id"></select></label>
+<label><span data-i18n="field.counterparty">Counterparty</span><input name="set_counterparty" list="counterparties" maxlength="64" autocomplete="off" /></label>
+<label><span data-i18n="field.tags_input">Tags, separated by commas</span><input name="tags" autocomplete="off" /></label>
+</fieldset>
+<label class="check"><input type="checkbox" name="enabled" checked /><span data-i18n="rule.enabled">The rule is on</span></label>
+<button data-i18n="action.save" type="submit">Save</button>
+<p id="rule-changed" class="hint" hidden></p>
+<p id="rule-actions" class="actions"><button data-i18n="action.delete" id="delete-rule" type="button" class="secondary">Delete</button>
+<button data-i18n="action.delete_confirm" id="confirm-delete-rule" type="button" hidden>Yes, delete</button></p>
+</form>
 </div>
 </section>
 
@@ -584,6 +646,8 @@
 <div class="hero"><h1 tabindex="-1" data-i18n="nav.more">More</h1></div>
 <div class="content"><ul class="list menu">
 <li><svg class="icon" aria-hidden="true"><use href="#icon-import" /></svg><a href="#/imports" data-i18n="import.title">Import statements</a></li>
+<li><svg class="icon" aria-hidden="true"><use href="#icon-inbox" /></svg><a href="#/inbox" data-i18n="inbox.title">Without a category</a></li>
+<li><svg class="icon" aria-hidden="true"><use href="#icon-rules" /></svg><a href="#/rules" data-i18n="rule.title">Rules</a></li>
 <li><svg class="icon" aria-hidden="true"><use href="#icon-rates" /></svg><a href="#/rates" data-i18n="rate.title">Exchange rates</a></li>
 <li><svg class="icon" aria-hidden="true"><use href="#icon-space" /></svg><a href="#/space" data-i18n="nav.space">Space</a></li>
 <li><svg class="icon" aria-hidden="true"><use href="#icon-settings" /></svg><a href="#/settings" data-i18n="nav.settings">Settings</a></li>

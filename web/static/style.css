@@ -1232,6 +1232,27 @@
     padding-block: 0.375rem;
   }
 
+  .rules {
+    counter-reset: rule;
+  }
+
+  .rules li {
+    grid-template-columns: 1fr auto;
+    gap: 0 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .rules .hint {
+    grid-column: 1;
+  }
+
+  .rules .order {
+    display: flex;
+    grid-area: 1 / 2 / span 2;
+    gap: 0.5rem;
+    align-self: center;
+  }
+
   .versions li {
     display: block;
     padding-block: 0.75rem;

@@ -87,6 +87,14 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("GET /api/v1/spaces/{space}/transactions/{transaction}/candidates", space.Post, a.listCandidates)
 	a.space("PUT /api/v1/spaces/{space}/transactions/{transaction}/link", space.Post, a.linkMovement)
 	a.space("POST /api/v1/spaces/{space}/transactions/{transaction}/unlinking", space.Post, a.unlinkMovement)
+	a.space("GET /api/v1/spaces/{space}/rules", space.View, a.listRules)
+	a.space("POST /api/v1/spaces/{space}/rules", space.Post, a.addRule)
+	a.space("PUT /api/v1/spaces/{space}/rules", space.Post, a.orderRules)
+	a.space("PUT /api/v1/spaces/{space}/rules/{rule}", space.Post, a.changeRule)
+	a.space("POST /api/v1/spaces/{space}/rules/{rule}/deletion", space.Post, a.deleteRule)
+	a.space("GET /api/v1/spaces/{space}/inbox", space.View, a.getInbox)
+	a.space("POST /api/v1/spaces/{space}/inbox", space.Post, a.categorize)
+	a.space("POST /api/v1/spaces/{space}/imports/{import}/suggestions", space.Prepare, a.acceptSuggestions)
 	a.space("GET /api/v1/spaces/{space}/months/{month}", space.View, a.getMonth)
 	a.space("GET /api/v1/spaces/{space}/worth", space.View, a.getWorth)
 	a.space("GET /api/v1/spaces/{space}/worth/history", space.View, a.getWorthHistory)
@@ -500,6 +508,12 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnprocessableEntity, "account_invalid")
 	case errors.Is(err, ledger.ErrTransaction):
 		fail(w, http.StatusUnprocessableEntity, "transaction_invalid")
+	case errors.Is(err, ledger.ErrRule):
+		fail(w, http.StatusUnprocessableEntity, "rule_invalid")
+	case errors.Is(err, ledger.ErrNoRule):
+		fail(w, http.StatusNotFound, "rule_not_found")
+	case errors.Is(err, ledger.ErrRulesFull):
+		fail(w, http.StatusConflict, "rules_full")
 	case errors.Is(err, ledger.ErrLabels):
 		fail(w, http.StatusUnprocessableEntity, "labels_invalid")
 	case errors.Is(err, ledger.ErrFilter):
