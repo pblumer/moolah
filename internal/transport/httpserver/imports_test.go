@@ -32,7 +32,7 @@ func TestImport(t *testing.T) {
 
 	draft := h.post(t, "reviewer", path+"/imports", upload)
 	at := path + "/imports/" + draft["id"].(string)
-	if draft["state"] != "draft" || fmt.Sprint(draft["states"], draft["actions"]) != "map[new:6] map[book:6]" || draft["account_ending"] != "2957" {
+	if draft["state"] != "draft" || fmt.Sprint(draft["states"], draft["results"]) != "map[new:6] map[book:6]" || draft["account_ending"] != "2957" {
 		t.Fatal(draft)
 	}
 	_, page, _ := h.people["viewer"].do("GET", at+"/rows?state=new&after=3", "")
@@ -117,6 +117,20 @@ func TestRefusedUploads(t *testing.T) {
 		if text, _ := json.Marshal(got); strings.Contains(string(text), "secret") {
 			t.Errorf("%s: the answer quotes the file", name)
 		}
+	}
+	// Looking at columns keeps nothing and has the same limits.
+	columns := func(content []byte) (int, map[string]any) {
+		status, got, _ := owner.do("POST", path+"/columns", `{"file":"`+base64.StdEncoding.EncodeToString(content)+`"}`)
+		return status, got
+	}
+	if status, got := columns([]byte("Date;Text\n2.1.26;<b>x</b>\n")); status != 200 || fmt.Sprint(got) != "map[rows:[map[cells:[Date Text] line:1] map[cells:[2.1.26 <b>x</b>] line:2]] separator:;]" {
+		t.Error(status, got)
+	}
+	if status, got := columns(big); status != 413 || code(got) != "file_too_large" {
+		t.Error(status, got)
+	}
+	if status, got := columns([]byte("<Document>")); status != 422 || code(got) != "file_format" {
+		t.Error(status, got)
 	}
 	// Other routes keep their small limit.
 	if status, got, _ := owner.do("POST", "/api/v1/spaces", `{"name":"`+strings.Repeat("x", maxJSONBytes)+`"}`); status != 400 || code(got) != "invalid_request" {

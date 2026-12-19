@@ -85,11 +85,13 @@ func (p Profile) TextSource() string {
 	return hex.EncodeToString(sum[:8])
 }
 
+var separators = []string{";", "\t", ",", "|"}
+
 func (p *Profile) check() error {
 	pair := p.Debit.set() && p.Credit.set() && !p.Amount.set() && !p.Invert
 	single := p.Amount.set() && !p.Debit.set() && !p.Credit.set()
 	switch {
-	case !slices.Contains([]string{";", ",", "|", "\t"}, p.Separator),
+	case !slices.Contains(separators, p.Separator),
 		!slices.Contains([]string{"", ".", ","}, p.Decimal),
 		!slices.Contains([]DateOrder{"", DayFirst, MonthFirst, YearFirst}, p.Dates),
 		p.Skip < 0, !p.Booked.set(), !pair && !single, len(p.Texts) > 10,
@@ -128,7 +130,7 @@ func ParseCSV(ctx context.Context, data []byte, p Profile) (Statement, Profile, 
 		return Statement{}, p, err
 	}
 	text, _ := charset.Decode(data)
-	records, err := readRecords(ctx, text, rune(p.Separator[0]))
+	records, err := readRecords(ctx, text, rune(p.Separator[0]), MaxRows)
 	if err != nil {
 		return Statement{}, p, err
 	}
@@ -172,7 +174,75 @@ func ParseCSV(ctx context.Context, data []byte, p Profile) (Statement, Profile, 
 	return s, p, nil
 }
 
-func readRecords(ctx context.Context, text string, separator rune) ([]record, error) {
+// Line is a row of a text file as it is.
+type Line struct {
+	Number int      `json:"line"`
+	Cells  []string `json:"cells"`
+}
+
+const (
+	previewRows = 20
+	guessRows   = 200
+	maxCell     = 100 // characters in a preview
+)
+
+// Preview returns the first rows of a text file, so that a person can say what
+// the columns mean. An empty separator is replaced by the one that gives most
+// rows the same number of columns, and more columns if there is a tie.
+func Preview(ctx context.Context, data []byte, separator string) (string, []Line, error) {
+	if len(data) > MaxBytes {
+		return "", nil, ErrTooLarge
+	}
+	if Detect(data) != KindText {
+		return "", nil, ErrFormat
+	}
+	choices := separators
+	if separator != "" {
+		if !slices.Contains(separators, separator) {
+			return "", nil, ErrProfile
+		}
+		choices = []string{separator}
+	}
+	text, _ := charset.Decode(data)
+	var found []record
+	var failed error
+	best, width := 0, 0
+	for _, s := range choices {
+		records, err := readRecords(ctx, text, rune(s[0]), guessRows)
+		if err != nil {
+			failed = err
+			continue
+		}
+		counts := map[int]int{}
+		for _, r := range records {
+			counts[len(r.cells)]++
+		}
+		for n, count := range counts {
+			if (n > 1 || separator != "") && (count > best || count == best && n > width) {
+				best, width, separator, found = count, n, s, records
+			}
+		}
+	}
+	if found == nil {
+		if failed != nil {
+			return "", nil, failed
+		}
+		return "", nil, ErrColumns
+	}
+	var lines []Line
+	for _, r := range found[:min(len(found), previewRows)] {
+		for i, cell := range r.cells {
+			if runes := []rune(cell); len(runes) > maxCell {
+				r.cells[i] = string(runes[:maxCell])
+			}
+		}
+		lines = append(lines, Line{r.line, r.cells})
+	}
+	return separator, lines, nil
+}
+
+// readRecords reads up to limit rows; a file with more than MaxRows is refused.
+func readRecords(ctx context.Context, text string, separator rune, limit int) ([]record, error) {
 	if strings.ContainsRune(text, 0) {
 		return nil, ErrFormat
 	}
@@ -194,7 +264,10 @@ func readRecords(ctx context.Context, text string, separator rune) ([]record, er
 		if err != nil || len(cells) > maxColumns || slices.ContainsFunc(cells, func(c string) bool { return len(c) > maxField }) {
 			return nil, ErrDamaged
 		}
-		if len(records) == MaxRows {
+		if len(records) == limit {
+			if limit < MaxRows {
+				return records, nil
+			}
 			return nil, ErrRows
 		}
 		line, _ := reader.FieldPos(0)

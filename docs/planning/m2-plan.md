@@ -54,7 +54,7 @@ As in ADR-0011: an import is a draft until it is booked; rows are new, already t
 
 Acceptance: the same file, overlapping files, two equal payments on one day, repeated and simultaneous booking, and killed processes. Every route has its case in the access test.
 
-Done: `internal/ledger/statement.go` with its tests in `internal/storage/sqlite/statement_test.go`, and the routes below `/imports`. `TestRandomOverlaps` compares overlapping files in random order with a single import. Imported rows become expenses or income; transfers between own accounts and refunds follow with M2.5. There are no pages yet.
+Done: `internal/ledger/statement.go` with its tests in `internal/storage/sqlite/statement_test.go`, and the routes below `/imports`. `TestRandomOverlaps` compares overlapping files in random order with a single import. Imported rows become expenses or income; transfers between own accounts and refunds follow with M2.5.
 
 ### M2.4 - Import pages and CSV mapping
 
@@ -63,6 +63,8 @@ Done: `internal/ledger/statement.go` with its tests in `internal/storage/sqlite/
 - Every row is accounted for: booked, already there, left out by the person, or faulty.
 
 Acceptance: browser test in both languages; texts with markup and instructions are shown as plain text.
+
+Done: `web/src/imports.ts` and `web/src/mapping.ts`. The browser test maps columns, decides, books, imports the same file again, undoes, and chooses one of two accounts in a CAMT.053 file, in both languages. The mapping is that of the last import of the account. The view of a reviewer is not part of the browser test, because people cannot be added in the pages yet; their rights are tested on the server.
 
 ### M2.5 - Transfers, card payments and reconciliation
 

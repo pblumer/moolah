@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { locales, type Messages, negotiate, translate } from "../src/i18n.ts";
 
@@ -56,4 +56,28 @@ test("every error code of the server has a text", () => {
   // These answer requests that the page itself never makes.
   const internal = new Set(["not_found", "json_required", "invalid_request"]);
   for (const code of codes) assert.ok(internal.has(code) || `error.${code}` in catalog("en"), code);
+});
+
+test("every state, reason and problem of an imported row has a text", () => {
+  const importer = read("../../internal/importer/importer.go");
+  const ledger = read("../../internal/ledger/statement.go");
+  const find = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((m) => m[1] ?? "");
+  const codes = [
+    ...find(importer, /^\t\w+ +Code += "(\w+)"/gm),
+    ...find(ledger, /^\t\w+ +Reason += "(\w+)"/gm),
+  ].map((code) => `row.${code}`);
+  const states = [
+    ...find(ledger, /^\t\w+ +RowState += "(\w+)"/gm).map((state) => `import.state_${state}`),
+    ...find(ledger, /^\t\w+ +ImportState += "(\w+)"/gm).map((state) => `import.${state}`),
+  ];
+  assert.equal(codes.length, 22);
+  assert.equal(states.length, 7);
+  for (const key of [...codes, ...states]) assert.ok(key in catalog("en"), key);
+});
+
+test("every text named in the scripts exists", () => {
+  for (const file of readdirSync(new URL("../src", import.meta.url))) {
+    for (const [, key = ""] of read(`../src/${file}`).matchAll(/"((?:import|columns|row)\.\w+)"/g))
+      assert.ok(key in catalog("en"), `${file}: ${key}`);
+  }
 });

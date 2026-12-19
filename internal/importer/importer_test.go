@@ -481,6 +481,43 @@ func FuzzCSV(f *testing.F) {
 	})
 }
 
+func TestPreview(t *testing.T) {
+	for name, want := range map[string]struct {
+		separator string
+		rows      int
+		title     []string
+	}{
+		"signed.csv":      {";", 10, nil},
+		"card.csv":        {",", 5, nil},
+		"two-columns.csv": {"\t", 7, []string{"Datum", "Valuta", "Text", "Empfänger", "Belastung", "Gutschrift", "Saldo", "Referenz"}},
+	} {
+		data, err := os.ReadFile("../../testdata/statements/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		separator, rows, err := Preview(t.Context(), data, "")
+		if err != nil || separator != want.separator || len(rows) != want.rows || want.title != nil && !slices.Equal(rows[0].Cells, want.title) {
+			t.Errorf("%s: %q %d %v %v", name, separator, len(rows), rows, err)
+		}
+	}
+	long := strings.Repeat("ä", 300) + ";b\n"
+	separator, rows, err := Preview(t.Context(), []byte(strings.Repeat(long, MaxRows+5)), "")
+	if err != nil || separator != ";" || len(rows) != previewRows || rows[0].Cells[0] != strings.Repeat("ä", maxCell) {
+		t.Error(separator, len(rows), err)
+	}
+	if _, rows, err := Preview(t.Context(), []byte("a;b,c"), ","); err != nil || len(rows[0].Cells) != 2 || rows[0].Cells[0] != "a;b" {
+		t.Error("chosen separator:", rows, err)
+	}
+	for _, c := range []struct {
+		data, separator string
+		want            error
+	}{{"a;b", "x", ErrProfile}, {"one\ntwo", "", ErrColumns}, {"%PDF-1.7", "", ErrFormat}, {"", "", ErrFormat}} {
+		if _, _, err := Preview(t.Context(), []byte(c.data), c.separator); !errors.Is(err, c.want) {
+			t.Errorf("%q: %v", c.data, err)
+		}
+	}
+}
+
 // One file can have several accounts, and several statements for each.
 func TestAccountsInFile(t *testing.T) {
 	statement := func(id, currency string) string {

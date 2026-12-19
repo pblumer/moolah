@@ -41,6 +41,11 @@ export function mayPost(space: Space | undefined): boolean {
   return space?.role === "owner" || space?.role === "editor";
 }
 
+/** Whether the role may prepare imports. */
+export function mayPrepare(space: Space | undefined): boolean {
+  return mayPost(space) || space?.role === "reviewer";
+}
+
 export function currentSpace(): Space | undefined {
   return spaces.find(({ id }) => id === choice.value) ?? spaces[0];
 }

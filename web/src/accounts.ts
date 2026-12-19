@@ -210,6 +210,9 @@ function showAccount(shown: Account): void {
   }
   find<HTMLElement>("#account-closed").hidden = !shown.closed;
   find<HTMLElement>("#account-record").hidden = shown.closed;
+  const importing = find<HTMLAnchorElement>("#account-import");
+  importing.href = `#/imports/${shown.id}`;
+  importing.hidden = shown.closed;
   find<HTMLElement>("#toggle-account").dataset["i18n"] = shown.closed ? "action.reopen" : "action.close";
   find<HTMLElement>("#confirm-close").hidden = true;
   allowChanges();

@@ -1,3 +1,5 @@
+import type { Mapping } from "./mapping.ts";
+
 export interface State {
   state: "no_data" | "locked" | "needs_owner" | "signed_out" | "signed_in";
   person?: { id: string; login_name: string; locale: string } & Appearance;
@@ -226,12 +228,102 @@ export interface Owner {
 }
 
 /** Carries an error code of the server, or "network". */
+export type RowState = "new" | "present" | "uncertain" | "faulty";
+/** What booking does with a row; empty if a person must decide. */
+export type RowAction = "" | "book" | "skip" | "connect";
+export type RowResult = "book" | "connect" | "undecided" | "present" | "skip" | "faulty";
+
+export interface Import {
+  id: string;
+  account_id: string;
+  format: string;
+  mapping?: Mapping;
+  account_ending: string;
+  statements: { from?: string; to?: string; ignored?: number[]; problems?: string[] }[];
+  state: "draft" | "booked" | "undone";
+  created_by: string;
+  created_at: string;
+  row_count: number;
+}
+
+export interface ImportReview extends Import {
+  /** A booked import with the same file. */
+  booked_as?: string;
+  /** Names what the person saw; every change of a draft needs it. */
+  review?: string;
+  states: Partial<Record<RowState, number>>;
+  /** Counts every row once. */
+  results: Partial<Record<RowResult, number>>;
+}
+
+/** The texts come from a file and are only shown as they are. */
+export interface ImportRow {
+  number: number;
+  position: number;
+  booked: string;
+  amount?: Money;
+  original?: Money;
+  text: string;
+  counterparty: string;
+  bank_reference?: string;
+  payment_reference?: string;
+  problems: string[];
+  notes: string[];
+  state: RowState;
+  reason?: string;
+  match?: Transaction;
+  candidates: Transaction[];
+  action: RowAction;
+  category_id?: string;
+  connect_id?: string;
+  transaction_id?: string;
+  released: boolean;
+}
+
+export interface RowChoice {
+  number: number;
+  action: RowAction;
+  category_id: string;
+  transaction_id: string;
+}
+
+export interface ImportInput {
+  operation: string;
+  account_id: string;
+  /** In base64. */
+  file: string;
+  mapping?: Mapping | undefined;
+  part: number;
+}
+
+/** The first rows of a text file. */
+export interface FileColumns {
+  separator: string;
+  rows: { line: number; cells: string[] }[];
+}
+
+/** An account in a file that has several. */
+export interface FilePart {
+  part: number;
+  account_ending: string;
+  currency: string;
+  rows: number;
+}
+
+/** More about some errors. */
+export interface ErrorDetails {
+  accounts?: FilePart[];
+  transactions?: string[];
+}
+
 export class ApiError extends Error {
   readonly code: string;
+  readonly details: ErrorDetails;
 
-  constructor(code: string) {
+  constructor(code: string, details: ErrorDetails = {}) {
     super(code);
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -248,8 +340,10 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
     throw new ApiError("network");
   }
   if (response.status === 204) return undefined;
-  const result = (await response.json().catch(() => ({}))) as { error?: { code?: string } };
-  if (!response.ok) throw new ApiError(result.error?.code ?? "internal");
+  const result = (await response.json().catch(() => ({}))) as {
+    error?: { code?: string } & ErrorDetails;
+  };
+  if (!response.ok) throw new ApiError(result.error?.code ?? "internal", result.error);
   return result;
 }
 
@@ -346,5 +440,25 @@ export const api = {
     call("PUT", `spaces/${space}/rates/${id}`, input) as Promise<Rate>,
   deleteRate: (space: string, { id }: Rate, operation: string) =>
     call("POST", `spaces/${space}/rates/${id}/deletion`, { operation }),
+  imports: (space: string) => call("GET", `spaces/${space}/imports`) as Promise<Import[]>,
+  fileColumns: (space: string, file: string, separator: string) =>
+    call("POST", `spaces/${space}/imports/columns`, { file, separator }) as Promise<FileColumns>,
+  prepareImport: (space: string, input: ImportInput) =>
+    call("POST", `spaces/${space}/imports`, input) as Promise<ImportReview>,
+  import: (space: string, id: string) =>
+    call("GET", `spaces/${space}/imports/${encodeURIComponent(id)}`) as Promise<ImportReview>,
+  importRows: (space: string, id: string, after: number, state: string) =>
+    call(
+      "GET",
+      `spaces/${space}/imports/${encodeURIComponent(id)}/rows?${new URLSearchParams({ after: String(after), state })}`,
+    ) as Promise<{ review?: string; rows: ImportRow[]; next?: number }>,
+  chooseRows: (space: string, { id, review }: ImportReview, rows: RowChoice[]) =>
+    call("PUT", `spaces/${space}/imports/${id}/rows`, { review, rows }) as Promise<ImportReview>,
+  discardImport: (space: string, { id, review }: ImportReview) =>
+    call("POST", `spaces/${space}/imports/${id}/deletion`, { review }),
+  bookImport: (space: string, { id, review }: ImportReview, operation: string) =>
+    call("POST", `spaces/${space}/imports/${id}/booking`, { operation, review }) as Promise<ImportReview>,
+  undoImport: (space: string, { id }: ImportReview, operation: string) =>
+    call("POST", `spaces/${space}/imports/${id}/undoing`, { operation }) as Promise<ImportReview>,
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
 };

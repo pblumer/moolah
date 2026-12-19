@@ -2151,6 +2151,103 @@
         }
       }
     },
+    "/api/v1/spaces/{space}/imports/columns": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "post": {
+        "summary": "First rows of a text file",
+        "description": "Nothing is stored. Use it to ask a person what the columns mean. Cells have up to 100 characters.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentEncoding": "base64"
+                  },
+                  "separator": {
+                    "type": "string",
+                    "description": "Empty: the one that fits best."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "separator",
+                    "rows"
+                  ],
+                  "properties": {
+                    "separator": {
+                      "type": "string"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "line",
+                          "cells"
+                        ],
+                        "properties": {
+                          "line": {
+                            "type": "integer"
+                          },
+                          "cells": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/spaces/{space}/imports/{import}": {
       "parameters": [
         {
@@ -3692,7 +3789,7 @@
             "type": "object",
             "required": [
               "states",
-              "actions"
+              "results"
             ],
             "properties": {
               "booked_as": {
@@ -3710,12 +3807,12 @@
                 },
                 "description": "Number of rows by state."
               },
-              "actions": {
+              "results": {
                 "type": "object",
                 "additionalProperties": {
                   "type": "integer"
                 },
-                "description": "Number of rows by action, or undecided."
+                "description": "Every row counts once, by what booking does or did: book, connect, undecided, present (already there), faulty, or skip (left out by a person)."
               }
             }
           }
