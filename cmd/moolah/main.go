@@ -27,6 +27,7 @@ Commands:
   restore     create a data directory from a backup
   passphrase  change the passphrase, or reset it with the recovery key
   password    set a new sign-in password for a person
+  structure   describe how a statement file is built, without its content
   version     show the version
   licenses    show the licenses of this program and its components
 
@@ -76,6 +77,8 @@ func (a app) run(ctx context.Context, args []string) error {
 		return a.passphrase(args)
 	case "password":
 		return a.password(ctx, args)
+	case "structure":
+		return a.structure(args)
 	case "version":
 		a.printf("%s %s\n", branding.Name, buildinfo.String())
 		return nil

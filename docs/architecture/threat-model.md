@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M1.7 (2026-12-19). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M2.1 (2026-12-19). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -33,6 +33,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | A movement between spaces reveals the other space | The other side is read only with access to its space; otherwise only its existence and reversal are shown | `TestOneSideOfAMovement` compares all fields; the route test covers links and suggestions | Amount and date can be guessed from the own side, and the person who recorded it is visible there |
 | The search or a note reveals something | The search runs only in the space of the request and looks up accounts there; labels stay on the own side of a movement; suggestions come from one space; search terms are not in the page address or the log | Route test, `TestLabels`, `TestLabelsOfMovements`, `TestSearch`, `TestOneSideOfAMovement` | Everybody with access to a space reads all its notes, also earlier ones in the history. A note cannot be removed from there |
 | A wrong or missing exchange rate distorts a report | Rates change only reports, never the ledger; nothing is converted without a rate; reports list the rates used and warn when they are missing or old; corrections keep the earlier rate | Property tests of the conversion, `TestConvertedMonth`, `TestRates` | Rates are entered by hand and not checked for plausibility; everybody who may post in a space can change its reports this way |
+| A structure report of a statement reveals its content | Only words of a fixed list and ISO 20022 names stay readable, everything else becomes a pattern; errors never quote the file; nothing is sent | `TestSecretsInEveryCell`, `TestCAMT`, `FuzzMask` | Shows the number of rows, the size of small amounts, currencies and punctuation. The person must read it before passing it on |
 | Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
 | Setup link leaks | Fragment is not sent to servers, removed from the address bar, 30 minutes, one use, private file without a terminal | Browser, API and smoke tests | Visible in the terminal and possibly to the browser's extensions |
 | Interrupted setup, write or migration | Setup appears in one step; transactions; backup before each migration | Crash tests with killed processes on three systems | Power failure is untested |
@@ -59,7 +60,7 @@ Each later area starts with tests for what must be refused, next to the feature:
 ## Required before real financial data
 
 - Space isolation and its tests (M1).
-- A way to report vulnerabilities, and signed or otherwise verifiable downloads.
+- Signed or otherwise verifiable downloads.
 - Access rights of the data directory on Windows.
 - Regular backups that do not depend on memory, and a tested restore by a user.
 - An independent review of the encryption and sign-in code, or a clear notice that there was none.
