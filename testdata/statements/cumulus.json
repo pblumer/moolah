@@ -1,0 +1,62 @@
+{
+  "opening": "-1310.00",
+  "closing": "-1382.90",
+  "rows": [
+    {
+      "booked": "2026-01-16",
+      "amount": "1310.00",
+      "counterparty": "",
+      "text": "Ihre Zahlung - Danke, 17.01.26",
+      "original": ""
+    },
+    {
+      "booked": "2026-01-17",
+      "amount": "-85.40",
+      "counterparty": "Muster Lebensmittel",
+      "text": "Muster Lebensmittel, Beispielstadt CH, 16.01.26, Lebensmittel",
+      "original": ""
+    },
+    {
+      "booked": "2026-01-17",
+      "amount": "-4.50",
+      "counterparty": "Café Zürich",
+      "text": "Café Zürich, Zürich CH, 16.01.26, Restaurant",
+      "original": ""
+    },
+    {
+      "booked": "2026-01-17",
+      "amount": "-4.50",
+      "counterparty": "Café Zürich",
+      "text": "Café Zürich, Zürich CH, 16.01.26, Restaurant",
+      "original": ""
+    },
+    {
+      "booked": "2026-01-21",
+      "amount": "-47.55",
+      "counterparty": "Librairie Exemple",
+      "text": "Librairie Exemple, Lyon FR, 20.01.26, Bücher",
+      "original": "-50.00 EUR"
+    },
+    {
+      "booked": "2026-01-25",
+      "amount": "-1234.05",
+      "counterparty": "Möbel Muster AG",
+      "text": "Möbel Muster AG, Bern CH, Möbel",
+      "original": ""
+    },
+    {
+      "booked": "2026-01-29",
+      "amount": "12.30",
+      "counterparty": "Muster Lebensmittel",
+      "text": "Muster Lebensmittel, Beispielstadt CH, 28.01.26, Lebensmittel",
+      "original": ""
+    },
+    {
+      "booked": "2026-02-13",
+      "amount": "-19.20",
+      "counterparty": "Example Software",
+      "text": "Example Software, Example City US, 12.02.26, Computersoftware",
+      "original": "-21.62 USD"
+    }
+  ]
+}

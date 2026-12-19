@@ -164,7 +164,7 @@ func TestRefusedUploads(t *testing.T) {
 		"file as it is":   {[]byte("x"), header("Content-Type", "application/xml"), 415, "json_required"},
 		"signed out":      {[]byte("x"), header("Cookie", ""), 401, "not_signed_in"},
 		"too large":       {big, nil, 413, "file_too_large"},
-		"PDF":             {[]byte("%PDF-1.7 secret"), nil, 422, "file_format"},
+		"PDF":             {[]byte("%PDF-1.7 secret"), nil, 422, "pdf_unreadable"},
 		"damaged":         {[]byte(`<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><secret>`), nil, 422, "file_damaged"},
 		"unknown version": {[]byte(`<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.13"/>`), nil, 422, "file_version"},
 		"no mapping":      {[]byte("a;b"), nil, 422, "mapping_invalid"},
@@ -232,5 +232,30 @@ func TestOriginal(t *testing.T) {
 	}
 	if status, got, _ := h.people["owner"].do("GET", path, ""); status != 404 || code(got) != "original_not_kept" {
 		t.Error(status, got)
+	}
+}
+
+// TestImportPDF reads the file in another process.
+func TestImportPDF(t *testing.T) {
+	h := newHousehold(t)
+	account := h.newAccount(t)
+	imports := "/api/v1/spaces/" + h.shared + "/imports"
+	body := func(path string) string {
+		file, err := os.ReadFile("../../../testdata/" + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf(`{"account_id": %q, "operation": %q, "file": %q}`, account, uuid.New(), base64.StdEncoding.EncodeToString(file))
+	}
+	draft := h.post(t, "owner", imports, body("statements/cumulus.pdf"))
+	_, list, _ := h.people["owner"].do("GET", imports+"/"+draft["id"].(string)+"/rows", "")
+	if rows, _ := list["rows"].([]any); draft["format"] != "pdf" || draft["account_ending"] != "1234" || len(rows) != 8 {
+		t.Errorf("%v %v, %d rows", draft["format"], draft["account_ending"], len(rows))
+	}
+	for path, want := range map[string]string{"pdf/browser.pdf": "pdf_layout", "pdf/password.pdf": "pdf_password", "pdf/scan.pdf": "pdf_no_text",
+		"pdf/unreadable.pdf": "pdf_unreadable"} {
+		if status, got, _ := h.people["owner"].do("POST", imports, body(path)); status != 422 || code(got) != want {
+			t.Errorf("%s: %d %v", path, status, got)
+		}
 	}
 }

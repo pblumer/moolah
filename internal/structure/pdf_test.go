@@ -44,7 +44,7 @@ func TestPDFSecrets(t *testing.T) {
 	for range firstPages + lastPages + 2 {
 		var p pdftext.Page
 		for _, s := range secrets {
-			p.Lines = append(p.Lines, pdftext.Line{Cells: []pdftext.Cell{{Text: s}, {Text: "Datum " + s}, {Text: s + "-" + s}}})
+			p.Lines = append(p.Lines, pdftext.Line{Words: []pdftext.Word{{Text: s}, {Text: "Datum " + s, X0: 1}, {Text: s + "-" + s, X0: 2}}})
 		}
 		d.Pages = append(d.Pages, p)
 	}

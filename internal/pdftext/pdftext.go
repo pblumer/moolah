@@ -45,16 +45,37 @@ func (e UnknownError) Error() string {
 	return fmt.Sprintf("the PDF file does not tell the meaning of %d of its %d letters", e.Unknown, e.Glyphs)
 }
 
-// Cell is a text without larger gaps. Positions are in points from the left.
+// Word is a text without gaps. Positions are in points from the left.
+type Word struct {
+	Text           string
+	X0, X1, Height float64
+}
+
+// Line has at least one word. Y is in points from the lower edge.
+type Line struct {
+	Y     float64
+	Words []Word
+}
+
+// Cell has the words without larger gaps between them.
 type Cell struct {
 	Text   string
 	X0, X1 float64
 }
 
-// Line has at least one cell. Y is in points from the lower edge.
-type Line struct {
-	Y     float64
-	Cells []Cell
+// Cells returns the words in groups. Columns that are close to each other end
+// in the same cell.
+func (l Line) Cells() (cells []Cell) {
+	for _, w := range l.Words {
+		last := len(cells) - 1
+		if last < 0 || w.X0-cells[last].X1 > cellGap*w.Height {
+			cells = append(cells, Cell{w.Text, w.X0, w.X1})
+			continue
+		}
+		cells[last].Text += " " + w.Text
+		cells[last].X1 = w.X1
+	}
+	return cells
 }
 
 // Page has its lines from top to bottom. It is turned so that most of its
@@ -174,20 +195,20 @@ func (a answer) check() (Document, error) {
 	if len(a.Document.Pages) == 0 || len(a.Document.Pages) > maxPages {
 		return Document{}, ErrDamaged
 	}
-	cells := 0
+	words := 0
 	for _, p := range a.Document.Pages {
 		for _, l := range p.Lines {
-			if cells += len(l.Cells); len(l.Cells) == 0 || cells > maxGlyphs {
+			if words += len(l.Words); len(l.Words) == 0 || words > maxGlyphs {
 				return Document{}, ErrDamaged
 			}
-			for _, c := range l.Cells {
+			for _, c := range l.Words {
 				if c.Text == "" || strings.ContainsFunc(c.Text, unreadable) {
 					return Document{}, ErrDamaged
 				}
 			}
 		}
 	}
-	if cells == 0 {
+	if words == 0 {
 		return Document{}, ErrNoText
 	}
 	return a.Document, nil

@@ -451,8 +451,11 @@ func (a *api) getOriginal(w http.ResponseWriter, r *http.Request, c caller, scop
 		return
 	}
 	name := "statement.csv"
-	if format == "camt.053" {
+	switch format {
+	case "camt.053":
 		name = "statement.xml"
+	case "pdf":
+		name = "statement.pdf"
 	}
 	h := w.Header()
 	h.Set("Content-Type", "application/octet-stream")

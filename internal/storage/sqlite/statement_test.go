@@ -396,7 +396,7 @@ func TestRefusedImports(t *testing.T) {
 		"other currency":        {ledger.ImportInput{AccountID: euro, File: camt}, ledger.ErrStatementFor},
 		"text without mapping":  {ledger.ImportInput{AccountID: bank, File: row}, ledger.ErrMapping},
 		"XML with mapping":      {ledger.ImportInput{AccountID: bank, File: camt, Mapping: columns(false)}, ledger.ErrMapping},
-		"PDF":                   {ledger.ImportInput{AccountID: bank, File: []byte("%PDF-1.7")}, importer.ErrFormat},
+		"PDF with mapping":      {ledger.ImportInput{AccountID: bank, File: []byte("%PDF-1.7"), Mapping: columns(false)}, ledger.ErrMapping},
 		"nothing":               {ledger.ImportInput{AccountID: bank}, importer.ErrFormat},
 		"titles only":           {ledger.ImportInput{AccountID: bank, File: file(), Mapping: columns(false)}, importer.ErrEmpty},
 		"no such part":          {ledger.ImportInput{AccountID: bank, File: camt, Part: 2}, ledger.ErrPart},

@@ -41,7 +41,7 @@ func texts(d Document) (lines []string) {
 	for _, p := range d.Pages {
 		for _, l := range p.Lines {
 			var cells []string
-			for _, c := range l.Cells {
+			for _, c := range l.Cells() {
 				cells = append(cells, c.Text)
 			}
 			lines = append(lines, strings.Join(cells, "|"))
@@ -148,7 +148,7 @@ func TestTurned(t *testing.T) {
 		}
 		p := d.Pages[0]
 		l := p.Lines[0]
-		if l.Cells[0].Text != "Line 0" || l.Cells[0].X0 != c.x || l.Y != c.y || p.Width != c.width || d.Turned != 0 {
+		if l.Cells()[0].Text != "Line 0" || l.Cells()[0].X0 != c.x || l.Y != c.y || p.Width != c.width || d.Turned != 0 {
 			t.Errorf("%s: %+v", c.name, d)
 		}
 	}
@@ -291,13 +291,13 @@ func TestEnds(t *testing.T) {
 
 // TestAnswer checks that the other process is not trusted.
 func TestAnswer(t *testing.T) {
-	good := Page{Lines: []Line{{Cells: []Cell{{Text: "a"}}}}}
+	good := Page{Lines: []Line{{Words: []Word{{Text: "a"}}}}}
 	for name, a := range map[string]answer{
 		"nothing":    {},
 		"pages":      {Document: Document{Pages: slices.Repeat([]Page{good}, maxPages+1)}},
-		"no cells":   {Document: Document{Pages: []Page{{Lines: []Line{{}}}}}},
-		"empty cell": {Document: Document{Pages: []Page{{Lines: []Line{{Cells: []Cell{{}}}}}}}},
-		"control":    {Document: Document{Pages: []Page{{Lines: []Line{{Cells: []Cell{{Text: "a\x1b[2J"}}}}}}}},
+		"no words":   {Document: Document{Pages: []Page{{Lines: []Line{{}}}}}},
+		"empty word": {Document: Document{Pages: []Page{{Lines: []Line{{Words: []Word{{}}}}}}}},
+		"control":    {Document: Document{Pages: []Page{{Lines: []Line{{Words: []Word{{Text: "a\x1b[2J"}}}}}}}},
 		"problem":    {Problem: "Anna Muster", Document: Document{Pages: []Page{good}}},
 		"detail":     {Problem: damaged, Detail: "Anna Muster", Page: 1},
 	} {

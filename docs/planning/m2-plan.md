@@ -97,6 +97,8 @@ Done: [`spikes/0012-pdf`](../../spikes/0012-pdf) and [ADR-0012](../adr/0012-pdf-
 
 Profiles for PostFinance, Migros Bank, UBS and Viseca, each built from a structure report and tested with synthetic files of the same structure. A list states which formats and versions are supported. A provider without a report is not advertised; the CSV mapping remains available for it.
 
+Done for one layout: the PDF bill of the Cumulus credit card of Migros Bank, issued by Viseca. [Supported statements](../supported-statements.md) has the list. Open until there are structure reports: PostFinance, UBS and accounts of Migros Bank. Other Viseca cards are not claimed.
+
 ### M2.9 - Original files, measurements and gate evidence
 
 - Setting per space whether original files are kept, with a view of what is stored and deletion.
@@ -109,7 +111,7 @@ Done, except for the gate evidence that depends on M2.8. Files are kept only if 
 
 | Gate requirement | Evidence |
 | --- | --- |
-| Synthetic or anonymized fixtures for each advertised provider | M2.8 |
+| Synthetic or anonymized fixtures for each advertised provider | [Supported statements](../supported-statements.md); `testdata/statements`, all invented |
 | Repeated and overlapping inputs do not double-count | M2.3, M2.5 |
 | Ambiguous rows are shown | M2.2 to M2.4 |
 | Known balances reconcile or are flagged | M2.5 |
