@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/identity"
+	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/money"
 	"github.com/pblumer/moolah/internal/settings"
@@ -33,6 +35,8 @@ type api struct {
 	// All routes by access, for the test that compares them with a fixed list.
 	publicRoutes, privateRoutes []string
 	spaceRoutes                 map[string]space.Capability
+	// uploads has room for one file at a time, which bounds memory.
+	uploads chan struct{}
 }
 
 type caller struct {
@@ -45,7 +49,8 @@ type caller struct {
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
-	a := &api{mux: http.NewServeMux(), app: application, origins: map[string]bool{}, spaceRoutes: map[string]space.Capability{}}
+	a := &api{mux: http.NewServeMux(), app: application, origins: map[string]bool{}, spaceRoutes: map[string]space.Capability{},
+		uploads: make(chan struct{}, 1)}
 	for host := range hosts {
 		a.origins["http://"+host] = true
 	}
@@ -89,6 +94,14 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/rates", space.Post, a.addRate)
 	a.space("PUT /api/v1/spaces/{space}/rates/{rate}", space.Post, a.correctRate)
 	a.space("POST /api/v1/spaces/{space}/rates/{rate}/deletion", space.Post, a.deleteRate)
+	a.space("GET /api/v1/spaces/{space}/imports", space.View, a.listImports)
+	a.space("POST /api/v1/spaces/{space}/imports", space.Prepare, a.prepareImport)
+	a.space("GET /api/v1/spaces/{space}/imports/{import}", space.View, a.getImport)
+	a.space("GET /api/v1/spaces/{space}/imports/{import}/rows", space.View, a.listImportRows)
+	a.space("PUT /api/v1/spaces/{space}/imports/{import}/rows", space.Prepare, a.chooseImportRows)
+	a.space("POST /api/v1/spaces/{space}/imports/{import}/deletion", space.Prepare, a.discardImport)
+	a.space("POST /api/v1/spaces/{space}/imports/{import}/booking", space.Post, a.bookImport)
+	a.space("POST /api/v1/spaces/{space}/imports/{import}/undoing", space.Post, a.undoImport)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -374,17 +387,26 @@ func setCookie(w http.ResponseWriter, token string) {
 
 // read decodes exactly one JSON object with known fields.
 func (a *api) read(w http.ResponseWriter, r *http.Request, target any) bool {
+	return a.readUpTo(w, r, target, maxJSONBytes)
+}
+
+func (a *api) readUpTo(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
 	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != "application/json" {
 		fail(w, http.StatusUnsupportedMediaType, "json_required")
 		return false
 	}
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBytes))
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	d.DisallowUnknownFields()
 	err := d.Decode(target)
 	if err == nil {
 		if _, next := d.Token(); !errors.Is(next, io.EOF) {
 			err = errors.New("more than one value")
 		}
+	}
+	var size *http.MaxBytesError
+	if errors.As(err, &size) && limit > maxJSONBytes {
+		fail(w, http.StatusRequestEntityTooLarge, "file_too_large")
+		return false
 	}
 	if err != nil {
 		fail(w, http.StatusBadRequest, "invalid_request")
@@ -395,7 +417,50 @@ func (a *api) read(w http.ResponseWriter, r *http.Request, target any) bool {
 
 func (a *api) fail(w http.ResponseWriter, err error) {
 	var rate identity.RateError
+	var version importer.VersionError
+	var parts ledger.PartsError
+	var undo ledger.UndoError
 	switch {
+	case errors.As(err, &parts):
+		failWith(w, http.StatusConflict, "import_account_unclear", map[string]any{"accounts": parts.Parts})
+	case errors.As(err, &undo):
+		failWith(w, http.StatusConflict, "import_changed_since", map[string]any{"transactions": undo.TransactionIDs})
+	case errors.As(err, &version):
+		failWith(w, http.StatusUnprocessableEntity, "file_version", map[string]any{"version": version.Name})
+	case errors.Is(err, importer.ErrTooLarge):
+		fail(w, http.StatusRequestEntityTooLarge, "file_too_large")
+	case errors.Is(err, importer.ErrRows):
+		fail(w, http.StatusUnprocessableEntity, "file_rows")
+	case errors.Is(err, importer.ErrFormat):
+		fail(w, http.StatusUnprocessableEntity, "file_format")
+	case errors.Is(err, importer.ErrDamaged):
+		fail(w, http.StatusUnprocessableEntity, "file_damaged")
+	case errors.Is(err, importer.ErrEmpty):
+		fail(w, http.StatusUnprocessableEntity, "file_empty")
+	case errors.Is(err, importer.ErrProfile), errors.Is(err, ledger.ErrMapping):
+		fail(w, http.StatusUnprocessableEntity, "mapping_invalid")
+	case errors.Is(err, importer.ErrColumns):
+		fail(w, http.StatusUnprocessableEntity, "mapping_columns")
+	case errors.Is(err, importer.ErrDates):
+		fail(w, http.StatusUnprocessableEntity, "mapping_dates")
+	case errors.Is(err, importer.ErrDecimals):
+		fail(w, http.StatusUnprocessableEntity, "mapping_decimal")
+	case errors.Is(err, importer.ErrDirection):
+		fail(w, http.StatusUnprocessableEntity, "mapping_direction")
+	case errors.Is(err, ledger.ErrImport):
+		fail(w, http.StatusNotFound, "import_not_found")
+	case errors.Is(err, ledger.ErrImportState):
+		fail(w, http.StatusConflict, "import_state")
+	case errors.Is(err, ledger.ErrStatementFor):
+		fail(w, http.StatusUnprocessableEntity, "import_currency")
+	case errors.Is(err, ledger.ErrPart):
+		fail(w, http.StatusUnprocessableEntity, "import_account_unknown")
+	case errors.Is(err, ledger.ErrChoice):
+		fail(w, http.StatusUnprocessableEntity, "import_choice_invalid")
+	case errors.Is(err, ledger.ErrUndecided):
+		fail(w, http.StatusConflict, "import_undecided")
+	case errors.Is(err, context.DeadlineExceeded):
+		fail(w, http.StatusServiceUnavailable, "too_slow")
 	case errors.As(err, &rate):
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(rate.Wait.Seconds()))))
 		fail(w, http.StatusTooManyRequests, "too_many_attempts")
@@ -473,7 +538,13 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 }
 
 func fail(w http.ResponseWriter, status int, code string) {
-	reply(w, status, map[string]any{"error": map[string]string{"code": code}})
+	failWith(w, status, code, map[string]any{})
+}
+
+// failWith adds details to the code.
+func failWith(w http.ResponseWriter, status int, code string, details map[string]any) {
+	details["code"] = code
+	reply(w, status, map[string]any{"error": details})
 }
 
 func reply(w http.ResponseWriter, status int, body any) {

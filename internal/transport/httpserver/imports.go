@@ -1,0 +1,279 @@
+package httpserver
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/pblumer/moolah/internal/importer"
+	"github.com/pblumer/moolah/internal/ledger"
+	"github.com/pblumer/moolah/internal/space"
+)
+
+const (
+	importPage      = 200
+	maxChoicesBytes = 1 << 20
+	// importTimeout is for reading a file after its upload, for booking it and
+	// for undoing that. The largest files need more time than other requests.
+	importTimeout = 2 * time.Minute
+)
+
+// unhurried extends the time for the answer. The context ends a little earlier,
+// so that the person learns about it.
+func unhurried(w http.ResponseWriter, r *http.Request) (context.Context, context.CancelFunc) {
+	// Not every writer in tests has a deadline.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(importTimeout + 10*time.Second))
+	return context.WithTimeout(r.Context(), importTimeout)
+}
+
+type importView struct {
+	ID            string                 `json:"id"`
+	AccountID     string                 `json:"account_id"`
+	Format        string                 `json:"format"`
+	Mapping       *importer.Profile      `json:"mapping,omitempty"`
+	Part          int                    `json:"part"`
+	AccountEnding string                 `json:"account_ending"`
+	Statements    []ledger.StatementInfo `json:"statements"`
+	State         ledger.ImportState     `json:"state"`
+	CreatedBy     string                 `json:"created_by"`
+	CreatedAt     time.Time              `json:"created_at"`
+	BookedBy      string                 `json:"booked_by,omitempty"`
+	BookedAt      *time.Time             `json:"booked_at,omitempty"`
+	UndoneBy      string                 `json:"undone_by,omitempty"`
+	UndoneAt      *time.Time             `json:"undone_at,omitempty"`
+	RowCount      int                    `json:"row_count"`
+	LineCount     int                    `json:"line_count"` // rows with a transaction
+}
+
+type importReviewView struct {
+	importView
+	// BookedAs is an import with the same file that counts already.
+	BookedAs string `json:"booked_as,omitempty"`
+	Review   string `json:"review,omitempty"` // only of drafts
+	// Counts by state, and by what booking does or did.
+	States  map[ledger.RowState]int `json:"states"`
+	Actions map[string]int          `json:"actions"`
+}
+
+type importRowView struct {
+	Number           int               `json:"number"`
+	Statement        int               `json:"statement"` // index in statements
+	Position         int               `json:"position"`
+	Detail           int               `json:"detail,omitempty"`
+	Booked           string            `json:"booked"`
+	Value            string            `json:"value,omitempty"`
+	Amount           *moneyView        `json:"amount,omitempty"`
+	Original         *moneyView        `json:"original,omitempty"`
+	Text             string            `json:"text"`
+	Counterparty     string            `json:"counterparty"`
+	BankReference    string            `json:"bank_reference,omitempty"`
+	PaymentReference string            `json:"payment_reference,omitempty"`
+	Reversal         bool              `json:"reversal"`
+	Problems         []importer.Code   `json:"problems"`
+	Notes            []importer.Code   `json:"notes"`
+	State            ledger.RowState   `json:"state"`
+	Reason           ledger.Reason     `json:"reason,omitempty"`
+	Match            *transactionView  `json:"match,omitempty"`
+	Candidates       []transactionView `json:"candidates"`
+	Action           ledger.Action     `json:"action"` // empty: undecided
+	CategoryID       string            `json:"category_id,omitempty"`
+	ConnectID        string            `json:"connect_id,omitempty"`
+	TransactionID    string            `json:"transaction_id,omitempty"`
+	Released         bool              `json:"released"`
+}
+
+func viewImport(im ledger.Import) importView {
+	v := importView{im.ID, im.AccountID, im.Format, im.Mapping, im.Part, im.AccountEnding, im.Statements, im.State, im.CreatedBy, im.CreatedAt,
+		im.BookedBy, nil, im.UndoneBy, nil, im.RowCount, im.LineCount}
+	if !im.BookedAt.IsZero() {
+		v.BookedAt = &im.BookedAt
+	}
+	if !im.UndoneAt.IsZero() {
+		v.UndoneAt = &im.UndoneAt
+	}
+	return v
+}
+
+func (a *api) replyImport(w http.ResponseWriter, status int, r ledger.Review, err error) {
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	out := importReviewView{importView: viewImport(r.Import), BookedAs: r.BookedAs, Review: r.Token,
+		States: map[ledger.RowState]int{}, Actions: map[string]int{}}
+	for _, row := range r.Rows {
+		out.States[row.State]++
+		action := string(row.Action)
+		if action == "" {
+			action = "undecided"
+		}
+		out.Actions[action]++
+	}
+	reply(w, status, out)
+}
+
+func (a *api) listImports(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	imports, err := c.ledger.Imports(r.Context(), scope)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	out := []importView{}
+	for _, im := range imports {
+		out = append(out, viewImport(im))
+	}
+	reply(w, http.StatusOK, out)
+}
+
+// prepareImport takes the file inside of JSON, so that the checks of all other
+// requests apply to it, too.
+func (a *api) prepareImport(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	select {
+	case a.uploads <- struct{}{}:
+		defer func() { <-a.uploads }()
+	case <-r.Context().Done():
+		return
+	}
+	var in struct {
+		Operation string `json:"operation"`
+		ledger.ImportInput
+	}
+	if !a.readUpTo(w, r, &in, maxUploadBytes) {
+		return
+	}
+	ctx, cancel := unhurried(w, r)
+	defer cancel()
+	review, err := c.ledger.PrepareImport(ctx, scope, in.Operation, in.ImportInput)
+	a.replyImport(w, http.StatusCreated, review, err)
+}
+
+func (a *api) getImport(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	review, err := c.ledger.Import(r.Context(), scope, r.PathValue("import"))
+	a.replyImport(w, http.StatusOK, review, err)
+}
+
+// listImportRows takes the number of the last row in the parameter after, and
+// optionally a state.
+func (a *api) listImportRows(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	query := r.URL.Query()
+	after := 0
+	if text := query.Get("after"); text != "" {
+		var err error
+		if after, err = strconv.Atoi(text); err != nil {
+			fail(w, http.StatusBadRequest, "invalid_request")
+			return
+		}
+	}
+	review, err := c.ledger.Import(r.Context(), scope, r.PathValue("import"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	out := struct {
+		Review string          `json:"review,omitempty"`
+		Rows   []importRowView `json:"rows"`
+		Next   int             `json:"next,omitempty"`
+	}{review.Token, []importRowView{}, 0}
+	state := ledger.RowState(query.Get("state"))
+	var page []ledger.ReviewedRow
+	var ids []string
+	for _, row := range review.Rows {
+		if row.Number <= after || state != "" && row.State != state {
+			continue
+		}
+		if len(page) == importPage {
+			out.Next = page[len(page)-1].Number
+			break
+		}
+		page = append(page, row)
+		ids = append(ids, row.Candidates...)
+		if row.Match != "" {
+			ids = append(ids, row.Match)
+		}
+	}
+	known, err := c.ledger.CurrentTransactions(r.Context(), scope, ids)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	for _, row := range page {
+		out.Rows = append(out.Rows, viewImportRow(row, known))
+	}
+	reply(w, http.StatusOK, out)
+}
+
+func viewImportRow(r ledger.ReviewedRow, known map[string]ledger.Transaction) importRowView {
+	v := importRowView{Number: r.Number, Statement: r.Statement, Position: r.Position, Detail: r.Detail, Booked: r.Booked, Value: r.Value,
+		Amount: viewMoney(r.Amount), Original: viewMoney(r.Original), Text: r.Text, Counterparty: r.Counterparty,
+		BankReference: r.BankReference, PaymentReference: r.PaymentReference, Reversal: r.Reversal,
+		Problems: append([]importer.Code{}, r.Problems...), Notes: append([]importer.Code{}, r.Notes...),
+		State: r.State, Reason: r.Reason, Candidates: []transactionView{}, Action: r.Action, CategoryID: r.Choice.CategoryID,
+		TransactionID: r.TransactionID, Released: r.Released}
+	if r.Action == ledger.ConnectRow {
+		v.ConnectID = r.Choice.TransactionID
+	}
+	if t, ok := known[r.Match]; ok {
+		match := viewTransaction(t)
+		v.Match = &match
+	}
+	for _, id := range r.Candidates {
+		if t, ok := known[id]; ok {
+			v.Candidates = append(v.Candidates, viewTransaction(t))
+		}
+	}
+	return v
+}
+
+func (a *api) chooseImportRows(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	var in struct {
+		Review string          `json:"review"`
+		Rows   []ledger.Choice `json:"rows"`
+	}
+	if !a.readUpTo(w, r, &in, maxChoicesBytes) {
+		return
+	}
+	review, err := c.ledger.ChooseRows(r.Context(), scope, r.PathValue("import"), in.Review, in.Rows)
+	a.replyImport(w, http.StatusOK, review, err)
+}
+
+func (a *api) discardImport(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	var in struct {
+		Review string `json:"review"`
+	}
+	if !a.read(w, r, &in) {
+		return
+	}
+	if err := c.ledger.DiscardImport(r.Context(), scope, r.PathValue("import"), in.Review); err != nil {
+		a.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) bookImport(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	var in struct {
+		Operation string `json:"operation"`
+		Review    string `json:"review"`
+	}
+	if !a.read(w, r, &in) {
+		return
+	}
+	ctx, cancel := unhurried(w, r)
+	defer cancel()
+	review, err := c.ledger.BookImport(ctx, scope, in.Operation, r.PathValue("import"), in.Review, c.person.Locale)
+	a.replyImport(w, http.StatusOK, review, err)
+}
+
+func (a *api) undoImport(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	var in struct {
+		Operation string `json:"operation"`
+	}
+	if !a.read(w, r, &in) {
+		return
+	}
+	ctx, cancel := unhurried(w, r)
+	defer cancel()
+	review, err := c.ledger.UndoImport(ctx, scope, in.Operation, r.PathValue("import"))
+	a.replyImport(w, http.StatusOK, review, err)
+}

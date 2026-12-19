@@ -18,7 +18,7 @@ import {
 } from "./content.ts";
 import { find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
-import { currentSpace, onForget } from "./spaces.ts";
+import { currentSpace, mayPost, onForget } from "./spaces.ts";
 
 const form = find<HTMLFormElement>("#rate-form");
 const rates = find<HTMLElement>("#rates");
@@ -80,7 +80,7 @@ onPage("rates", async () => {
   rates.replaceChildren();
   const all = await load(api.rates);
   if (!all) return;
-  const changeable = currentSpace()?.role !== "viewer";
+  const changeable = mayPost(currentSpace());
   rates.replaceChildren(
     ...all.toReversed().map((rate) => {
       const entry = changeable ? item(`rate/${rate.id}`, equation(rate)) : document.createElement("li");
@@ -121,7 +121,7 @@ async function openRate(id: string): Promise<void> {
   confirmDelete.hidden = true;
   allowChanges();
   render();
-  form.hidden = currentSpace()?.role === "viewer";
+  form.hidden = !mayPost(currentSpace());
 }
 onPage("rate", openRate);
 

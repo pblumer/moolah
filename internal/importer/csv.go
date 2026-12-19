@@ -2,7 +2,10 @@ package importer
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/csv"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"regexp"
@@ -53,14 +56,16 @@ type Profile struct {
 	Debit  Column `json:"debit,omitzero"`
 	Credit Column `json:"credit,omitzero"`
 
-	CurrencyColumn   Column   `json:"currency_column,omitzero"`
-	Balance          Column   `json:"balance,omitzero"`
-	Texts            []Column `json:"texts,omitempty"`
-	Counterparty     Column   `json:"counterparty,omitzero"`
-	BankReference    Column   `json:"bank_reference,omitzero"`
-	PaymentReference Column   `json:"payment_reference,omitzero"`
-	OriginalAmount   Column   `json:"original_amount,omitzero"`
-	OriginalCurrency Column   `json:"original_currency,omitzero"`
+	CurrencyColumn Column   `json:"currency_column,omitzero"`
+	Balance        Column   `json:"balance,omitzero"`
+	Texts          []Column `json:"texts,omitempty"`
+	Counterparty   Column   `json:"counterparty,omitzero"`
+	BankReference  Column   `json:"bank_reference,omitzero"`
+	// UniqueReferences says that the bank never gives a reference twice.
+	UniqueReferences bool   `json:"unique_references,omitempty"`
+	PaymentReference Column `json:"payment_reference,omitzero"`
+	OriginalAmount   Column `json:"original_amount,omitzero"`
+	OriginalCurrency Column `json:"original_currency,omitzero"`
 }
 
 func (p *Profile) columns() []*Column {
@@ -72,6 +77,14 @@ func (p *Profile) columns() []*Column {
 	return slices.DeleteFunc(all, func(c *Column) bool { return !c.set() })
 }
 
+// TextSource is equal for profiles that take the texts from the same columns.
+// Only then do equal payments have equal texts.
+func (p Profile) TextSource() string {
+	content, _ := json.Marshal([]any{p.Texts, p.Counterparty, p.PaymentReference}) // cannot fail
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:8])
+}
+
 func (p *Profile) check() error {
 	pair := p.Debit.set() && p.Credit.set() && !p.Amount.set() && !p.Invert
 	single := p.Amount.set() && !p.Debit.set() && !p.Credit.set()
@@ -80,7 +93,7 @@ func (p *Profile) check() error {
 		!slices.Contains([]string{"", ".", ","}, p.Decimal),
 		!slices.Contains([]DateOrder{"", DayFirst, MonthFirst, YearFirst}, p.Dates),
 		p.Skip < 0, !p.Booked.set(), !pair && !single, len(p.Texts) > 10,
-		p.OriginalAmount.set() != p.OriginalCurrency.set(), !money.Supported(p.Currency):
+		p.OriginalAmount.set() != p.OriginalCurrency.set(), p.UniqueReferences && !p.BankReference.set(), !money.Supported(p.Currency):
 		return ErrProfile
 	}
 	for _, c := range p.columns() {
@@ -123,7 +136,7 @@ func ParseCSV(ctx context.Context, data []byte, p Profile) (Statement, Profile, 
 	if err != nil {
 		return Statement{}, p, err
 	}
-	s := Statement{Currency: p.Currency}
+	s := Statement{Account: 1, Currency: p.Currency}
 	var kept []record
 	for i, r := range records {
 		// A remark often stands in the first column, which can be the date.

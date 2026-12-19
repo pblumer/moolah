@@ -54,6 +54,8 @@ As in ADR-0011: an import is a draft until it is booked; rows are new, already t
 
 Acceptance: the same file, overlapping files, two equal payments on one day, repeated and simultaneous booking, and killed processes. Every route has its case in the access test.
 
+Done: `internal/ledger/statement.go` with its tests in `internal/storage/sqlite/statement_test.go`, and the routes below `/imports`. `TestRandomOverlaps` compares overlapping files in random order with a single import. Imported rows become expenses or income; transfers between own accounts and refunds follow with M2.5. There are no pages yet.
+
 ### M2.4 - Import pages and CSV mapping
 
 - Choose a file and an account, check the rows, set categories, book. Works on a phone and in both languages.

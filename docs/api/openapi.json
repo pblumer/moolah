@@ -2047,6 +2047,456 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/imports": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Imports, newest first",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Import"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Read a statement file into a draft",
+        "description": "The draft counts nowhere until it is booked. One file at a time is read. If the file has several accounts, the error import_account_unclear lists them.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "account_id",
+                  "file"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "account_id": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string",
+                    "contentEncoding": "base64",
+                    "description": "At most 20 MB and 20,000 rows."
+                  },
+                  "mapping": {
+                    "$ref": "#/components/schemas/ColumnMapping"
+                  },
+                  "part": {
+                    "type": "integer",
+                    "description": "Account in the file, from 1."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/imports/{import}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Import"
+        }
+      ],
+      "get": {
+        "summary": "Summary of an import",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/imports/{import}/rows": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Import"
+        }
+      ],
+      "get": {
+        "summary": "Rows of an import, 200 per page",
+        "description": "Rows of a draft are compared with the ledger each time.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "rows"
+                  ],
+                  "properties": {
+                    "review": {
+                      "type": "string"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ImportRow"
+                      }
+                    },
+                    "next": {
+                      "type": "integer",
+                      "description": "Use it as after for the next page."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Decide about rows of a draft",
+        "description": "An empty action returns to the suggestion. A decision counts only as long as the state of the row stays the same.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "review",
+                  "rows"
+                ],
+                "properties": {
+                  "review": {
+                    "type": "string"
+                  },
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "number"
+                      ],
+                      "properties": {
+                        "number": {
+                          "type": "integer"
+                        },
+                        "action": {
+                          "type": "string",
+                          "enum": [
+                            "",
+                            "book",
+                            "skip",
+                            "connect"
+                          ]
+                        },
+                        "category_id": {
+                          "type": "string"
+                        },
+                        "transaction_id": {
+                          "type": "string",
+                          "description": "One of the candidates, to connect."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/imports/{import}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Import"
+        }
+      ],
+      "post": {
+        "summary": "Discard a draft",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "review"
+                ],
+                "properties": {
+                  "review": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/imports/{import}/booking": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Import"
+        }
+      ],
+      "post": {
+        "summary": "Book all chosen rows or none",
+        "description": "The rows are compared again. If anything differs from the review, nothing is booked. Rows without a category go to a category for them.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "review"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "review": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/imports/{import}/undoing": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Import"
+        }
+      ],
+      "post": {
+        "summary": "Reverse the transactions of an import",
+        "description": "Connected transactions stay. If transactions were corrected, refunded or connected since, the error import_changed_since lists them and nothing changes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2078,6 +2528,14 @@
       },
       "Transaction": {
         "name": "transaction",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Import": {
+        "name": "import",
         "in": "path",
         "required": true,
         "schema": {
@@ -2153,8 +2611,10 @@
         "enum": [
           "owner",
           "editor",
+          "reviewer",
           "viewer"
-        ]
+        ],
+        "description": "A reviewer may prepare imports but not book them."
       },
       "Space": {
         "type": "object",
@@ -2428,6 +2888,10 @@
           },
           "parent_id": {
             "type": "string"
+          },
+          "uncategorized": {
+            "type": "boolean",
+            "description": "Set for the category that collects imported rows without one."
           }
         }
       },
@@ -2981,6 +3445,409 @@
             }
           }
         ]
+      },
+      "ColumnMapping": {
+        "type": "object",
+        "description": "Describes a CSV file. Either amount or debit and credit are needed.",
+        "required": [
+          "separator",
+          "currency",
+          "booked"
+        ],
+        "properties": {
+          "separator": {
+            "type": "string",
+            "enum": [
+              ";",
+              ",",
+              "|",
+              "\t"
+            ]
+          },
+          "skip": {
+            "type": "integer",
+            "description": "Rows before the first one, if no column has a title."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "dates": {
+            "type": "string",
+            "enum": [
+              "",
+              "dmy",
+              "mdy",
+              "ymd"
+            ],
+            "description": "Empty: take it from the file if only one choice fits."
+          },
+          "decimal": {
+            "type": "string",
+            "enum": [
+              "",
+              ".",
+              ","
+            ]
+          },
+          "booked": {
+            "type": "object",
+            "description": "Found by its title, by its number from 1, or by both if a title occurs more than once.",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer"
+              }
+            }
+          },
+          "value": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "debit": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "credit": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "currency_column": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "counterparty": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "bank_reference": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "payment_reference": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "original_amount": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "original_currency": {
+            "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+          },
+          "invert": {
+            "type": "boolean",
+            "description": "Expenses are listed without a minus sign."
+          },
+          "unique_references": {
+            "type": "boolean",
+            "description": "The bank never gives a reference twice. Only then do references identify payments."
+          },
+          "texts": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/ColumnMapping/properties/booked"
+            }
+          }
+        }
+      },
+      "Import": {
+        "type": "object",
+        "required": [
+          "id",
+          "account_id",
+          "format",
+          "part",
+          "account_ending",
+          "statements",
+          "state",
+          "created_by",
+          "created_at",
+          "row_count",
+          "line_count"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "account_id": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "camt.053",
+              "csv"
+            ]
+          },
+          "mapping": {
+            "$ref": "#/components/schemas/ColumnMapping"
+          },
+          "part": {
+            "type": "integer"
+          },
+          "account_ending": {
+            "type": "string",
+            "maxLength": 4
+          },
+          "statements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "$ref": "#/components/schemas/Date"
+                },
+                "to": {
+                  "$ref": "#/components/schemas/Date"
+                },
+                "opening": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "properties": {
+                    "date": {
+                      "$ref": "#/components/schemas/Date"
+                    },
+                    "amount": {
+                      "$ref": "#/components/schemas/Decimal"
+                    }
+                  }
+                },
+                "closing": {
+                  "type": "object",
+                  "required": [
+                    "amount"
+                  ],
+                  "properties": {
+                    "date": {
+                      "$ref": "#/components/schemas/Date"
+                    },
+                    "amount": {
+                      "$ref": "#/components/schemas/Decimal"
+                    }
+                  }
+                },
+                "ignored": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "Lines of a CSV file without date and amount."
+                },
+                "problems": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "booked",
+              "undone"
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "booked_by": {
+            "type": "string"
+          },
+          "booked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "undone_by": {
+            "type": "string"
+          },
+          "undone_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "row_count": {
+            "type": "integer"
+          },
+          "line_count": {
+            "type": "integer",
+            "description": "Rows that have a transaction."
+          }
+        }
+      },
+      "ImportReview": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Import"
+          },
+          {
+            "type": "object",
+            "required": [
+              "states",
+              "actions"
+            ],
+            "properties": {
+              "booked_as": {
+                "type": "string",
+                "description": "A booked import with the same file."
+              },
+              "review": {
+                "type": "string",
+                "description": "Only of drafts. It changes whenever the state or decision of a row changes, also by other bookings. Every change of a draft has to name the last one."
+              },
+              "states": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "description": "Number of rows by state."
+              },
+              "actions": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "description": "Number of rows by action, or undecided."
+              }
+            }
+          }
+        ]
+      },
+      "ImportRow": {
+        "type": "object",
+        "description": "Texts are untrusted content of the file.",
+        "required": [
+          "number",
+          "statement",
+          "position",
+          "booked",
+          "text",
+          "counterparty",
+          "reversal",
+          "problems",
+          "notes",
+          "state",
+          "candidates",
+          "action",
+          "released"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "statement": {
+            "type": "integer"
+          },
+          "position": {
+            "type": "integer",
+            "description": "Line of a CSV file or number of the entry in an XML statement."
+          },
+          "detail": {
+            "type": "integer"
+          },
+          "booked": {
+            "type": "string",
+            "description": "Empty if the file has no valid day."
+          },
+          "value": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "original": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "text": {
+            "type": "string"
+          },
+          "counterparty": {
+            "type": "string"
+          },
+          "bank_reference": {
+            "type": "string"
+          },
+          "payment_reference": {
+            "type": "string"
+          },
+          "reversal": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "present",
+              "uncertain",
+              "faulty"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "same_reference",
+              "same_text",
+              "reference_amount_differs",
+              "reference_repeated",
+              "other_reference",
+              "other_source",
+              "maybe_recorded"
+            ]
+          },
+          "match": {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            },
+            "description": "Transactions without a line that can be connected."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "",
+              "book",
+              "skip",
+              "connect"
+            ],
+            "description": "What booking does. Empty: a person must decide."
+          },
+          "category_id": {
+            "type": "string"
+          },
+          "connect_id": {
+            "type": "string"
+          },
+          "transaction_id": {
+            "type": "string"
+          },
+          "released": {
+            "type": "boolean",
+            "description": "The import was undone."
+          }
+        }
       }
     }
   }

@@ -49,7 +49,9 @@ test("translate fills placeholders and keeps unknown ones visible", () => {
 
 test("every error code of the server has a text", () => {
   const server = read("../../internal/transport/httpserver/api.go");
-  const codes = [...server.matchAll(/fail\(w, http\.Status\w+, "(\w+)"\)/g)].map((m) => m[1] ?? "");
+  const codes = [...server.matchAll(/fail(?:With)?\(w, http\.Status\w+, "(\w+)"[,)]/g)].map(
+    (m) => m[1] ?? "",
+  );
   assert.ok(codes.length > 5);
   // These answer requests that the page itself never makes.
   const internal = new Set(["not_found", "json_required", "invalid_request"]);

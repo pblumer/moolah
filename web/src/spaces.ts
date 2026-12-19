@@ -36,13 +36,18 @@ export function onForget(action: () => void): void {
   forget.push(action);
 }
 
+/** Whether the role may record and change something. */
+export function mayPost(space: Space | undefined): boolean {
+  return space?.role === "owner" || space?.role === "editor";
+}
+
 export function currentSpace(): Space | undefined {
   return spaces.find(({ id }) => id === choice.value) ?? spaces[0];
 }
 
 /** Other spaces in which the person can record something. */
 export function otherSpaces(): Space[] {
-  return spaces.filter(({ id, role }) => id !== currentSpace()?.id && role !== "viewer");
+  return spaces.filter((space) => space.id !== currentSpace()?.id && mayPost(space));
 }
 
 export function spaceName(id: string): string {
@@ -75,7 +80,7 @@ function readForm(form: HTMLFormElement): SpaceDetails {
 function fillPages(): void {
   const space = currentSpace();
   find<HTMLElement>("#space-choice").hidden = !space;
-  find<HTMLElement>("#record").hidden = !space || space.role === "viewer";
+  find<HTMLElement>("#record").hidden = !mayPost(space);
   fillForm(newForm, { name: "", ...defaults });
   if (!space) return;
   find<HTMLElement>("#overview-title").textContent = space.name;

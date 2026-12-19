@@ -140,7 +140,23 @@ func ParseCAMT(ctx context.Context, data []byte) ([]Statement, error) {
 	for i := range statements {
 		statements[i].finish()
 	}
+	tellApart(statements)
 	return statements, nil
+}
+
+// tellApart numbers the accounts of a file. One number can stand for accounts
+// in several currencies. Statements without a number are not taken together.
+func tellApart(statements []Statement) {
+	known, last := map[[2]string]int{}, 0
+	for i := range statements {
+		s := &statements[i]
+		key := [2]string{s.number, s.Currency}
+		if s.Account = known[key]; s.Account == 0 || s.number == "" {
+			last++
+			s.Account, known[key] = last, last
+		}
+		s.number = ""
+	}
 }
 
 func version(root xml.Name) (string, error) {
@@ -211,7 +227,8 @@ func (s *Statement) add(n *node) {
 	case "FrToDt":
 		s.From, s.To = date(n.at("FrDtTm")), date(n.at("ToDtTm"))
 	case "Acct":
-		s.AccountEnding = ending(first(n.at("Id", "IBAN").value(), n.at("Id", "Othr", "Id").value()))
+		s.number = first(n.at("Id", "IBAN").value(), n.at("Id", "Othr", "Id").value())
+		s.AccountEnding = ending(s.number)
 		s.Currency = n.at("Ccy").value()
 	case "Bal":
 		kind := n.at("Tp", "CdOrPrtry", "Cd").value()

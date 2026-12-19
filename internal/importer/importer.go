@@ -96,7 +96,10 @@ type Balance struct {
 type Statement struct {
 	// AccountEnding has the last characters of the account number, so that a
 	// person can recognize the account. The number itself is not kept.
-	AccountEnding    string
+	AccountEnding string
+	// Account is equal for statements of the same account in this file. It
+	// counts from 1 in the order of the file.
+	Account          int
 	Currency         string
 	From, To         string
 	Opening, Closing *Balance
@@ -105,6 +108,7 @@ type Statement struct {
 	// title or a remark at the end.
 	Ignored  []int
 	Problems []Code
+	number   string // of the account, only while reading the file
 }
 
 // Kind is a file format that can be recognized from the content.
