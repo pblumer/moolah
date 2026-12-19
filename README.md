@@ -1,10 +1,10 @@
-# Moolah — working title
+# Moolah
 
 **Your money. Your data. Your freedom.**
 
 Moolah is a planned open-source, local-first personal finance application for individuals and households. Its primary goal is to generate a credible annual budget from actual account statements, explain how that budget was calculated, and show the expected financial outcome for the rest of the year.
 
-> **Project status:** early development (M1). Accounts, transactions, several currencies, search and simple reports work with data entered by hand. Statement import and budgets do not exist yet. Do not enter real financial data. The product name, artwork, and public-facing branding are provisional. Do not publish or market under this name before completing a name review.
+> **Project status:** early development (M1). Accounts, transactions, several currencies, search and simple reports work with data entered by hand. Statement import and budgets do not exist yet. Do not enter real financial data. The product owner keeps the name Moolah for now, perhaps for good (2026-12-19). Other financial applications use it too, and no trademark review has been done.
 
 ## Product principles
 
@@ -29,6 +29,7 @@ Moolah is a planned open-source, local-first personal finance application for in
 - [Threat model](docs/architecture/threat-model.md)
 - [Architecture decision records](docs/adr/README.md)
 - [Beta delivery program](docs/planning/beta-program.md)
+- [M2 plan](docs/planning/m2-plan.md)
 - [M1 plan](docs/planning/m1-plan.md)
 - [Development guide](docs/development.md)
 - [M0 implementation plan](docs/planning/m0-plan.md)

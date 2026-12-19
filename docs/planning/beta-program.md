@@ -28,6 +28,7 @@ Plan: [M1 plan](m1-plan.md), approved on 2026-12-18.
 - **Exit gate**: all journal entries balance and commit atomically; deterministic fixture totals; own transfers and credit-card settlement not expenses; cross-space access denied including aggregate/report paths; verified date, FX/overflow, concurrency and reversal tests.
 
 ### M2 — Statement ingestion and categorization (V0.3)
+Plan: [M2 plan](m2-plan.md), approved on 2026-12-19.
 - [ ] CSV profile mapping UI, import validation and preview, CAMT.053 versioned parser, normalized staging and commit pipeline.
 - [ ] Provider-specific adapters for PostFinance, Migros Bank, UBS, Viseca; prioritize available verified CSV/XML and Viseca text PDF. Document supported variants and reject unsupported scans safely.
 - [ ] Local controlled PDF text parser feasibility spike compatible with single binary (no mandatory OCR tool); derive fixture coverage and clear supported-version report.

@@ -1,7 +1,7 @@
 # Product concept
 
 Status: agreed product baseline; additional design details marked as proposals.
-Date: 2026-12-18. Working title: Moolah. Branding is reversible and not cleared for public release.
+Date: 2026-12-18. Name: Moolah, kept for now by the product owner (2026-12-19). It is reversible and has no trademark review ([ADR-0006](../adr/0006-license-and-branding.md)).
 
 ## Purpose and target user
 
