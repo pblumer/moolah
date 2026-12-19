@@ -157,3 +157,68 @@ func (a *api) adoptBudget(w http.ResponseWriter, r *http.Request, c caller, scop
 	revision, err := c.budgets.Adopt(r.Context(), scope, in.Operation, r.PathValue("budget"), in.Version)
 	a.replyBudget(w, http.StatusOK, revision, err)
 }
+
+type valuesView struct {
+	Planned    string `json:"planned"`
+	Actual     string `json:"actual"`
+	Difference string `json:"difference"` // actual less planned
+}
+
+type pairView struct {
+	Month  valuesView `json:"month"`
+	ToDate valuesView `json:"to_date"`
+}
+
+func viewPair(p budget.Pair) pairView {
+	view := func(v budget.Values) valuesView {
+		return valuesView{v.Planned.Decimal(), v.Actual.Decimal(), v.Difference.Decimal()}
+	}
+	return pairView{view(p.Month), view(p.ToDate)}
+}
+
+type flowView struct {
+	Income   string `json:"income"`
+	Expenses string `json:"expenses"`
+	Sent     string `json:"sent"`
+	Received string `json:"received"`
+}
+
+func viewFlow(f budget.Flow) flowView {
+	return flowView{f.Income.Decimal(), f.Expenses.Decimal(), f.Sent.Decimal(), f.Received.Decimal()}
+}
+
+func (a *api) compareBudget(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	compared, err := c.budgets.Compare(r.Context(), scope, r.PathValue("budget"), r.PathValue("until"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	type rowView struct {
+		CategoryID string          `json:"category_id,omitempty"`
+		Movement   budget.Movement `json:"movement,omitempty"`
+		Budgeted   bool            `json:"budgeted"`
+		pairView
+	}
+	type missingView struct {
+		Currency string   `json:"currency"`
+		Month    flowView `json:"month"`
+		ToDate   flowView `json:"to_date"`
+	}
+	out := struct {
+		First    string              `json:"first_month"`
+		Month    string              `json:"month"`
+		Currency string              `json:"currency"`
+		Rows     []rowView           `json:"rows"`
+		Totals   map[string]pairView `json:"totals"`
+		Missing  []missingView       `json:"missing"`
+	}{compared.First, compared.Month, compared.Currency, []rowView{}, map[string]pairView{
+		"income": viewPair(compared.Income), "expenses": viewPair(compared.Expenses), "sent": viewPair(compared.Sent),
+		"received": viewPair(compared.Received), "left": viewPair(compared.Left)}, []missingView{}}
+	for _, row := range compared.Rows {
+		out.Rows = append(out.Rows, rowView{row.CategoryID, row.Movement, row.Budgeted, viewPair(row.Pair)})
+	}
+	for _, m := range compared.Missing {
+		out.Missing = append(out.Missing, missingView{m.Currency, viewFlow(m.Month), viewFlow(m.ToDate)})
+	}
+	reply(w, http.StatusOK, out)
+}

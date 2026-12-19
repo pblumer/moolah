@@ -12,7 +12,7 @@ const comparedMonths = 6;
 
 const isZero = (amount: string) => /^-?[0.]+$/.test(amount);
 
-function neighbour(current: string, step: number): string {
+export function neighbour(current: string, step: number): string {
   const [year = 0, number = 1] = current.split("-").map(Number);
   return new Date(Date.UTC(year, number - 1 + step, 1)).toISOString().slice(0, 7);
 }

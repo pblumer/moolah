@@ -148,9 +148,10 @@ type Store interface {
 	AdoptBudget(ctx context.Context, scope space.Scope, op ledger.Operation, id string, version int64, at time.Time) error
 }
 
-// Ledger knows the categories.
+// Ledger knows the categories and what happened.
 type Ledger interface {
 	Accounts(ctx context.Context, scope space.Scope) ([]ledger.Account, error)
+	MonthIn(ctx context.Context, scope space.Scope, month, currency string) (ledger.Month, error)
 }
 
 // Spaces knows the currency of a space.

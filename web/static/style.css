@@ -297,7 +297,13 @@
   }
 
   [data-theme="colors"]
-    :is([data-page="month"], [data-page="budgets"], [data-page="budget"], [data-page="budget-line"]) {
+    :is(
+      [data-page="month"],
+      [data-page="budgets"],
+      [data-page="budget"],
+      [data-page="budget-line"],
+      [data-page="comparison"]
+    ) {
     --hero: light-dark(#cdbcff, #3d3269);
   }
 
@@ -1138,6 +1144,35 @@
 
   .plan tr:has(a) > * {
     padding-block: 0;
+  }
+
+  .sums .plan-value {
+    font: 0.875rem / 1.45 var(--font);
+  }
+
+  .hero .sums .net .plan-value {
+    font-size: 0.875rem;
+    color: var(--on-hero-soft);
+  }
+
+  .bars li:has(a) {
+    align-items: baseline;
+  }
+
+  #comparison-period {
+    max-width: 34rem;
+  }
+
+  #this-budget-content .notice {
+    margin-top: 0.75rem;
+  }
+
+  .bars .hint {
+    grid-column: 1 / -1;
+  }
+
+  .hint strong {
+    color: var(--error);
   }
 
   /* What is planned stays in view while the categories move. */

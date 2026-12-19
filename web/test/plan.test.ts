@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addAmounts } from "../src/amount.ts";
-import { difference, monthsFrom, periods, spread, suggestPeriod } from "../src/plan.ts";
+import { difference, lastDay, monthsFrom, periods, spread, suggestPeriod } from "../src/plan.ts";
 
 test("a budget has twelve months", () => {
   const months = monthsFrom("2027-04");
@@ -11,6 +11,14 @@ test("a budget has twelve months", () => {
     ["2027-04", "2027-12", "2028-01", "2028-03"],
   );
   assert.equal(monthsFrom("2027-01")[11], "2027-12");
+});
+
+test("months end on their last day", () => {
+  assert.deepEqual(["2028-02", "2027-02", "2026-12"].map(lastDay), [
+    "2028-02-29",
+    "2027-02-28",
+    "2026-12-31",
+  ]);
 });
 
 test("periods begin with the month of the space", () => {

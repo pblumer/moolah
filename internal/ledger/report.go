@@ -113,6 +113,16 @@ func (c *collector) finish(accounts []Account) (Totals, error) {
 // balances are left out. Other currencies are converted posting by posting
 // with the rate of the day of the entry.
 func (s *Service) Month(ctx context.Context, scope space.Scope, month string) (Month, error) {
+	about, err := s.spaces.Get(ctx, scope)
+	if err != nil {
+		return Month{}, err
+	}
+	return s.MonthIn(ctx, scope, month, about.Currency)
+}
+
+// MonthIn is the same report in another currency than that of the space, for a
+// budget that was made before the space changed it.
+func (s *Service) MonthIn(ctx context.Context, scope space.Scope, month, currency string) (Month, error) {
 	first, err := ParseDate(month + "-01")
 	if err != nil {
 		return Month{}, err
@@ -124,7 +134,7 @@ func (s *Service) Month(ctx context.Context, scope space.Scope, month string) (M
 	before := Date(start.AddDate(0, 0, -1).Format(time.DateOnly))
 	last := Date(start.AddDate(0, 1, -1).Format(time.DateOnly))
 
-	conv, err := s.converter(ctx, scope, last)
+	conv, err := s.converterTo(ctx, scope, last, currency)
 	if err != nil {
 		return Month{}, err
 	}

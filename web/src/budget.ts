@@ -54,12 +54,12 @@ const keyOf = (line: BudgetLine): string => line.category_id ?? line.movement ??
 const isZero = (amount: string): boolean => /^-?[0.]+$/.test(amount);
 
 /** "2027", or the first and last month if the budget starts during the year. */
-function periodName(first: string): string {
+export function periodName(first: string): string {
   const last = monthsFrom(first)[11] ?? first;
   return first.endsWith("-01") ? first.slice(0, 4) : `${month(first)} – ${month(last)}`;
 }
 
-function lineName(names: Names, key: string): HTMLElement {
+export function lineName(names: Names, key: string): HTMLElement {
   if (key === "sent" || key === "received") return translated("span", `month.${key}`);
   const name = text("span", categoryName(names, key));
   if (names.categories.get(key)?.closed) name.append(" (", translated("span", "category.archived"), ")");
@@ -348,6 +348,11 @@ onPage("budget", async (id) => {
   for (const button of [confirmAdopt, confirmDiscard]) button.hidden = true;
   find<HTMLElement>("#draft-hint").hidden = !draft || !mayPrepare(currentSpace());
   find<HTMLElement>("#revise").hidden = draft || Boolean(started) || !mayPrepare(currentSpace());
+  const months = monthsFrom(revision.first_month);
+  const now = today().slice(0, 7);
+  const compare = find<HTMLAnchorElement>("#to-comparison");
+  compare.hidden = revision.state !== "adopted";
+  compare.href = `#/comparison/${months.includes(now) ? now : now < (months[0] ?? "") ? months[0] : months[11]}`;
   const link = find<HTMLAnchorElement>("#to-draft");
   link.hidden = draft || !started;
   link.href = `#/budget/${started?.id ?? ""}`;

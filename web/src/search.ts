@@ -7,7 +7,7 @@ import { day, field, load, money, text } from "./content.ts";
 import { suggestLabels } from "./labels.ts";
 import { accountName, categoryName, loadNames, type Names, noNames } from "./names.ts";
 import { find, onClick, onSubmit, render } from "./page.ts";
-import { onPage } from "./pages.ts";
+import { go, onPage } from "./pages.ts";
 import { onForget } from "./spaces.ts";
 import { row } from "./transactions.ts";
 
@@ -19,6 +19,13 @@ let names: Names = noNames();
 let query: Record<string, string> = {};
 let next = "";
 let searches = 0;
+let proposed: Record<string, string> | undefined;
+
+/** Opens the page with these filters only. */
+export async function proposeSearch(filters: Record<string, string>): Promise<void> {
+  proposed = filters;
+  await go("search");
+}
 
 /** Keeps the choice if it still exists. */
 function fill(name: string, options: HTMLOptionElement[]): void {
@@ -91,6 +98,12 @@ onPage("search", async () => {
     "tag",
     tags.map((tag) => new Option(tag, tag)),
   );
+  if (proposed) {
+    form.reset();
+    for (const [name, content] of Object.entries(proposed)) field(form, name).value = content;
+    find<HTMLDetailsElement>("#search-filters").open = true;
+    proposed = undefined;
+  }
   await search();
 });
 
@@ -105,6 +118,7 @@ onForget(() => {
   searches++;
   names = noNames();
   query = {};
+  proposed = undefined;
   next = "";
   form.reset();
   for (const name of ["account", "category", "tag"]) field(form, name).replaceChildren();

@@ -121,7 +121,9 @@ The other process gets only the file, ends after 10 seconds or above 256 MB, and
 
 `internal/budget` has the rules of [ADR-0013](adr/0013-annual-budget.md). A budget is a period of a space; its content stands in revisions. Saving replaces all lines of a draft and needs the version that was read. Adopted and archived revisions never change, which triggers enforce, too. Over the API, budgets work since M3.1.
 
-The pages are in `web/src/budget.ts`. The browser only sends twelve exact amounts per line; how they were distributed is not stored. `web/src/plan.ts` divides without loss: what cannot be divided goes to the first chosen months.
+The pages are in `web/src/budget.ts`. The browser only sends twelve exact amounts per line; how they were distributed is not stored. The comparison (`internal/budget/compare.go`) asks for the monthly reports in the currency of the budget and adds them up, so there is only one calculation of what happened. `testdata/comparison.py` calculates its test data separately.
+
+`web/src/plan.ts` divides without loss: what cannot be divided goes to the first chosen months.
 
 ## Statement parsers
 

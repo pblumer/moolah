@@ -159,6 +159,10 @@
 <div class="heading"><h2><span data-i18n="month.current">This month</span>: <span id="this-month-title"></span></h2><a href="#/month" data-i18n="month.whole">Whole month</a></div>
 <div id="this-month-content"></div>
 </section>
+<section id="this-budget" hidden>
+<div class="heading"><h2 data-i18n="comparison.this_month">Budget this month</h2><a href="#/comparison" data-i18n="comparison.title">Planned and actual</a></div>
+<div id="this-budget-content"></div>
+</section>
 </div>
         </section>
 
@@ -575,6 +579,7 @@
 <button id="confirm-discard-budget" type="button" data-i18n="import.discard_confirm" hidden>Yes, discard</button>
 </div>
 <button id="revise" type="button" class="secondary" data-i18n="budget.revise">Change this budget</button>
+<a id="to-comparison" href="#/comparison" data-i18n="comparison.title">Planned and actual</a>
 <a id="to-draft" href="#/budgets" data-i18n="budget.to_draft">To the draft</a>
 </div>
 <label id="period-choice"><span data-i18n="budget.show">Show</span><select id="budget-period" name="period"></select></label>
@@ -584,6 +589,31 @@
 <p id="no-changes" data-i18n="budget.no_changes" hidden>No differences.</p>
 <ul class="list rows"></ul>
 </section>
+</div>
+</section>
+
+<section data-page="comparison" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/budgets"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="budget.title">Budget</span></a>
+<div class="pager">
+<a id="previous-comparison" class="round" href="#/comparison"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span class="unseen" data-i18n="month.previous">Previous month</span></a>
+<h1 tabindex="-1"><span class="unseen"><span data-i18n="comparison.title">Planned and actual</span>: </span><span id="comparison-title"></span></h1>
+<a id="next-comparison" class="round" href="#/comparison"><svg class="icon" aria-hidden="true"><use href="#icon-next" /></svg><span class="unseen" data-i18n="month.next">Next month</span></a>
+</div>
+<div id="comparison-totals"></div>
+</div>
+<div class="content">
+<div id="no-comparison" hidden><p data-i18n="comparison.none">No budget is in force for this month.</p><p><a href="#/budgets" data-i18n="comparison.to_budgets">To the budgets</a></p></div>
+<div id="comparison-body" class="fields" hidden>
+<fieldset id="comparison-period" class="segments"><legend class="unseen" data-i18n="comparison.period">Period</legend>
+<label><input type="radio" name="comparison_period" value="month" checked /><span data-i18n="comparison.month">This month only</span></label>
+<label><input type="radio" name="comparison_period" value="to_date" /><span data-i18n="comparison.to_date">Budget year so far</span></label>
+</fieldset>
+<p id="comparison-open" class="hint" data-i18n="comparison.open" hidden>This month is not over yet. It is compared with the plan for the whole month.</p>
+<div id="comparison-rows" class="columns"></div>
+<p class="hint" data-i18n="comparison.hint">Actual amounts are those of the monthly reports. What is left in a month is not carried over.</p>
+<p><a id="compared-budget" href="#/budgets"><span><span data-i18n="budget.title">Budget</span> <span id="compared-period"></span></span></a></p>
+</div>
 </div>
 </section>
 
