@@ -14,6 +14,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/money"
+	"github.com/pblumer/moolah/internal/pdftext"
 	"github.com/pblumer/moolah/internal/space"
 )
 
@@ -63,7 +64,7 @@ const (
 type Import struct {
 	ID        string
 	AccountID string
-	Format    string // camt.053 or csv
+	Format    string // camt.053, csv or pdf
 	// Source is equal for files that write the same text for the same payment.
 	Source           string
 	Mapping          *importer.Profile // of a CSV file, with everything taken from the file
@@ -291,6 +292,16 @@ func (in ImportInput) read(ctx context.Context) (format string, parts [][]import
 		}
 		s, profile, err := importer.ParseCSV(ctx, in.File, *in.Mapping)
 		return "csv", [][]importer.Statement{{s}}, &profile, err
+	case importer.KindPDF:
+		if in.Mapping != nil {
+			return "", nil, nil, ErrMapping
+		}
+		document, err := pdftext.Read(ctx, in.File)
+		if err != nil {
+			return "", nil, nil, err
+		}
+		s, err := importer.ParsePDF(document)
+		return "pdf", [][]importer.Statement{{s}}, nil, err
 	}
 	return "", nil, nil, importer.ErrFormat
 }
@@ -334,6 +345,9 @@ func (s *Service) PrepareImport(ctx context.Context, scope space.Scope, operatio
 	im := Import{ID: uuid.NewV7().String(), AccountID: account.ID, Format: format, Source: format, Mapping: profile,
 		Fingerprint: fingerprint, Part: in.Part, UniqueReferences: true, State: ImportDraft, Version: 1,
 		CreatedBy: scope.PersonID(), CreatedAt: s.now()}
+	if format == "pdf" {
+		im.Source = format + ":" + importer.CumulusLayout
+	}
 	if profile != nil {
 		im.Source, im.UniqueReferences = format+":"+profile.TextSource(), profile.UniqueReferences
 	}

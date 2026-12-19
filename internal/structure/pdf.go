@@ -19,7 +19,7 @@ func describePDF(b *strings.Builder, d pdftext.Document) {
 	dates := &counter{}
 	for _, p := range d.Pages {
 		for _, l := range p.Lines {
-			for _, c := range l.Cells {
+			for _, c := range l.Cells() {
 				if o := order(c.Text); o != "" {
 					dates.add(o)
 				}
@@ -43,7 +43,7 @@ digits.
 		}
 		for _, l := range p.Lines {
 			fmt.Fprintf(b, "  %.1f:", l.Y)
-			for _, c := range l.Cells {
+			for _, c := range l.Cells() {
 				pattern := mask(c.Text)
 				fmt.Fprintf(b, " %s [%s]", edges(c, pattern), pattern)
 			}

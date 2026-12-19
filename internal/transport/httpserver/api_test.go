@@ -13,6 +13,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/instance"
+	"github.com/pblumer/moolah/internal/pdftext"
 	"github.com/pblumer/moolah/internal/vault"
 )
 
@@ -65,6 +66,7 @@ func code(body map[string]any) any {
 }
 
 func TestMain(m *testing.M) {
+	pdftext.RunIfAsked()
 	vault.WorkFactor = 8
 	instance.RestrictFileModes()
 	os.Exit(m.Run())

@@ -16,6 +16,7 @@ import (
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/money"
+	"github.com/pblumer/moolah/internal/pdftext"
 	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/space"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
@@ -433,6 +434,7 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 	var version importer.VersionError
 	var parts ledger.PartsError
 	var undo ledger.UndoError
+	var letters pdftext.UnknownError
 	switch {
 	case errors.As(err, &parts):
 		failWith(w, http.StatusConflict, "import_account_unclear", map[string]any{"accounts": parts.Parts})
@@ -440,6 +442,16 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		failWith(w, http.StatusConflict, "import_changed_since", map[string]any{"transactions": undo.TransactionIDs})
 	case errors.As(err, &version):
 		failWith(w, http.StatusUnprocessableEntity, "file_version", map[string]any{"version": version.Name})
+	case errors.Is(err, pdftext.ErrPassword):
+		fail(w, http.StatusUnprocessableEntity, "pdf_password")
+	case errors.Is(err, pdftext.ErrNoText):
+		fail(w, http.StatusUnprocessableEntity, "pdf_no_text")
+	case errors.Is(err, pdftext.ErrDamaged), errors.Is(err, pdftext.ErrLimit), errors.Is(err, pdftext.ErrPages), errors.As(err, &letters):
+		fail(w, http.StatusUnprocessableEntity, "pdf_unreadable")
+	case errors.Is(err, importer.ErrLayout):
+		fail(w, http.StatusUnprocessableEntity, "pdf_layout")
+	case errors.Is(err, importer.ErrTotals):
+		fail(w, http.StatusUnprocessableEntity, "pdf_totals")
 	case errors.Is(err, importer.ErrTooLarge):
 		fail(w, http.StatusRequestEntityTooLarge, "file_too_large")
 	case errors.Is(err, importer.ErrRows):

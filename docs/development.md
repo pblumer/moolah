@@ -111,7 +111,7 @@ Add only generic column titles to the list, never names. `FuzzMask` and `TestSec
 
 ## Reading PDF files
 
-`internal/pdftext` turns a PDF file into lines of cells with positions, see [ADR-0012](adr/0012-pdf-text.md). `Read` starts this executable again with the hidden command `read-pdf`; `main` and the `TestMain` of every package that reads PDF files call `pdftext.RunIfAsked` first. Nothing but this package may call the library.
+`internal/pdftext` turns a PDF file into lines of words with positions, see [ADR-0012](adr/0012-pdf-text.md). `Read` starts this executable again with the hidden command `read-pdf`; `main` and the `TestMain` of every package that reads PDF files call `pdftext.RunIfAsked` first. Nothing but this package may call the library.
 
 The other process gets only the file, ends after 10 seconds or above 256 MB, and its answer is checked. Files with a missing or damaged part are refused, because the library would leave it out without telling. A page is turned so that most of its letters run from left to right; `Turned` counts the others. White, covered or outside text is read like any other.
 
@@ -120,6 +120,8 @@ The other process gets only the file, ends after 10 seconds or above 256 MB, and
 ## Statement parsers
 
 `internal/importer` returns rows, balances and codes for problems. A row with a problem cannot be booked as it is; a remark is only information. Errors concern the whole file and never quote it. Positive amounts raise the balance of the account, so a card purchase is negative.
+
+PDF files need a layout that the program knows, at the moment only `cumulus.go`. A layout must check the rows with the totals of the file and refuse what it does not understand.
 
 CAMT.053 is supported in the versions 001.02, 001.04 and 001.08; others are refused by name. Only booked entries can be booked. A collective entry becomes one row per part if the parts add up to it, otherwise one row for the total. If the file has an opening and a closing balance, they are compared with the rows.
 
