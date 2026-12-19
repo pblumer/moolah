@@ -1,7 +1,7 @@
 # ADR-0011 — Importing statements without counting twice
 
 Date: 2026-12-19
-Status: Proposed
+Status: Accepted by the product owner on 2026-12-19. Not implemented yet.
 
 ## Context
 
@@ -13,7 +13,7 @@ Statements overlap, are imported repeatedly and describe the same payment from t
 - **B: draft, review, then book everything in one step.** Needs stored drafts and a review page.
 - **C: as B, but book in chunks.** Suits very large files, but leaves partly booked imports.
 
-## Decision (proposed): B
+## Decision: B
 
 **Import and statement line**
 - An import belongs to one account in one space and is a draft until it is booked. Drafts never count in balances, reports or search.

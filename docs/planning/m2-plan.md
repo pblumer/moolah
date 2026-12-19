@@ -1,6 +1,6 @@
 # M2 implementation plan
 
-Status: proposed on 2026-12-19, together with [ADR-0011](../adr/0011-statement-import.md). Nothing here is implemented. Scope is work package M2 of the [beta program](beta-program.md).
+Status: approved by the product owner on 2026-12-19, together with [ADR-0011](../adr/0011-statement-import.md). Scope is work package M2 of the [beta program](beta-program.md).
 
 ## Outcome
 
@@ -116,11 +116,11 @@ Profiles for PostFinance, Migros Bank, UBS and Viseca, each built from a structu
 - **Structure reports.** Masking can miss something. Therefore the person reads the report first, and it is not committed; only synthetic files derived from it are.
 - **PDF.** Layouts change without notice. A profile checks the totals of the statement and refuses if they do not match.
 
-## Decisions needed from the product owner
+## Decided on 2026-12-19
 
-| Decision | Recommendation |
+| Decision | Result |
 | --- | --- |
-| ADR-0011: duplicates, booking in one step, undo | Accept |
+| ADR-0011: duplicates, booking in one step, undo | Accepted |
 | Keep original files by default | No. Rows and the file's fingerprint are kept; keeping the file can be switched on per space |
 | Book rows without a category | Yes, into a visible "Not categorized", listed in the inbox |
 | Order: CAMT.053 and CSV first, PDF last | Yes |
