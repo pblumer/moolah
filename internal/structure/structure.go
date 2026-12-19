@@ -11,10 +11,9 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"slices"
 	"strings"
-	"unicode/utf16"
-	"unicode/utf8"
+
+	"github.com/pblumer/moolah/internal/charset"
 )
 
 const (
@@ -57,7 +56,7 @@ func Describe(r io.Reader) (string, error) {
 	if bytes.HasPrefix(data, []byte("%PDF-")) {
 		return "", ErrPDF
 	}
-	text, encoding := decode(data)
+	text, encoding := charset.Decode(data)
 	if strings.TrimSpace(text) == "" || strings.ContainsRune(text, 0) {
 		return "", ErrFormat
 	}
@@ -73,42 +72,6 @@ func Describe(r io.Reader) (string, error) {
 		return "", err
 	}
 	return b.String(), nil
-}
-
-// decode never fails: bytes that are not UTF-8 are read as Windows-1252.
-func decode(data []byte) (text, encoding string) {
-	switch {
-	case bytes.HasPrefix(data, []byte{0xef, 0xbb, 0xbf}):
-		return strings.ToValidUTF8(string(data[3:]), "?"), "UTF-8 with byte order mark"
-	case bytes.HasPrefix(data, []byte{0xff, 0xfe}):
-		return decode16(data[2:], 0, 1), "UTF-16, little endian"
-	case bytes.HasPrefix(data, []byte{0xfe, 0xff}):
-		return decode16(data[2:], 1, 0), "UTF-16, big endian"
-	case !utf8.Valid(data):
-		runes := make([]rune, len(data))
-		for i, c := range data {
-			switch {
-			case c == 0x92: // the apostrophe in 1’000
-				runes[i] = '’'
-			case c >= 0x80 && c < 0xa0:
-				runes[i] = '?'
-			default:
-				runes[i] = rune(c)
-			}
-		}
-		return string(runes), "not UTF-8, read as Windows-1252"
-	case slices.ContainsFunc(data, func(c byte) bool { return c >= 0x80 }):
-		return string(data), "UTF-8"
-	}
-	return string(data), "ASCII only"
-}
-
-func decode16(data []byte, low, high int) string {
-	units := make([]uint16, len(data)/2)
-	for i := range units {
-		units[i] = uint16(data[2*i+low]) | uint16(data[2*i+high])<<8
-	}
-	return string(utf16.Decode(units))
 }
 
 // counter counts patterns in the order of their first appearance.

@@ -1,6 +1,6 @@
 # Development
 
-Status: M2.1. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. A command describes the structure of statement files; nothing can be imported yet. Do not enter or import real financial data.
+Status: M2.2. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. A command describes the structure of statement files. Parsers for CAMT.053 and CSV exist, but nothing can be imported yet. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -35,6 +35,8 @@ The server accepts loopback connections only, and there is no option to change t
 - `internal/notices`: licenses of all components in the executable. Its test fails for components nobody reviewed.
 - `internal/space`: private and shared spaces, roles, and the only place that grants access to them.
 - `internal/settings`: supported languages, time zones and currencies.
+- `internal/importer`: turns CAMT.053 and CSV files into rows with exact amounts.
+- `internal/charset`: text encodings of files.
 - `internal/structure`: masked description of statement files.
 - `internal/identity`: people, passwords, sessions and limits on guessing.
 - `internal/vault`: passphrase, recovery key and encryption of keys and backups.
@@ -104,6 +106,18 @@ Parsers need the layout of real statements, but real statements must not be shar
 Letters become `x`, digits `9`. Only words of the list in `internal/structure/mask.go` (column titles, currencies) and names and codes of ISO 20022 stay readable. Still visible are the number of rows, the number of digits up to four, punctuation, and which currencies occur. Read the report before you pass it on. If a column title was masked, name it separately. Never commit a report; write synthetic fixtures with the same structure.
 
 Add only generic column titles to the list, never names. `FuzzMask` and `TestSecretsInEveryCell` check that nothing else gets through.
+
+## Statement parsers
+
+`internal/importer` returns rows, balances and codes for problems. A row with a problem cannot be booked as it is; a remark is only information. Errors concern the whole file and never quote it. Positive amounts raise the balance of the account, so a card purchase is negative.
+
+CAMT.053 is supported in the versions 001.02, 001.04 and 001.08; others are refused by name. Only booked entries can be booked. A collective entry becomes one row per part if the parts add up to it, otherwise one row for the total. If the file has an opening and a closing balance, they are compared with the rows.
+
+For CSV, a `Profile` names the columns by title or number. Date order and decimal separator are taken from the file only if a single choice fits all rows, or if all fitting choices give the same result; otherwise the person has to choose. `1,234` is therefore never guessed. Lines with neither an amount nor a date are listed as ignored. The encoding is recognized: byte order mark, valid UTF-8, or else Windows-1252.
+
+Limits: 20 MB, 20,000 rows, 200 columns, 10,000 bytes per field, 40 levels and 500,000 elements per XML entry, no document types. Texts are cut after 500 characters, with a remark. Of an account number only the last four characters are kept.
+
+`testdata/statements/generate.py` writes the fixtures and their expected rows without code of the program. Add a message version or a bank only together with a fixture.
 
 ## Ledger rules
 

@@ -1,0 +1,2 @@
+# Fixtures keep their line ends on every system.
+/testdata/statements/** -text
