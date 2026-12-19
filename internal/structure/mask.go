@@ -19,8 +19,8 @@ var vocabulary = set(`
 	abschluss am an anfangssaldo auftrag avisierungstext belastung belastungsdatum beschreibung betrag bewertungsdatum
 	bezeichnung bis buchung buchungsdatum buchungsnr buchungstext datum der des einkaufsdatum einzelbetrag endsaldo
 	fremdwährung gebühr gutschrift gutschriftsdatum haben in kategorie karte kartennummer konto kontonummer kurs label
-	mitteilung nr nummer originalbetrag originalwährung referenz saldo schlusssaldo soll status text total transaktion
-	transaktionsdatum transaktionstyp typ valuta valutadatum verwendungszweck von währung wechselkurs wert zahlung
+	kartenabrechnung kreditkarte limite mitteilung nr nummer originalbetrag originalwährung rechnung rechnungsbetrag rechnungsdatum referenz saldo schlusssaldo seite soll status summe text total transaktion
+	transaktionsdatum transaktionstyp typ übertrag valuta valutadatum verwendungszweck von währung wechselkurs wert zahlung zwischensumme zwischentotal
 
 	compte crédit date débit description libellé monnaie montant solde valeur
 	addebito accredito conto data descrizione importo moneta saldo valuta

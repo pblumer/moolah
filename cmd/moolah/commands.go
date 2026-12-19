@@ -336,7 +336,7 @@ func (a app) password(ctx context.Context, args []string) (err error) {
 }
 
 // structure works without a data directory and sends nothing anywhere.
-func (a app) structure(args []string) (err error) {
+func (a app) structure(ctx context.Context, args []string) (err error) {
 	o := &options{FlagSet: flag.NewFlagSet(branding.Command+" structure", flag.ContinueOnError)}
 	o.SetOutput(a.stderr)
 	input := o.String("input", "", "statement file to describe")
@@ -352,7 +352,7 @@ func (a app) structure(args []string) (err error) {
 		return err
 	}
 	defer func() { _ = in.Close() }()
-	report, err := structure.Describe(in)
+	report, err := structure.Describe(ctx, in)
 	if err != nil {
 		return err
 	}

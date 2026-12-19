@@ -5,6 +5,7 @@ package structure
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
 	"encoding/xml"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/pblumer/moolah/internal/charset"
+	"github.com/pblumer/moolah/internal/pdftext"
 )
 
 const (
@@ -31,7 +33,6 @@ const (
 // The errors never quote the file.
 var (
 	ErrTooLarge = fmt.Errorf("the file is larger than %d MB", MaxBytes>>20)
-	ErrPDF      = errors.New("PDF files are not supported yet")
 	ErrFormat   = errors.New("the file is neither XML nor a text with columns")
 	ErrComplex  = errors.New("the file has too many columns, levels or different elements")
 )
@@ -45,7 +46,7 @@ ISO 20022 names and codes. Read the report before you pass it on.
 `
 
 // Describe returns the report on a file.
-func Describe(r io.Reader) (string, error) {
+func Describe(ctx context.Context, r io.Reader) (string, error) {
 	data, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
 	if err != nil {
 		return "", err
@@ -54,7 +55,14 @@ func Describe(r io.Reader) (string, error) {
 		return "", ErrTooLarge
 	}
 	if bytes.HasPrefix(data, []byte("%PDF-")) {
-		return "", ErrPDF
+		d, err := pdftext.Read(ctx, data)
+		if err != nil {
+			return "", err
+		}
+		var b strings.Builder
+		b.WriteString(intro)
+		describePDF(&b, d)
+		return b.String(), nil
 	}
 	text, encoding := charset.Decode(data)
 	if strings.TrimSpace(text) == "" || strings.ContainsRune(text, 0) {

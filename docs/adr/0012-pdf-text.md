@@ -30,7 +30,7 @@ Code: [`spikes/0012-pdf`](../../spikes/0012-pdf). Run `go test -v .` there; `CAN
 | Letters without a table of their meaning | All reported as unknown | Partly unknown, partly wrong letters | Partly unknown, partly wrong letters |
 | 19 hostile files, 10 s each | No crash; one stopped by our memory limit | 2 crashes, 2 stopped by our memory limit | No crash; 3 too slow |
 | Damaged at random | No crash in 3,000; about 1% stopped after 10 s | 706 crashes in 3,000 | No crash in 60 |
-| Usual time and memory | 0.02-0.05 s, 20 MB | 0.1 s, 14 MB | 6-14 s, 330 MB; about 1 s with the interpreter |
+| Usual time and memory | 0.02-0.05 s, 20 MB; 4 s without a table of letters, 0.02 s since a correction in the program | 0.1 s, 14 MB | 6-14 s, 330 MB; about 1 s with the interpreter |
 | Added to an executable, linux/amd64 | about 13 MB | about 1 MB | about 10 MB |
 
 Two findings about option A decide how it has to be used:
@@ -56,4 +56,4 @@ Two findings about option A decide how it has to be used:
 - The memory limit is measured every 2 ms, so it is not a hard limit. The process is not shut off from files and network by the operating system; Go code is memory-safe, which makes taking it over unlikely, but not impossible.
 - The strict check may refuse statements that other programs open. Only real layouts will show that; none has been tested.
 - The executable grows from about 18 to about 31 MB.
-- Tables on pages with turned text are not read; a profile has to expect that.
+- A page is turned to the direction of most of its letters. Text in another direction is counted but not read.

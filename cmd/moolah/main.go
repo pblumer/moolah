@@ -16,6 +16,7 @@ import (
 	"github.com/pblumer/moolah/internal/buildinfo"
 	"github.com/pblumer/moolah/internal/instance"
 	"github.com/pblumer/moolah/internal/notices"
+	"github.com/pblumer/moolah/internal/pdftext"
 )
 
 const usage = `Usage: %s [command] [options]
@@ -44,6 +45,7 @@ type app struct {
 }
 
 func main() {
+	pdftext.RunIfAsked()
 	instance.RestrictFileModes()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -78,7 +80,7 @@ func (a app) run(ctx context.Context, args []string) error {
 	case "password":
 		return a.password(ctx, args)
 	case "structure":
-		return a.structure(args)
+		return a.structure(ctx, args)
 	case "version":
 		a.printf("%s %s\n", branding.Name, buildinfo.String())
 		return nil

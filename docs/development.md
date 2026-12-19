@@ -101,11 +101,21 @@ See the [test data policy](../testdata/README.md).
 
 ## Structure reports
 
-Parsers need the layout of real statements, but real statements must not be shared. `moolah structure --input FILE --output report.txt` runs locally, needs no data directory and sends nothing. It reads CSV and XML files up to 20 MB; PDF follows as decided in [ADR-0012](adr/0012-pdf-text.md).
+Parsers need the layout of real statements, but real statements must not be shared. `moolah structure --input FILE --output report.txt` runs locally, needs no data directory and sends nothing. It reads CSV, XML and PDF files up to 20 MB.
 
 Letters become `x`, digits `9`. Only words of the list in `internal/structure/mask.go` (column titles, currencies) and names and codes of ISO 20022 stay readable. Still visible are the number of rows, the number of digits up to four, punctuation, and which currencies occur. Read the report before you pass it on. If a column title was masked, name it separately. Never commit a report; write synthetic fixtures with the same structure.
 
+For a PDF file, the report shows the positions of the texts in points. It leaves out the right edge of a masked text and the left edge of a number with five or more digits in a row, because the width could help to guess them. Pages 7 and later are left out, except for the last three.
+
 Add only generic column titles to the list, never names. `FuzzMask` and `TestSecretsInEveryCell` check that nothing else gets through.
+
+## Reading PDF files
+
+`internal/pdftext` turns a PDF file into lines of cells with positions, see [ADR-0012](adr/0012-pdf-text.md). `Read` starts this executable again with the hidden command `read-pdf`; `main` and the `TestMain` of every package that reads PDF files call `pdftext.RunIfAsked` first. Nothing but this package may call the library.
+
+The other process gets only the file, ends after 10 seconds or above 256 MB, and its answer is checked. Files with a missing or damaged part are refused, because the library would leave it out without telling. A page is turned so that most of its letters run from left to right; `Turned` counts the others. White, covered or outside text is read like any other.
+
+`DAMAGED=1500 go test -run TestDamaged -v ./internal/pdftext` tries more damaged files. Do this before updating the library. The files in `testdata/pdf` come from `spikes/0012-pdf/testdata/generate.py`.
 
 ## Statement parsers
 

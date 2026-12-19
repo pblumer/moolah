@@ -7,6 +7,8 @@ import (
 	"testing"
 	"unicode"
 	"unicode/utf16"
+
+	"github.com/pblumer/moolah/internal/pdftext"
 )
 
 // secrets are synthetic values that must not appear in any report.
@@ -34,7 +36,7 @@ func contains(t *testing.T, report string, parts ...string) {
 
 func describe(t *testing.T, file string) string {
 	t.Helper()
-	report, err := Describe(strings.NewReader(file))
+	report, err := Describe(t.Context(), strings.NewReader(file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +114,7 @@ func TestRefused(t *testing.T) {
 		"empty":    {" \n", ErrFormat},
 		"binary":   {"PK\x03\x04\x00\x00", ErrFormat},
 		"prose":    {"Anna Muster\nBeispielweg", ErrFormat},
-		"PDF":      {"%PDF-1.7 Muster", ErrPDF},
+		"PDF":      {"%PDF-1.7 Muster", pdftext.ErrDamaged},
 		"large":    {strings.Repeat("a;b\n", MaxBytes/4+1), ErrTooLarge},
 		"columns":  {strings.Repeat(";", maxColumns), ErrComplex},
 		"depth":    {deep, ErrComplex},
@@ -120,7 +122,7 @@ func TestRefused(t *testing.T) {
 		"cut":      {"<Muster><Anna>", nil},
 		"entities": {`<!DOCTYPE a [<!ENTITY geheim SYSTEM "file:///etc/passwd">]><a>&geheim;</a>`, nil},
 	} {
-		report, err := Describe(strings.NewReader(c.file))
+		report, err := Describe(t.Context(), strings.NewReader(c.file))
 		if err == nil || report != "" || c.want != nil && !errors.Is(err, c.want) {
 			t.Errorf("%s: %q, %v", name, report, err)
 			continue
@@ -165,7 +167,7 @@ func FuzzDescribe(f *testing.F) {
 	f.Add([]byte(`<Document xmlns="` + space + `"><Cd>BOOK</Cd></Document>`))
 	f.Add([]byte("\xff\xfea\x00;\x00"))
 	f.Fuzz(func(t *testing.T, file []byte) {
-		report, err := Describe(strings.NewReader(string(file)))
+		report, err := Describe(t.Context(), strings.NewReader(string(file)))
 		if (err == nil) == (report == "") {
 			t.Fatalf("%q, %v", report, err)
 		}

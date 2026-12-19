@@ -22,7 +22,18 @@ var reviewed = map[string]string{
 	"golang.org/x/crypto":                   "BSD-3-Clause",
 	"golang.org/x/sys":                      "BSD-3-Clause",
 	"golang.org/x/term":                     "BSD-3-Clause",
+	"github.com/xdg-go/stringprep":          "Apache-2.0",
+	"golang.org/x/text":                     "BSD-3-Clause",
 	"lukechampine.com/adiantum":             "MIT",
+	"seehuhn.de/go/dag":                     "BSD-3-Clause",
+	"seehuhn.de/go/geom":                    "BSD-3-Clause",
+	"seehuhn.de/go/icc":                     "BSD-3-Clause",
+	"seehuhn.de/go/jpx":                     "BSD-3-Clause",
+	"seehuhn.de/go/membudget":               "BSD-3-Clause",
+	"seehuhn.de/go/pdf":                     "BSD-3-Clause",
+	"seehuhn.de/go/postscript":              "BSD-3-Clause",
+	"seehuhn.de/go/sfnt":                    "BSD-3-Clause",
+	"seehuhn.de/go/xmp":                     "BSD-3-Clause",
 }
 
 // The SQLite translation also contains code that go list cannot see: SQLite and
@@ -79,6 +90,27 @@ func TestNotices(t *testing.T) {
 			b.WriteString(strings.TrimSpace(strings.ReplaceAll(string(text), "\r\n", "\n")) + "\n")
 		}
 	}
+	// The PDF library and its parts name the fonts, tables and code of others
+	// in separate files.
+	others := func(title, dir string) {
+		err := filepath.WalkDir(dir, func(path string, _ os.DirEntry, err error) error {
+			if err != nil || filepath.Dir(path) == dir && filepath.Base(path) == "LICENSE" ||
+				!slices.Contains([]string{"LICENSE", "LICENSE.md", "Licenses.txt", "MustRead.html"}, filepath.Base(path)) {
+				return err
+			}
+			text, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			name, err := filepath.Rel(dir, path)
+			fmt.Fprintf(&b, "\n%s\n%s, %s\n\n%s\n", strings.Repeat("-", 72), title, filepath.ToSlash(name),
+				strings.TrimSpace(strings.ReplaceAll(string(text), "\r\n", "\n")))
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	// The Go distribution is not always installed with its license file; the
 	// text is the same as that of golang.org/x/crypto.
 	section("Go standard library and runtime", "BSD-3-Clause", modules["golang.org/x/crypto"][1])
@@ -96,6 +128,9 @@ func TestNotices(t *testing.T) {
 			t.Errorf("review the license of %s and add it to the list", path)
 		}
 		section(path+" "+modules[path][0], reviewed[path], modules[path][1])
+		if strings.HasPrefix(path, "seehuhn.de/") {
+			others(path, modules[path][1])
+		}
 	}
 	section("github.com/ncruces/wasm2go v0.4.25, parts contained in the SQLite translation", "MIT", "wasm2go")
 	if v := modules[translation][0]; v != translationReviewed {
