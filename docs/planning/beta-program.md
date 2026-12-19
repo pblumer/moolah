@@ -37,6 +37,7 @@ Plan: [M2 plan](m2-plan.md), approved on 2026-12-19.
 - **Exit gate**: synthetic plus irreversibly anonymized fixture profiles for each advertised provider; repeated/overlapping inputs do not double-count; ambiguous rows surfaced; known opening/closing balances reconcile or flagged. Bank passwords and real statements never committed or uploaded to external AI.
 
 ### M3 — Budgeting (V0.4)
+Plan: [M3 plan](m3-plan.md), approved on 2026-12-19.
 - [ ] Fiscal year and reporting currency, category budget revisions and flexible allocations.
 - [ ] Infer recurring candidate payments and configurable explicit commitments; income and expense history coverage.
 - [ ] Proposal engine with reasons and data quality, robust historical baseline and configurable recurrence, trend and seasonal estimates only where data sufficient.
