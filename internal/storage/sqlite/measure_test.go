@@ -206,6 +206,12 @@ func TestMeasure(t *testing.T) {
 // measureImport checks the targets of the M2 plan for 5,000 rows. The largest
 // possible file has to fit into the time that the server has for an answer.
 func measureImport(t *testing.T, b book, account string) {
+	food := b.named(t, ledger.Expense, "Groceries")
+	for i := range 200 { // the most possible, and nearly all fit nearly
+		b.rule(t, ledger.RuleInput{Text: fmt.Sprintf("shop*card*of*the night %d", i), CategoryID: food})
+	}
+	mapping := columns(true)
+	mapping.Counterparty = importer.Column{Title: "Text"}
 	for _, c := range []struct {
 		rows               int
 		previews, bookings time.Duration
@@ -216,7 +222,7 @@ func measureImport(t *testing.T, b book, account string) {
 				fmt.Sprintf("-%d.%02d", i*7%500, 1+i%99), fmt.Sprintf("Shop %d, card payment of the day", i%400), fmt.Sprintf("%d-%d", c.rows, i)})
 		}
 		start := time.Now()
-		r := b.prepare(t, account, file(payments...), columns(true))
+		r := b.prepare(t, account, file(payments...), mapping)
 		preview := time.Since(start)
 		var choices []ledger.Choice
 		for _, row := range r.Rows {
@@ -230,6 +236,15 @@ func measureImport(t *testing.T, b book, account string) {
 		start = time.Now()
 		b.commit(t, r)
 		booking := time.Since(start)
+		start = time.Now()
+		inbox, _, err := b.Inbox(t.Context(), b.scope, nil)
+		if err != nil || len(inbox) != 100 {
+			t.Fatal(len(inbox), err)
+		}
+		t.Logf("%d rows: a page of those without a category %v", c.rows, time.Since(start).Round(time.Millisecond))
+		if time.Since(start) > time.Second {
+			t.Errorf("a page of those without a category takes too long")
+		}
 		start = time.Now()
 		if got := b.reconcile(t, r.ID); len(got) != 0 {
 			t.Error(got)

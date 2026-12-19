@@ -98,6 +98,14 @@ var spaceCases = map[string]string{
 	"PUT /api/v1/spaces/{space}/transactions/{transaction}/labels":     `{"operation":"{operation}","revision":0,"note":"Note","counterparty":"Shop","tags":["trip"]}`,
 	"GET /api/v1/spaces/{space}/labels":                                "",
 	"GET /api/v1/spaces/{space}/search":                                "",
+	"GET /api/v1/spaces/{space}/rules":                                 "",
+	"POST /api/v1/spaces/{space}/rules":                                `{"operation":"{operation}","enabled":true,"counterparty":"Secret","category_id":"{category}"}`,
+	"PUT /api/v1/spaces/{space}/rules":                                 `{"ids":{rules}}`,
+	"PUT /api/v1/spaces/{space}/rules/{rule}":                          `{"version":1,"enabled":false,"text":"Secret","set_counterparty":"Shop"}`,
+	"POST /api/v1/spaces/{space}/rules/{rule}/deletion":                `{"version":1}`,
+	"GET /api/v1/spaces/{space}/inbox":                                 "",
+	"POST /api/v1/spaces/{space}/inbox":                                `{"operation":"{operation}","transactions":[{"transaction_id":"{unsorted}","version":"{unsorted}","category_id":"{category}"}]}`,
+	"POST /api/v1/spaces/{space}/imports/{import}/suggestions":         `{"review":"{review}"}`,
 	"GET /api/v1/spaces/{space}/months/{month}":                        "",
 	"GET /api/v1/spaces/{space}/worth":                                 "",
 	"GET /api/v1/spaces/{space}/worth/history":                         "",
@@ -151,9 +159,35 @@ func (h household) fill(t *testing.T, who string) func(string) string {
 	rate := h.post(t, "owner", path+"/rates", `{"operation":"{operation}","date":"`+day()+`","base":"EUR","quote":"CHF","value":"0.9","source":"Bank"}`)
 	values = append(values, "{rate}", rate["id"].(string), "{day}", day())
 	draft := h.post(t, "owner", path+"/imports", strings.ReplaceAll(statementFile, "{account}", h.newAccount(t)))
+	var rules []map[string]any
+	h.list(t, "owner", path+"/rules", `{"operation":"`+uuid.New().String()+`","enabled":true,"text":"x","category_id":"`+category["id"].(string)+`"}`, &rules)
+	ids := []string{}
+	for _, r := range rules {
+		ids = append(ids, r["id"].(string))
+	}
+	order, err := json.Marshal(ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values = append(values, "{rule}", ids[0], "{rules}", string(order))
 	values = append(values, "{import}", draft["id"].(string), "{review}", draft["review"].(string))
 	return strings.NewReplacer(append(values, "{transaction}", id, "{other}", other,
 		"{movement}", h.movement(t, "owner", h.shared, "sent"), "{counterpart}", h.movement(t, who, other, "received"))...).Replace
+}
+
+// list posts a command whose answer is a list.
+func (h household) list(t *testing.T, who, path, body string, to any) {
+	t.Helper()
+	r := httptest.NewRequest("POST", path, strings.NewReader(body))
+	r.Host = "127.0.0.1:7420"
+	r.Header.Set("Origin", origin)
+	r.Header.Set("Content-Type", "application/json")
+	r.AddCookie(h.people[who].cookie)
+	w := httptest.NewRecorder()
+	h.people[who].handler.ServeHTTP(w, r)
+	if err := json.Unmarshal(w.Body.Bytes(), to); err != nil || w.Code != http.StatusCreated {
+		t.Fatal(w.Code, w.Body, err)
+	}
 }
 
 // newAccount adds an empty account to the shared space.
@@ -219,6 +253,13 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 			h.post(t, "owner", "/api/v1/spaces/"+h.shared+"/imports/"+fill("{import}")+"/booking", fill(`{"operation":"{operation}","review":"{review}"}`))
 			fill = strings.NewReplacer("{import}", fill("{import}"), "{operation}", uuid.New().String()).Replace
 		}
+		if strings.Contains(body, "{unsorted}") {
+			at := "/api/v1/spaces/" + h.shared + "/imports/" + fill("{import}")
+			h.post(t, "owner", at+"/booking", fill(`{"operation":"{operation}","review":"{review}"}`))
+			_, page, _ := h.people["owner"].do("GET", at+"/rows", "")
+			fill = strings.NewReplacer("{unsorted}", page["rows"].([]any)[0].(map[string]any)["transaction_id"].(string),
+				"{category}", fill("{category}"), "{operation}", uuid.New().String()).Replace
+		}
 		status, got, _ := h.people[who].do(method, fill(strings.Replace(path, "{space}", id, 1)), fill(body))
 		return status, got
 	}
@@ -250,7 +291,7 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 	}
 	// The owner of both spaces cannot reach content through the wrong one.
 	for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
-		"{rate}": "rate_not_found", "{import}": "import_not_found"} {
+		"{rate}": "rate_not_found", "{import}": "import_not_found", "{rule}": "rule_not_found"} {
 		if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions") && pattern != "POST /api/v1/spaces/{space}/imports") {
 			continue
 		}

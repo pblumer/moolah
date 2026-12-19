@@ -867,6 +867,139 @@ async function importTransfer(page: Page, folder: string): Promise<void> {
   await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 2)}`);
 }
 
+/** Sorts payments without a category, makes a rule of one and imports with it. */
+async function sortPayments(page: Page, folder: string): Promise<void> {
+  const open = async (name: string, rows: string[]) => {
+    const path = join(folder, name);
+    writeFileSync(path, ["Datum;Text;Empfänger;Betrag", ...rows].join("\n"));
+    await openFromMenu(page, "imports");
+    await chooseFile(page, "Giro", path);
+    await page.waitFor(`${isOpen("columns")} && ${count("#file-rows tr", rows.length + 2)}`);
+    await page.evaluate(`(() => {
+      document.querySelector("#more-columns").open = true;
+      document.querySelector("#column-form [name=dates]").value = "dmy";
+      document.querySelector("#column-form [name=decimal]").value = ".";
+    })()`);
+    await page.idle();
+    await click(page, "#column-form button[type=submit]");
+    await page.waitFor(`${isOpen("import")} && ${count("#import-rows > li", rows.length)}`);
+    await page.idle();
+  };
+  const entry = (list: string, name: string) =>
+    `[...document.querySelectorAll("${list} > li")].find((e) => e.innerText.includes("${name}"))`;
+  const category = (list: string, name: string) =>
+    page.evaluate<string>(`${entry(list, name)}.querySelector("[name=category]").value`);
+
+  await open("bakery.csv", [
+    "01.06.2020;Card;Bakery 17 Bern;-4.10",
+    "02.06.2020;Card;Bakery 23 Thun;-5.20",
+    "03.06.2020;Card;Bookshop;-30.00",
+  ]);
+  await click(page, "#book-import");
+  await page.waitFor(`document.querySelector("#to-inbox").checkVisibility()`);
+  await arrive(page, "signed_in");
+  await page.idle();
+  await click(page, "#to-inbox");
+  await page.waitFor(
+    `${isOpen("inbox")} && ${entry("#inbox", "Bakery 17")} && ${entry("#inbox", "Bookshop")}`,
+  );
+  const before = await page.evaluate<number>(`document.querySelectorAll("#inbox > li").length`);
+  await arrive(page, "signed_in");
+  assert.equal(await page.evaluate(`document.querySelector("#save-inbox").disabled`), true);
+
+  // A rule only comes from a person who saves it.
+  const chosen = await page.evaluate<string>(`(() => {
+    const select = ${entry("#inbox", "Bakery 17")}.querySelector("select");
+    select.value = select.options[1].value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return select.value;
+  })()`);
+  await arrive(page, "signed_in");
+  await page.evaluate(`${entry("#inbox", "Bakery 17")}.querySelector("button").click()`);
+  const form = `document.querySelector("#rule-form")`;
+  await page.waitFor(`${isOpen("rule")} && ${form}.checkVisibility()`);
+  await arrive(page, "signed_in");
+  assert.equal(await page.evaluate(`${form}.counterparty.value`), "Bakery 17 Bern");
+  assert.equal(await page.evaluate(`${form}.category_id.value`), chosen);
+  await fill(page, "#rule-form", { min: "9", max: "1" });
+  await page.waitFor(hasError);
+  await page.idle();
+  await fill(page, "#rule-form", {
+    counterparty: "bakery*",
+    min: "",
+    max: "20",
+    set_counterparty: "Bakery",
+    tags: "bread",
+  });
+  await page.waitFor(`${isOpen("inbox")} && ${entry("#inbox", "Bakery 23")}?.querySelector("p a")`);
+  await page.idle();
+  await arrive(page, "signed_in");
+  assert.deepEqual(
+    [
+      await category("#inbox", "Bakery 17"),
+      await category("#inbox", "Bakery 23"),
+      await category("#inbox", "Bookshop"),
+    ],
+    [chosen, chosen, ""],
+  );
+  await click(page, "#save-inbox");
+  await page.waitFor(`${isOpen("inbox")} && ${count("#inbox > li", before - 2)}`);
+  await page.idle();
+
+  // The next statement: one row by the rule, one by what a person did before.
+  await open("next.csv", ["01.07.2020;Card;Bakery 99 Biel;-6.00", "02.07.2020;Card;BAKERY 23 THUN;-25.00"]);
+  await arrive(page, "signed_in");
+  assert.deepEqual(
+    [await category("#import-rows", "Biel"), await category("#import-rows", "THUN")],
+    [chosen, ""],
+  );
+  assert.match(
+    await page.evaluate<string>(`${entry("#import-rows", "Biel")}.innerText`),
+    /bakery\*.*Bakery.*#bread/s,
+  );
+  assert.match(await page.evaluate<string>(`${entry("#import-rows", "THUN")}.innerText`), /1 (of|von) 1/);
+  await click(page, "#accept-suggestions");
+  await page.waitFor(`!document.querySelector("#accept-suggestions").checkVisibility()`);
+  await page.idle();
+  assert.equal(await category("#import-rows", "THUN"), chosen);
+  await page.evaluate(`(() => {
+    const select = ${entry("#import-rows", "Biel")}.querySelector("[name=category]");
+    select.value = "";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await page.idle();
+  await click(page, "#book-import");
+  await page.waitFor(`document.querySelector("#undo-import").checkVisibility()`);
+  await page.idle();
+  // The person wanted no category, so the rule did not set one.
+  await openFromMenu(page, "inbox");
+  await page.waitFor(`${count("#inbox > li", before - 1)} && ${entry("#inbox", "Bakery")}`);
+  await page.idle();
+
+  await openPage(page, "rules");
+  await page.waitFor(count("#rules > li", 1));
+  // A second one comes first, can be moved, switched off and deleted.
+  await click(page, '[href="#/rule/new"]');
+  await page.waitFor(`${isOpen("rule")} && ${form}.checkVisibility()`);
+  await page.evaluate(`${form}.enabled.click()`);
+  await fill(page, "#rule-form", { text: "card", set_counterparty: "Somebody" });
+  await page.waitFor(`${isOpen("rules")} && ${count("#rules > li", 2)}`);
+  await page.idle();
+  await arrive(page, "signed_in");
+  const first = `document.querySelector("#rules > li").innerText`;
+  assert.match(await page.evaluate<string>(first), /card.*Somebody.*(off|ausgeschaltet)/s);
+  await click(page, "#rules > li .order button:last-child");
+  await page.waitFor(`${first}.includes("bakery*")`);
+  await page.idle();
+  await click(page, "#rules > li:last-child a");
+  await page.waitFor(`${isOpen("rule")} && ${form}.checkVisibility()`);
+  await arrive(page, "signed_in");
+  await click(page, "#delete-rule");
+  await click(page, "#confirm-delete-rule");
+  await page.waitFor(`${isOpen("rules")} && ${count("#rules > li", 1)}`);
+  await page.idle();
+}
+
 const look = `(({ theme, scheme }) => theme + " " + scheme)(document.documentElement.dataset)`;
 
 /** Chooses every theme and leaves the page with the last one, in dark. */
@@ -1083,6 +1216,7 @@ describe("setup", { concurrency: true }, () => {
       assert.equal(await choice("#settings", "fiscal_year_start_month"), "4");
       assert.equal(await choice("#settings", "locale"), expected.lang);
       await importTransfer(page, root);
+      await sortPayments(page, root);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
     });

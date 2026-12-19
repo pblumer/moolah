@@ -254,6 +254,8 @@ export interface ImportReview extends Import {
   states: Partial<Record<RowState, number>>;
   /** Counts every row once. */
   results: Partial<Record<RowResult, number>>;
+  /** Rows whose suggested category can be accepted. */
+  suggested: number;
 }
 
 /** The texts come from a file and are only shown as they are. */
@@ -277,16 +279,57 @@ export interface ImportRow {
   counterparts: { account_id: string; date: string; transaction?: Transaction }[];
   action: RowAction;
   transfer_account_id?: string;
+  /** The choice of a person, or otherwise that of a rule. */
   category_id?: string;
+  category_chosen: boolean;
+  suggestion?: Suggestion;
   connect_id?: string;
   transaction_id?: string;
   released: boolean;
+}
+
+/** Conditions and results of a rule; empty ones do not count. */
+export interface RuleInput {
+  enabled: boolean;
+  counterparty: string;
+  text: string;
+  min: string;
+  max: string;
+  currency: string;
+  account_id: string;
+  category_id: string;
+  set_counterparty: string;
+  tags: string[];
+}
+
+export interface Rule extends RuleInput {
+  id: string;
+  version: number;
+  changed_by: string;
+  changed_at: string;
+}
+
+/** What is proposed for a payment, by a rule or by numbers. */
+export interface Suggestion {
+  rule_id?: string;
+  other_rule_ids: string[];
+  counterparty?: string;
+  tags: string[];
+  category_id?: string;
+  by_rule: boolean;
+  count?: number;
+  total?: number;
+}
+
+export interface InboxItem extends Transaction {
+  suggestion?: Suggestion;
 }
 
 export interface RowChoice {
   number: number;
   action: RowAction;
   category_id: string;
+  category_chosen: boolean;
   transaction_id: string;
   transfer_account_id: string;
 }
@@ -481,6 +524,27 @@ export const api = {
     >,
   chooseRows: (space: string, { id, review }: ImportReview, rows: RowChoice[]) =>
     call("PUT", `spaces/${space}/imports/${id}/rows`, { review, rows }) as Promise<ImportReview>,
+  acceptSuggestions: (space: string, { id, review }: ImportReview) =>
+    call("POST", `spaces/${space}/imports/${id}/suggestions`, { review }) as Promise<ImportReview>,
+  rules: (space: string) => call("GET", `spaces/${space}/rules`) as Promise<Rule[]>,
+  addRule: (space: string, operation: string, rule: RuleInput) =>
+    call("POST", `spaces/${space}/rules`, { operation, ...rule }) as Promise<Rule[]>,
+  orderRules: (space: string, ids: string[]) =>
+    call("PUT", `spaces/${space}/rules`, { ids }) as Promise<Rule[]>,
+  changeRule: (space: string, { id, version }: Rule, rule: RuleInput) =>
+    call("PUT", `spaces/${space}/rules/${id}`, { version, ...rule }) as Promise<Rule[]>,
+  deleteRule: (space: string, { id, version }: Rule) =>
+    call("POST", `spaces/${space}/rules/${id}/deletion`, { version }) as Promise<Rule[]>,
+  inbox: (space: string, after: string) =>
+    call("GET", `spaces/${space}/inbox?${new URLSearchParams(after ? { after } : {})}`) as Promise<{
+      transactions: InboxItem[];
+      next?: string;
+    }>,
+  categorize: (
+    space: string,
+    operation: string,
+    transactions: { transaction_id: string; version: string; category_id: string }[],
+  ) => call("POST", `spaces/${space}/inbox`, { operation, transactions }),
   discardImport: (space: string, { id, review }: ImportReview) =>
     call("POST", `spaces/${space}/imports/${id}/deletion`, { review }),
   bookImport: (space: string, { id, review }: ImportReview, operation: string) =>

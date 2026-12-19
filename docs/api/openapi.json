@@ -2394,6 +2394,10 @@
                         "transfer_account_id": {
                           "type": "string",
                           "description": "Another own account with the same currency. The row is booked as a transfer; the action must be book, without a category."
+                        },
+                        "category_chosen": {
+                          "type": "boolean",
+                          "description": "True without a category: no rule sets one."
                         }
                       }
                     }
@@ -2626,6 +2630,473 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/rules": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "All rules, in the order in which they count",
+        "description": "The first enabled rule that fits a payment counts.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a rule before all others",
+        "description": "A space has at most 200 rules. The answer has all of them.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RuleInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "operation"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "$ref": "#/components/schemas/Operation"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change the order",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The IDs of all rules."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/rules/{rule}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "rule",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change a rule or switch it off",
+        "description": "Booked transactions stay as they are.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RuleInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "version"
+                    ],
+                    "properties": {
+                      "version": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/rules/{rule}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "rule",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Delete a rule",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/inbox": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Expenses and income without a category, newest first",
+        "description": "A page can be empty although more follow.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The value of next from the previous page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "transactions"
+                  ],
+                  "properties": {
+                    "transactions": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Transaction"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "suggestion": {
+                                "$ref": "#/components/schemas/Suggestion"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "next": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Give transactions a category",
+        "description": "Corrects the part without a category of each transaction, or changes none. A category that a person chose is never replaced.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "transactions"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "transactions": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "transaction_id",
+                        "version",
+                        "category_id"
+                      ],
+                      "properties": {
+                        "transaction_id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "category_id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/imports/{import}/suggestions": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Import"
+        }
+      ],
+      "post": {
+        "summary": "Accept the most frequent categories for a draft",
+        "description": "For rows for which neither a person nor a rule chose a category. Suggestions of rules apply without this.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "review"
+                ],
+                "properties": {
+                  "review": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "409": {
@@ -3828,7 +4299,8 @@
             "type": "object",
             "required": [
               "states",
-              "results"
+              "results",
+              "suggested"
             ],
             "properties": {
               "booked_as": {
@@ -3852,6 +4324,10 @@
                   "type": "integer"
                 },
                 "description": "Every row counts once, by what booking does or did: book, connect, undecided, present (already there), faulty, or skip (left out by a person)."
+              },
+              "suggested": {
+                "type": "integer",
+                "description": "Rows of a draft whose suggested category a person can accept."
               }
             }
           }
@@ -3874,7 +4350,8 @@
           "candidates",
           "action",
           "released",
-          "counterparts"
+          "counterparts",
+          "category_chosen"
         ],
         "properties": {
           "number": {
@@ -3974,7 +4451,8 @@
             "description": "What booking does. Empty: a person must decide."
           },
           "category_id": {
-            "type": "string"
+            "type": "string",
+            "description": "The choice of a person, or otherwise that of a rule."
           },
           "connect_id": {
             "type": "string"
@@ -4011,6 +4489,13 @@
           "transfer_account_id": {
             "type": "string",
             "description": "Booked as a transfer with this account."
+          },
+          "category_chosen": {
+            "type": "boolean",
+            "description": "A person decided, also if there is no category."
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/Suggestion"
           }
         }
       },
@@ -4133,6 +4618,131 @@
           "left_out": {
             "type": "integer",
             "description": "Rows that are undecided, left out or not readable."
+          }
+        }
+      },
+      "RuleInput": {
+        "type": "object",
+        "description": "Needs a condition (counterparty, text, limit or account) and a result (category, counterparty or tags). All conditions must be met.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "counterparty": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Part of the counterparty. * stands for any text; upper and lower case are the same."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Part of what the bank wrote or of the counterparty, as above."
+          },
+          "min": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "max": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "currency": {
+            "type": "string",
+            "description": "Of the limits. The rule then fits only this currency."
+          },
+          "account_id": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "string",
+            "description": "Also decides whether the rule is for expenses or income."
+          },
+          "set_counterparty": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        }
+      },
+      "Rule": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RuleInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "version",
+              "changed_by",
+              "changed_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "changed_by": {
+                "type": "string"
+              },
+              "changed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "Suggestion": {
+        "type": "object",
+        "required": [
+          "other_rule_ids",
+          "tags",
+          "by_rule"
+        ],
+        "description": "What is proposed for a payment, and why.",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "description": "The first rule that fits."
+          },
+          "other_rule_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Rules that fit, too, but come later and have no effect."
+          },
+          "counterparty": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "category_id": {
+            "type": "string"
+          },
+          "by_rule": {
+            "type": "boolean",
+            "description": "The category is that of the rule. Otherwise it is the most frequent one of the counterparty in this space."
+          },
+          "count": {
+            "type": "integer",
+            "description": "How often the counterparty had this category …"
+          },
+          "total": {
+            "type": "integer",
+            "description": "… out of so many."
           }
         }
       }

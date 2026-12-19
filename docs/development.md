@@ -1,6 +1,6 @@
 # Development
 
-Status: M2.5. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. A command describes the structure of statement files. CAMT.053 and CSV statements can be imported, reviewed, booked and undone; payments between own accounts are recognized, and balances are compared. Do not enter or import real financial data.
+Status: M2.6. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. A command describes the structure of statement files. CAMT.053 and CSV statements can be imported, reviewed, booked and undone; payments between own accounts are recognized, balances are compared, and rules suggest categories. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -130,6 +130,8 @@ The pages are in `web/src/imports.ts`. A CSV file first gets an answer with its 
 Decisions are stored one after the other while the person goes on. Booking waits for them.
 
 A row can be booked as a transfer (`transfer_id`) or connected to an expense or income of another account, which then becomes a transfer. `merged_id` names that version and `restored_id` the one that undoing made, so that neither counts as a correction by a person.
+
+`internal/ledger/rule.go` suggests categories, counterparties and tags. `suggest` is a pure function: it takes a payment, the rules of the space and how often each counterparty had which category. The review of an import contains the suggestions, so `Review.Token` changes with them. `category_chosen` in `statement_row` says that a person decided. `Service.Inbox` and `Service.Categorize` do the same for booked transactions in the categories with `uncategorized`.
 
 `internal/ledger/reconcile.go` compares the balances of a file with the ledger, for drafts as if they were booked. It only reads; the page records an opening balance through the usual route after a click. Statements that continue each other count as one period, and at most the newest 24 periods are compared.
 

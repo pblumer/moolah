@@ -198,6 +198,20 @@ type Store interface {
 	AccountEntries(ctx context.Context, scope space.Scope, accountID string, after *Cursor, deleted bool, limit int) ([]Entry, []money.Amount, error)
 	// CategorySums adds up income and expenses of a period.
 	CategorySums(ctx context.Context, scope space.Scope, from, to Date) (map[string][]money.Amount, error)
+	// Rules are in the order in which they count.
+	Rules(ctx context.Context, scope space.Scope) ([]Rule, error)
+	// AddRule puts it first. It returns ErrRulesFull if there are most already.
+	AddRule(ctx context.Context, scope space.Scope, op Operation, r Rule, most int) (id string, err error)
+	// ChangeRule and DeleteRule return ErrNoRule, or ErrConflict for an old
+	// version. OrderRules returns ErrConflict unless the IDs are those of all.
+	ChangeRule(ctx context.Context, scope space.Scope, r Rule) error
+	DeleteRule(ctx context.Context, scope space.Scope, id string, version int64) error
+	OrderRules(ctx context.Context, scope space.Scope, ids []string) error
+	// Frequencies counts the categories of counterparties, given by their keys.
+	Frequencies(ctx context.Context, scope space.Scope, counterparties []string) ([]Frequency, error)
+	// Categorize replaces the current versions by what change returns. It
+	// returns ErrReversed if one has another version than in the choice.
+	Categorize(ctx context.Context, scope space.Scope, op Operation, choices []Categorized, change func(old Entry, categoryID string) (reversal, next Entry, err error)) error
 	CreateImport(ctx context.Context, scope space.Scope, op Operation, im Import, rows []StatementRow) (id string, err error)
 	// Imports returns the newest first. All functions for one import return
 	// ErrImport if there is none in this space.

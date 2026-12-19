@@ -1,7 +1,7 @@
 # ADR-0011 — Importing statements without counting twice
 
 Date: 2026-12-19
-Status: Accepted by the product owner on 2026-12-19. Drafts, duplicates, booking and undo are implemented since M2.3, transfers, suggested opening balances and comparing balances since M2.5; keeping original files follows in M2.9.
+Status: Accepted by the product owner on 2026-12-19. Drafts, duplicates, booking and undo are implemented since M2.3, transfers, suggested opening balances and comparing balances since M2.5, rules and suggestions since M2.6; keeping original files follows in M2.9.
 
 ## Context
 
@@ -80,6 +80,16 @@ They only ask a person more often than the table above. None of them books or dr
 - The suggested opening balance belongs to the day before the statement. If the account has one on a later day, because an older statement came later, moving that one is suggested, but only if the balance on its day stays the same. Otherwise the gap is shown.
 - A transaction is compared on the day of its line; one without a line on its own day. Until the statement of the next month is there, a payment around the end of a month can therefore show as a difference, with the payment named.
 - Not recognizable: payments in different currencies, payments more than five days apart and one payment that settles several others. A person can still choose the other account.
+
+## Details decided during implementation (M2.6)
+
+- The first enabled rule that fits counts, with all its results. Other rules that fit are counted on the page and have no effect. A new rule comes first. A space has at most 200 rules.
+- The category of a rule applies to a draft at once and is booked with it; the row names the rule. The most frequent category is only a hint until a person accepts it, for one row or for all. If two categories are equally frequent, nothing is suggested.
+- A decision of a person comes before every rule, also the decision for no category. Rules are part of what the person reviewed: if one changes, the draft has to be looked at again before booking.
+- The most frequent category counts current expenses and income of the same counterparty in the same space. Nothing is stored about it, and nothing is learned from a suggestion that nobody accepted.
+- A rule never changes what is booked. The inbox suggests a category for booked transactions; saving it corrects the transaction like by hand. After that, as after every correction, the import can no longer be undone as a whole; its transactions can still be deleted one by one. The page says so.
+- Every change of a rule raises its version and adds an audit event with the person. The earlier content of a rule is not kept.
+- A pattern is cut at each `*`; the pieces have to occur in this order. There is nothing to repeat, so a hostile text cannot make it slow.
 
 ## Evidence to collect
 

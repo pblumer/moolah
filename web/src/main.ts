@@ -4,6 +4,7 @@ import { useAppearance } from "./appearance.ts";
 import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts";
 import { isLocale, type Locale, type Messages, negotiate } from "./i18n.ts";
 import "./imports.ts";
+import "./inbox.ts";
 import "./month.ts";
 import { mountains } from "./mountains.ts";
 import {
@@ -20,6 +21,7 @@ import {
   whenSignedOut,
 } from "./page.ts";
 import { describeRates } from "./rates.ts";
+import { describeRuleCurrencies } from "./rules.ts";
 import "./search.ts";
 import { closeSpaces, describeSpaces, openSpaces, setDefaults } from "./spaces.ts";
 import { describeTransactions } from "./transactions.ts";
@@ -58,6 +60,7 @@ async function useLocale(locale: Locale): Promise<void> {
   describeSpaces(locale, currencies);
   describeAccounts(locale, currencies);
   describeRates(locale, currencies);
+  describeRuleCurrencies(locale, currencies);
   describeTransactions(locale, currencies);
   render();
 }

@@ -177,7 +177,20 @@ func importContent(ctx context.Context, q querier, scope space.Scope, id string)
 	if c.Unconfirmed, err = unconfirmed(ctx, q, scope, c.AccountID, from, to, amounts); err != nil {
 		return c, err
 	}
-	c.Counterparts, err = counterparts(ctx, q, scope, c.AccountID, from, to, amounts)
+	if c.Counterparts, err = counterparts(ctx, q, scope, c.AccountID, from, to, amounts); err != nil {
+		return c, err
+	}
+	if c.Accounts, err = listAccounts(ctx, q, scope); err != nil {
+		return c, err
+	}
+	if c.Rules, err = listRules(ctx, q, scope); err != nil {
+		return c, err
+	}
+	var names []string
+	for _, r := range c.Rows {
+		names = append(names, r.Counterparty)
+	}
+	c.Frequencies, err = frequencies(ctx, q, scope, ledger.CounterpartyKeys(c.Rules, names))
 	return c, err
 }
 
@@ -330,7 +343,7 @@ func statementRows(ctx context.Context, q querier, scope space.Scope, id string)
 	rows, err := q.QueryContext(ctx, `SELECT number, statement, position, detail, booked, value, coalesce(minor, 0), coalesce(currency, ''),
 		coalesce(scale, 0), coalesce(original_minor, 0), coalesce(original_currency, ''), coalesce(original_scale, 0), text, counterparty,
 		bank_reference, payment_reference, reversal, problems, notes, action, action_for, coalesce(category_id, ''), coalesce(connect_id, ''),
-		coalesce(transfer_id, ''), state, coalesce(transaction_id, ''), created, released
+		coalesce(transfer_id, ''), category_chosen = 1 OR category_id IS NOT NULL, state, coalesce(transaction_id, ''), created, released
 		FROM statement_row WHERE import_id = ? AND space_id = ? ORDER BY number`, id, scope.SpaceID())
 	if err != nil {
 		return nil, err
@@ -344,7 +357,7 @@ func statementRows(ctx context.Context, q querier, scope space.Scope, id string)
 		var scale, originalScale int
 		if err := rows.Scan(&r.Number, &r.Statement, &r.Position, &r.Detail, &r.Booked, &r.Value, &minor, &currency, &scale,
 			&originalMinor, &originalCurrency, &originalScale, &r.Text, &r.Counterparty, &r.BankReference, &r.PaymentReference,
-			&r.Reversal, &problems, &notes, &r.Choice.Action, &r.Choice.For, &r.Choice.CategoryID, &r.Choice.TransactionID, &r.Choice.TransferAccountID,
+			&r.Reversal, &problems, &notes, &r.Choice.Action, &r.Choice.For, &r.Choice.CategoryID, &r.Choice.TransactionID, &r.Choice.TransferAccountID, &r.Choice.CategoryChosen,
 			&r.State, &r.TransactionID, &r.Created, &r.Released); err != nil {
 			return nil, err
 		}
@@ -469,8 +482,8 @@ func (s *Store) SaveChoices(ctx context.Context, scope space.Scope, id string, v
 		}
 		for _, c := range choices {
 			res, err := tx.ExecContext(ctx, `UPDATE statement_row SET action = ?, action_for = ?, category_id = nullif(?, ''), connect_id = nullif(?, ''),
-				transfer_id = nullif(?, '')
-				WHERE import_id = ? AND space_id = ? AND number = ?`, c.Action, c.For, c.CategoryID, c.TransactionID, c.TransferAccountID, id, scope.SpaceID(), c.Number)
+				transfer_id = nullif(?, ''), category_chosen = ?
+				WHERE import_id = ? AND space_id = ? AND number = ?`, c.Action, c.For, c.CategoryID, c.TransactionID, c.TransferAccountID, c.CategoryChosen, id, scope.SpaceID(), c.Number)
 			if err := expectOne(res, err, ledger.ErrChoice); err != nil {
 				return err
 			}
