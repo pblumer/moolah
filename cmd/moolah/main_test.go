@@ -67,6 +67,7 @@ func TestInvalidUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{"unknown"}, {""}, {"serve", "extra"}, {"serve", "--listen", "0.0.0.0"}, {"--port", "x"},
 		{"backup", "--data-dir", "x"}, {"restore", "--data-dir", "x"}, {"init", "--passphrase", "secret"},
+		{"structure"}, {"structure", "--data-dir", "x"},
 	} {
 		_, stderr, err := run(t, nil, args...)
 		if !errors.Is(err, errUsage) {
@@ -171,5 +172,22 @@ func TestSecretFile(t *testing.T) {
 		if _, err := readSecretFile(path); err == nil {
 			t.Error("file readable by others accepted")
 		}
+	}
+}
+
+func TestStructure(t *testing.T) {
+	input, report := secretFile(t, "Datum;Betrag\n17.03.2026;4711.00\n"), filepath.Join(t.TempDir(), "report.txt")
+	shown, _, err := run(t, nil, "structure", "--input", input)
+	if err != nil || !strings.Contains(shown, "[Datum] [Betrag]") || strings.Contains(shown, "4711") {
+		t.Fatalf("%q %v", shown, err)
+	}
+	if _, _, err := run(t, nil, "structure", "--input", input, "--output", report); err != nil {
+		t.Fatal(err)
+	}
+	if written, err := os.ReadFile(report); err != nil || string(written) != shown {
+		t.Fatalf("%q %v", written, err)
+	}
+	if _, _, err := run(t, nil, "structure", "--input", report, "--output", input); err == nil {
+		t.Fatal("an existing file was overwritten")
 	}
 }

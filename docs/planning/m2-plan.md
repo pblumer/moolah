@@ -28,7 +28,7 @@ Nine narrow PRs. Each leaves `main` usable.
 
 Parsers need the real layouts, but real statements must never reach the repository, a chat or an AI service. A command reads a file locally and describes only its structure: encoding, separators, number of columns, XML element names, date and number patterns, and for PDF the position of text. Every value is replaced; letters become `x` and digits become `9`.
 
-- Column titles are needed but could be mistaken for data. Only words from a built-in list are shown; others are masked and counted.
+- Column titles are needed but could be mistaken for data. Only words from a built-in list are shown; others are masked.
 - The report is a text file. The person reads it before passing it on. Nothing is sent.
 - The PDF part follows with M2.7, because it needs the PDF reader.
 - `SECURITY.md` describes how to report vulnerabilities.

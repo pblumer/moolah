@@ -1,6 +1,6 @@
 # Development
 
-Status: M1.7. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. Do not enter or import real financial data.
+Status: M2.1. The program has a setup assistant, an encrypted data directory with backup and restore, password sign-in and financial spaces, accounts and categories, and transactions with corrections, a monthly summary, movements between spaces, several currencies with exchange rates entered by hand, and notes, counterparties, tags and a search. A command describes the structure of statement files; nothing can be imported yet. Do not enter or import real financial data.
 
 ## Requirements
 
@@ -14,6 +14,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `./bin/moolah` | Start on `http://127.0.0.1:7420/`; the first time, open the setup link it shows; stop with Ctrl+C |
 | `./bin/moolah init` | Create the encrypted data directory in the terminal instead |
 | `./bin/moolah serve --port 0` | Start on a free port and print the address |
+| `./bin/moolah structure --input FILE` | Describe how a statement file is built, without its content |
 | `./bin/moolah version` | Show version, commit and platform |
 | `make measure` | Times of lists, search and reports with 100,000 entries; fails above 300 ms |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
@@ -34,6 +35,7 @@ The server accepts loopback connections only, and there is no option to change t
 - `internal/notices`: licenses of all components in the executable. Its test fails for components nobody reviewed.
 - `internal/space`: private and shared spaces, roles, and the only place that grants access to them.
 - `internal/settings`: supported languages, time zones and currencies.
+- `internal/structure`: masked description of statement files.
 - `internal/identity`: people, passwords, sessions and limits on guessing.
 - `internal/vault`: passphrase, recovery key and encryption of keys and backups.
 - `internal/storage/sqlite`: encrypted database and migrations.
@@ -94,6 +96,14 @@ CI builds Linux, macOS and Windows for amd64 and arm64. It runs the Go tests and
 ## Test data
 
 See the [test data policy](../testdata/README.md).
+
+## Structure reports
+
+Parsers need the layout of real statements, but real statements must not be shared. `moolah structure --input FILE --output report.txt` runs locally, needs no data directory and sends nothing. It reads CSV and XML files up to 20 MB; PDF follows in M2.7.
+
+Letters become `x`, digits `9`. Only words of the list in `internal/structure/mask.go` (column titles, currencies) and names and codes of ISO 20022 stay readable. Still visible are the number of rows, the number of digits up to four, punctuation, and which currencies occur. Read the report before you pass it on. If a column title was masked, name it separately. Never commit a report; write synthetic fixtures with the same structure.
+
+Add only generic column titles to the list, never names. `FuzzMask` and `TestSecretsInEveryCell` check that nothing else gets through.
 
 ## Ledger rules
 

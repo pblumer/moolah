@@ -11,6 +11,7 @@ import (
 	"github.com/pblumer/moolah/internal/branding"
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/instance"
+	"github.com/pblumer/moolah/internal/structure"
 	"github.com/pblumer/moolah/internal/transport/httpserver"
 	"github.com/pblumer/moolah/internal/vault"
 	"github.com/pblumer/moolah/web"
@@ -49,7 +50,7 @@ func (a app) parse(o *options, args []string) (bool, error) {
 		_, _ = fmt.Fprintf(a.stderr, "unexpected argument %q\n", o.Arg(0))
 		return false, errUsage
 	}
-	if o.dataDir == "" {
+	if o.dataDir == "" && o.Lookup("data-dir") != nil {
 		path, err := instance.DefaultPath()
 		if err != nil {
 			return false, err
@@ -331,5 +332,44 @@ func (a app) password(ctx context.Context, args []string) (err error) {
 		return err
 	}
 	a.printf("The password was changed and all sessions of this person ended.\n")
+	return nil
+}
+
+// structure works without a data directory and sends nothing anywhere.
+func (a app) structure(args []string) (err error) {
+	o := &options{FlagSet: flag.NewFlagSet(branding.Command+" structure", flag.ContinueOnError)}
+	o.SetOutput(a.stderr)
+	input := o.String("input", "", "statement file to describe")
+	output := o.String("output", "", "report file to create (default: show the report)")
+	if ok, err := a.parse(o, args); !ok {
+		return err
+	}
+	if err := a.required(*input, "--input"); err != nil {
+		return err
+	}
+	in, err := os.Open(*input)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	report, err := structure.Describe(in)
+	if err != nil {
+		return err
+	}
+	if *output == "" {
+		a.printf("%s", report)
+		return nil
+	}
+	out, err := os.OpenFile(*output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := out.WriteString(report); err != nil {
+		return errors.Join(err, out.Close())
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	a.printf("Report written: %s\nRead it before you pass it on.\n", *output)
 	return nil
 }
