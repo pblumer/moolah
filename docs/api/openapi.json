@@ -485,6 +485,10 @@
                   },
                   "fiscal_year_start_month": {
                     "$ref": "#/components/schemas/Month"
+                  },
+                  "keep_originals": {
+                    "type": "boolean",
+                    "description": "Whether the files of new imports are stored. Without it, they are not."
                   }
                 }
               }
@@ -567,6 +571,10 @@
                   },
                   "fiscal_year_start_month": {
                     "$ref": "#/components/schemas/Month"
+                  },
+                  "keep_originals": {
+                    "type": "boolean",
+                    "description": "Whether the files of new imports are stored. Without it, they are not."
                   }
                 }
               }
@@ -2638,6 +2646,116 @@
         }
       }
     },
+    "/api/v1/spaces/{space}/imports/{import}/original": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Import"
+        }
+      ],
+      "get": {
+        "summary": "Download the kept file of an import",
+        "description": "Only for those who may book, because the file can contain more than the rows. Without a kept file, the error is original_not_kept.",
+        "responses": {
+          "200": {
+            "description": "The file as it was uploaded",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/imports/{import}/original/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Import"
+        }
+      ],
+      "post": {
+        "summary": "Delete the kept file of an import",
+        "description": "Other imports of the same file lose it, too. Rows and transactions stay.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/originals/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "post": {
+        "summary": "Delete all kept files of a space",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/spaces/{space}/rules": {
       "parameters": [
         {
@@ -3232,7 +3350,8 @@
           "currency",
           "fiscal_year_start_month",
           "version",
-          "role"
+          "role",
+          "keep_originals"
         ],
         "properties": {
           "id": {
@@ -3257,6 +3376,10 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "keep_originals": {
+            "type": "boolean",
+            "description": "Whether the files of new imports are stored. Without it, they are not."
           }
         }
       },
@@ -4171,7 +4294,8 @@
           "created_by",
           "created_at",
           "row_count",
-          "line_count"
+          "line_count",
+          "original_size"
         ],
         "properties": {
           "id": {
@@ -4287,6 +4411,10 @@
           "line_count": {
             "type": "integer",
             "description": "Rows that have a transaction."
+          },
+          "original_size": {
+            "type": "integer",
+            "description": "Size of the kept file in bytes; 0 if it is not kept."
           }
         }
       },

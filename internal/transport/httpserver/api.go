@@ -112,6 +112,9 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/imports/{import}/deletion", space.Prepare, a.discardImport)
 	a.space("POST /api/v1/spaces/{space}/imports/{import}/booking", space.Post, a.bookImport)
 	a.space("POST /api/v1/spaces/{space}/imports/{import}/undoing", space.Post, a.undoImport)
+	a.space("GET /api/v1/spaces/{space}/imports/{import}/original", space.Post, a.getOriginal)
+	a.space("POST /api/v1/spaces/{space}/imports/{import}/original/deletion", space.Post, a.deleteOriginal)
+	a.space("POST /api/v1/spaces/{space}/originals/deletion", space.Manage, a.deleteOriginals)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -457,6 +460,8 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnprocessableEntity, "mapping_decimal")
 	case errors.Is(err, importer.ErrDirection):
 		fail(w, http.StatusUnprocessableEntity, "mapping_direction")
+	case errors.Is(err, ledger.ErrNoOriginal):
+		fail(w, http.StatusNotFound, "original_not_kept")
 	case errors.Is(err, ledger.ErrImport):
 		fail(w, http.StatusNotFound, "import_not_found")
 	case errors.Is(err, ledger.ErrImportState):

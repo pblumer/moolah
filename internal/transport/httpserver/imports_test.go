@@ -200,3 +200,37 @@ func TestRefusedUploads(t *testing.T) {
 		t.Error(status, got)
 	}
 }
+
+// TestOriginal checks that a browser can only download the file.
+func TestOriginal(t *testing.T) {
+	h := newHousehold(t)
+	content := "Date;Text;Amount\n2026-01-02;<script>alert(1)</script>;-5.50\n"
+	body := strings.NewReplacer("{account}", h.newAccount(t), "{operation}", uuid.New().String(),
+		base64.StdEncoding.EncodeToString([]byte("Date;Text;Amount\n2026-01-02;Secret shop;-5.50\n")), base64.StdEncoding.EncodeToString([]byte(content))).Replace(statementFile)
+	imports := "/api/v1/spaces/" + h.shared + "/imports"
+	draft := h.post(t, "owner", imports, body)
+	if draft["original_size"] != float64(len(content)) {
+		t.Error(draft["original_size"])
+	}
+	path := imports + "/" + draft["id"].(string) + "/original"
+	r := httptest.NewRequest("GET", path, nil)
+	r.Host = "127.0.0.1:7420"
+	r.AddCookie(h.people["owner"].cookie)
+	w := httptest.NewRecorder()
+	h.people["owner"].handler.ServeHTTP(w, r)
+	if w.Code != 200 || w.Body.String() != content {
+		t.Errorf("%d %q", w.Code, w.Body)
+	}
+	for name, want := range map[string]string{"Content-Type": "application/octet-stream", "Cache-Control": "no-store",
+		"Content-Disposition": `attachment; filename="statement.csv"`} {
+		if got := w.Header().Get(name); got != want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	if status, got, _ := h.people["owner"].do("POST", path+"/deletion", "{}"); status != 204 {
+		t.Error(status, got)
+	}
+	if status, got, _ := h.people["owner"].do("GET", path, ""); status != 404 || code(got) != "original_not_kept" {
+		t.Error(status, got)
+	}
+}

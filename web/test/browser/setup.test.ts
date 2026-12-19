@@ -620,6 +620,16 @@ async function importStatements(page: Page, home: string, groceries: string, fol
     await page.waitFor(link);
     await page.evaluate(`${link}.click()`);
   };
+  // Files are only kept if the owner wants that.
+  const keeps = `document.querySelector("#edit-space [name=keep_originals]").checked`;
+  await openFromMenu(page, "space");
+  assert.equal(await page.evaluate(keeps), false);
+  await click(page, "#edit-space [name=keep_originals]");
+  await click(page, "#edit-space button[type=submit]");
+  await page.waitFor(`!document.querySelector("#saved").matches(":empty")`);
+  await page.idle();
+  assert.equal(await page.evaluate(keeps), true);
+
   await openPage(page, "overview");
   await openPurse();
   const balance = `document.querySelector("#account-balance").innerText.replace(/[^\\d.-]/g, "")`;
@@ -711,6 +721,17 @@ async function importStatements(page: Page, home: string, groceries: string, fol
 
   await click(page, "#imports a");
   await shown(4);
+  const kept = `document.querySelector("#kept-file").checkVisibility()`;
+  assert.equal(await page.evaluate(kept), true);
+  const downloaded = await page.evaluate<string>(
+    `fetch(document.querySelector("#get-original").href).then((r) => r.text())`,
+  );
+  assert.equal(downloaded, readFileSync(statement, "utf8"));
+  await click(page, "#delete-original");
+  await click(page, "#confirm-original");
+  await page.waitFor(`!${kept}`);
+  await shown(4);
+  await page.idle();
   await click(page, "#undo-import");
   await click(page, "#confirm-undo");
   await page.waitFor(

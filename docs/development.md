@@ -137,6 +137,8 @@ The token of a review covers states and decisions of all rows. Every change of a
 
 The pages are in `web/src/imports.ts`. A CSV file first gets an answer with its first rows (`POST /imports/columns`, nothing is stored), then the person confirms what the columns mean. `web/src/mapping.ts` suggests this by the titles, or takes it from the last import of the account that still exists; there is no separate store. Titles are preferred to numbers, so that moved columns are found. The file stays in the memory of the page. Changing the columns makes a new draft and discards the old one with its decisions; after reloading the page, the file has to be chosen again.
 
+If `keep_originals` is set for the space, `CreateImport` also stores the file in the table `original`, once per space and fingerprint. Triggers check the setting and delete the file with its last import. The download has a fixed name and type, so that a browser never shows the content of a file as a page of the program.
+
 Decisions are stored one after the other while the person goes on. Booking waits for them.
 
 A row can be booked as a transfer (`transfer_id`) or connected to an expense or income of another account, which then becomes a transfer. `merged_id` names that version and `restored_id` the one that undoing made, so that neither counts as a correction by a person.

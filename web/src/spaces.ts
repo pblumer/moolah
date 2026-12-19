@@ -5,6 +5,7 @@ import {
   attempt,
   clearStatus,
   find,
+  onClick,
   onSubmit,
   remember,
   remembered,
@@ -23,7 +24,11 @@ for (const place of document.querySelectorAll(".space-fields")) {
 }
 
 let spaces: Space[] = [];
-let defaults: Omit<SpaceDetails, "name"> = { currency: "", fiscal_year_start_month: 1 };
+let defaults: Omit<SpaceDetails, "name"> = {
+  currency: "",
+  fiscal_year_start_month: 1,
+  keep_originals: false,
+};
 
 export function describeSpaces(locale: string, currencies: readonly string[]): void {
   for (const form of [editForm, newForm]) describeChoices(form, locale, currencies);
@@ -69,7 +74,9 @@ export async function openInSpace(id: string, path: string): Promise<void> {
 
 function fillForm(form: HTMLFormElement, details: SpaceDetails): void {
   for (const [name, content] of Object.entries(details)) {
-    (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value = String(content);
+    const field = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+    if (typeof content === "boolean") (field as HTMLInputElement).checked = content;
+    else field.value = String(content);
   }
 }
 
@@ -78,7 +85,13 @@ function readForm(form: HTMLFormElement): SpaceDetails {
     name: value(form, "name"),
     currency: value(form, "currency"),
     fiscal_year_start_month: Number(value(form, "fiscal_year_start_month")),
+    keep_originals: (form.elements.namedItem("keep_originals") as HTMLInputElement).checked,
   };
+}
+
+function askDeletion(asking: boolean): void {
+  find<HTMLElement>("#delete-originals").hidden = asking;
+  find<HTMLElement>("#confirm-originals").hidden = !asking;
 }
 
 /** Writes the current space into all pages. */
@@ -91,8 +104,10 @@ function fillPages(): void {
   find<HTMLElement>("#overview-title").textContent = space.name;
   find<HTMLElement>("#space-kind").dataset["i18n"] = `kind.${space.kind}`;
   find<HTMLElement>("#space-role").dataset["i18n"] = `role.${space.role}`;
-  const { name, currency, fiscal_year_start_month } = space;
-  fillForm(editForm, { name, currency, fiscal_year_start_month });
+  const { name, currency, fiscal_year_start_month, keep_originals } = space;
+  fillForm(editForm, { name, currency, fiscal_year_start_month, keep_originals });
+  find<HTMLElement>("#stored-files").hidden = space.role !== "owner";
+  askDeletion(false);
   for (const field of editForm.elements) {
     (field as HTMLInputElement | HTMLSelectElement | HTMLButtonElement).disabled = space.role !== "owner";
   }
@@ -122,6 +137,7 @@ export function setDefaults(settings: Settings): void {
   defaults = {
     currency: settings.currency || suggested.currency,
     fiscal_year_start_month: settings.fiscal_year_start_month || suggested.fiscal_year_start_month,
+    keep_originals: false,
   };
   fillForm(newForm, { name: "", ...defaults });
 }
@@ -156,6 +172,15 @@ onSubmit(editForm, async () => {
   }
   await refresh();
   showSaved("settings.saved");
+});
+
+onClick("#delete-originals", async () => askDeletion(true));
+onClick("#confirm-originals", async () => {
+  const space = currentSpace();
+  if (!space) return;
+  await api.deleteOriginals(space.id);
+  askDeletion(false);
+  showSaved("original.all_deleted");
 });
 
 onSubmit(newForm, async () => {

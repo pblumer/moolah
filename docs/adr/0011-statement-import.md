@@ -1,7 +1,7 @@
 # ADR-0011 — Importing statements without counting twice
 
 Date: 2026-12-19
-Status: Accepted by the product owner on 2026-12-19. Drafts, duplicates, booking and undo are implemented since M2.3, transfers, suggested opening balances and comparing balances since M2.5, rules and suggestions since M2.6; keeping original files follows in M2.9.
+Status: Accepted by the product owner on 2026-12-19. Drafts, duplicates, booking and undo are implemented since M2.3, transfers, suggested opening balances and comparing balances since M2.5, rules and suggestions since M2.6; keeping original files since M2.9.
 
 ## Context
 
@@ -51,6 +51,7 @@ Statements overlap, are imported repeatedly and describe the same payment from t
 
 **Original file**
 - Not kept by default; its fingerprint and the rows are. If kept, it is stored in the encrypted database, so that access, backup and deletion follow the same rules as other data of the space. Older backups keep a deleted file.
+- The owner of a space switches this on; it applies to new imports. A file is stored once per space. Owners and editors can download or delete it, the owner can delete all. Reviewers and viewers only see that it exists, because it can contain more than the rows. Deleting a file changes neither rows nor transactions; discarding the last draft of a file deletes the file, too.
 
 ## Consequences
 

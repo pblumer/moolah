@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -210,16 +211,18 @@ func measureImport(t *testing.T, b book, account string) {
 	for i := range 200 { // the most possible, and nearly all fit nearly
 		b.rule(t, ledger.RuleInput{Text: fmt.Sprintf("shop*card*of*the night %d", i), CategoryID: food})
 	}
+	b.keep(t, b.store, true)
 	mapping := columns(true)
 	mapping.Counterparty = importer.Column{Title: "Text"}
 	for _, c := range []struct {
-		rows               int
+		rows, pad          int // pad makes the texts longer
 		previews, bookings time.Duration
-	}{{5000, 5 * time.Second, 10 * time.Second}, {importer.MaxRows - 1, 60 * time.Second, 60 * time.Second}} {
+	}{{5000, 0, 5 * time.Second, 10 * time.Second}, {importer.MaxRows - 1, 0, 60 * time.Second, 60 * time.Second},
+		{2000, 9800, 10 * time.Second, 10 * time.Second}} {
 		var payments []payment
 		for i := range c.rows { // many of them resemble transactions of the last two years
 			payments = append(payments, payment{time.Date(2024, 1, 1+i*730/c.rows, 0, 0, 0, 0, time.UTC).Format(time.DateOnly),
-				fmt.Sprintf("-%d.%02d", i*7%500, 1+i%99), fmt.Sprintf("Shop %d, card payment of the day", i%400), fmt.Sprintf("%d-%d", c.rows, i)})
+				fmt.Sprintf("-%d.%02d", i*7%500, 1+i%99), fmt.Sprintf("Shop %d, card payment of the day", i%400) + strings.Repeat(" x", c.pad/2), fmt.Sprintf("%d-%d", c.rows, i)})
 		}
 		start := time.Now()
 		r := b.prepare(t, account, file(payments...), mapping)

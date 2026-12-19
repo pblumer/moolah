@@ -44,7 +44,8 @@ type importView struct {
 	UndoneBy      string                 `json:"undone_by,omitempty"`
 	UndoneAt      *time.Time             `json:"undone_at,omitempty"`
 	RowCount      int                    `json:"row_count"`
-	LineCount     int                    `json:"line_count"` // rows with a transaction
+	LineCount     int                    `json:"line_count"`    // rows with a transaction
+	OriginalSize  int                    `json:"original_size"` // in bytes; 0 if the file is not kept
 }
 
 type importReviewView struct {
@@ -128,7 +129,7 @@ type reconciledView struct {
 
 func viewImport(im ledger.Import) importView {
 	v := importView{im.ID, im.AccountID, im.Format, im.Mapping, im.Part, im.AccountEnding, im.Statements, im.State, im.CreatedBy, im.CreatedAt,
-		im.BookedBy, nil, im.UndoneBy, nil, im.RowCount, im.LineCount}
+		im.BookedBy, nil, im.UndoneBy, nil, im.RowCount, im.LineCount, im.OriginalSize}
 	if !im.BookedAt.IsZero() {
 		v.BookedAt = &im.BookedAt
 	}
@@ -439,4 +440,45 @@ func (a *api) undoImport(w http.ResponseWriter, r *http.Request, c caller, scope
 	defer cancel()
 	review, err := c.ledger.UndoImport(ctx, scope, in.Operation, r.PathValue("import"))
 	a.replyImport(w, http.StatusOK, review, err)
+}
+
+// getOriginal returns the file for download only. It is not trusted, so a
+// browser must never show it as a page of this program.
+func (a *api) getOriginal(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	content, format, err := c.ledger.Original(r.Context(), scope, r.PathValue("import"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	name := "statement.csv"
+	if format == "camt.053" {
+		name = "statement.xml"
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/octet-stream")
+	h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	h.Set("Content-Length", strconv.Itoa(len(content)))
+	_, _ = w.Write(content)
+}
+
+func (a *api) deleteOriginal(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	if !a.read(w, r, &struct{}{}) {
+		return
+	}
+	if err := c.ledger.DeleteOriginal(r.Context(), scope, r.PathValue("import")); err != nil {
+		a.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) deleteOriginals(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	if !a.read(w, r, &struct{}{}) {
+		return
+	}
+	if err := c.ledger.DeleteOriginals(r.Context(), scope); err != nil {
+		a.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

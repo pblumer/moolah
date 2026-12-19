@@ -24,6 +24,8 @@ export interface SpaceDetails {
   name: string;
   currency: string;
   fiscal_year_start_month: number;
+  /** Whether the files of new imports are stored. */
+  keep_originals: boolean;
 }
 
 export interface Space extends SpaceDetails {
@@ -244,6 +246,8 @@ export interface Import {
   created_by: string;
   created_at: string;
   row_count: number;
+  /** In bytes; 0 if the file is not kept. */
+  original_size: number;
 }
 
 export interface ImportReview extends Import {
@@ -551,5 +555,9 @@ export const api = {
     call("POST", `spaces/${space}/imports/${id}/booking`, { operation, review }) as Promise<ImportReview>,
   undoImport: (space: string, { id }: ImportReview, operation: string) =>
     call("POST", `spaces/${space}/imports/${id}/undoing`, { operation }) as Promise<ImportReview>,
+  originalAddress: (space: string, { id }: Import) => `/api/v1/spaces/${space}/imports/${id}/original`,
+  deleteOriginal: (space: string, { id }: Import) =>
+    call("POST", `spaces/${space}/imports/${id}/original/deletion`, {}),
+  deleteOriginals: (space: string) => call("POST", `spaces/${space}/originals/deletion`, {}),
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
 };

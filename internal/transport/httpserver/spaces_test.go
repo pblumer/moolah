@@ -45,7 +45,7 @@ func newHousehold(t *testing.T) household {
 	if err != nil || len(spaces) != 1 || spaces[0].Kind != space.Private || spaces[0].Name != "Privat" || spaces[0].Currency != "CHF" {
 		t.Fatal(spaces, err)
 	}
-	shared, err := a.Spaces().Create(t.Context(), admin.ID, space.Shared, space.Details{Name: "Home", Currency: "CHF", FiscalYearStartMonth: 1})
+	shared, err := a.Spaces().Create(t.Context(), admin.ID, space.Shared, space.Details{Name: "Home", Currency: "CHF", FiscalYearStartMonth: 1, KeepOriginals: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,6 +127,9 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/imports/{import}/deletion":            `{"review":"{review}"}`,
 	"POST /api/v1/spaces/{space}/imports/{import}/booking":             `{"operation":"{operation}","review":"{review}"}`,
 	"POST /api/v1/spaces/{space}/imports/{import}/undoing":             `{"operation":"{operation}"}`,
+	"GET /api/v1/spaces/{space}/imports/{import}/original":             "",
+	"POST /api/v1/spaces/{space}/imports/{import}/original/deletion":   `{}`,
+	"POST /api/v1/spaces/{space}/originals/deletion":                   `{}`,
 }
 
 // statementFile is a text file with one payment.
