@@ -118,6 +118,7 @@ type Entry struct {
 	Draft
 	Original   money.Amount // paid abroad, for information; usually none
 	Link       LinkState    // of current movements, when read
+	Labels     Labels       // of the transaction; only written with its first entry
 	Reverses   string       // ID of the entry this one cancels, if any
 	ReversedBy string       // ID of the entry that cancels this one, if any
 	CreatedBy  string       // person
@@ -182,6 +183,14 @@ type Store interface {
 	SaveRate(ctx context.Context, scope space.Scope, op Operation, oldID string, r *Rate) (id string, err error)
 	// Transaction returns all entries, oldest first, or ErrNotFound.
 	Transaction(ctx context.Context, scope space.Scope, id string) ([]Entry, error)
+	// SetLabels adds a revision. It returns ErrConflict if it is not the next
+	// one, and ErrNotFound if there is no such transaction.
+	SetLabels(ctx context.Context, scope space.Scope, op Operation, transactionID string, l Labels) error
+	// LabelHistory returns all revisions, oldest first.
+	LabelHistory(ctx context.Context, scope space.Scope, transactionID string) ([]LabelChange, error)
+	LabelNames(ctx context.Context, scope space.Scope) (LabelNames, error)
+	// Search returns current versions, newest first.
+	Search(ctx context.Context, scope space.Scope, f Filter, after *Cursor, limit int) ([]Entry, error)
 	// Refunds returns the current refunds of an expense.
 	Refunds(ctx context.Context, scope space.Scope, id string) ([]Entry, error)
 	// AccountEntries returns current versions, or the last ones of deleted
@@ -191,8 +200,8 @@ type Store interface {
 	CategorySums(ctx context.Context, scope space.Scope, from, to Date) (map[string][]money.Amount, error)
 	// Entry returns ErrNotFound for entries of other spaces, too.
 	Entry(ctx context.Context, scope space.Scope, id string) (Entry, error)
-	// Balances adds up the postings until the end of a day.
-	Balances(ctx context.Context, scope space.Scope, until Date) (map[string][]money.Amount, error)
+	// Balances adds up the postings on accounts until the end of each day.
+	Balances(ctx context.Context, scope space.Scope, accountIDs []string, days ...Date) ([]map[string][]money.Amount, error)
 }
 
 // Service implements the use cases.
@@ -265,5 +274,23 @@ func (s *Service) Balances(ctx context.Context, scope space.Scope, until Date) (
 	if _, err := ParseDate(string(until)); err != nil {
 		return nil, err
 	}
-	return s.store.Balances(ctx, scope, until)
+	accounts, err := s.store.Accounts(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	balances, err := s.store.Balances(ctx, scope, accountIDs(accounts, func(Account) bool { return true }), until)
+	if err != nil {
+		return nil, err
+	}
+	return balances[0], nil
+}
+
+func accountIDs(accounts []Account, which func(Account) bool) []string {
+	ids := []string{}
+	for _, a := range accounts {
+		if which(a) {
+			ids = append(ids, a.ID)
+		}
+	}
+	return ids
 }

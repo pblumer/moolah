@@ -239,13 +239,16 @@ func (s *Service) foreign(ctx context.Context, scope space.Scope, conv *converte
 			return nil, err
 		}
 	}
-	for _, end := range []Date{before, last} {
-		balances, err := s.store.Balances(ctx, scope, end)
-		if err != nil {
-			return nil, err
-		}
+	ends := []Date{before, last}
+	balances, err := s.store.Balances(ctx, scope, accountIDs(accounts, func(a Account) bool {
+		return a.holdsMoney() && a.Currency != conv.home || a.Kind == Exchanging
+	}), ends...)
+	if err != nil {
+		return nil, err
+	}
+	for i, end := range ends {
 		for _, a := range accounts {
-			for _, balance := range balances[a.ID] {
+			for _, balance := range balances[i][a.ID] {
 				amount := balance
 				switch {
 				case a.holdsMoney() && a.Currency != conv.home:
@@ -301,11 +304,11 @@ func (s *Service) Worth(ctx context.Context, scope space.Scope, date Date) (Wort
 	if err != nil {
 		return Worth{}, err
 	}
-	balances, err := s.store.Balances(ctx, scope, date)
+	balances, err := s.store.Balances(ctx, scope, accountIDs(accounts, Account.holdsMoney), date)
 	if err != nil {
 		return Worth{}, err
 	}
-	return conv.worth(accounts, balances, date)
+	return conv.worth(accounts, balances[0], date)
 }
 
 // WorthAt is the value of all accounts at the end of a month, or today for the
@@ -331,24 +334,27 @@ func (s *Service) WorthHistory(ctx context.Context, scope space.Scope, today Dat
 	if err != nil {
 		return nil, err
 	}
-	out := []WorthAt{}
-	for i := range months {
-		date := today
+	days := make([]Date, months)
+	for i := range days {
+		days[i] = today
 		if back := months - 1 - i; back > 0 {
 			// The day before the first of the following month.
-			date = Date(time.Date(end.Year(), end.Month()-time.Month(back)+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly))
+			days[i] = Date(time.Date(end.Year(), end.Month()-time.Month(back)+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly))
 		}
-		balances, err := s.store.Balances(ctx, scope, date)
-		if err != nil {
-			return nil, err
-		}
+	}
+	balances, err := s.store.Balances(ctx, scope, accountIDs(accounts, Account.holdsMoney), days...)
+	if err != nil {
+		return nil, err
+	}
+	out := []WorthAt{}
+	for i, date := range days {
 		holds := slices.ContainsFunc(accounts, func(a Account) bool {
-			return a.holdsMoney() && slices.ContainsFunc(balances[a.ID], func(b money.Amount) bool { return b.Sign() != 0 })
+			return a.holdsMoney() && slices.ContainsFunc(balances[i][a.ID], func(b money.Amount) bool { return b.Sign() != 0 })
 		})
 		if len(out) == 0 && !holds {
 			continue
 		}
-		worth, err := conv.worth(accounts, balances, date)
+		worth, err := conv.worth(accounts, balances[i], date)
 		if err != nil {
 			return nil, err
 		}

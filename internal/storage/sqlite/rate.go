@@ -79,7 +79,7 @@ func (s *Store) SaveRate(ctx context.Context, scope space.Scope, op ledger.Opera
 
 func (s *Store) ForeignPostings(ctx context.Context, scope space.Scope, home string, from, to ledger.Date) ([]ledger.DatedPosting, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT p.account_id, p.minor, p.currency, p.scale, e.kind, e.date
-		FROM entry e JOIN posting p ON p.entry_id = e.id JOIN account a ON a.id = p.account_id
+		FROM entry e CROSS JOIN posting p ON p.entry_id = e.id JOIN account a ON a.id = p.account_id
 		WHERE e.space_id = ? AND e.date BETWEEN ? AND ? AND p.currency <> ? AND a.kind IN ('category', 'opening', 'clearing')
 		AND `+currentEntry+" ORDER BY e.date, e.id, p.position", scope.SpaceID(), from, to, home)
 	if err != nil {

@@ -1276,6 +1276,252 @@
         }
       }
     },
+    "/api/v1/spaces/{space}/transactions/{transaction}/labels": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Transaction"
+        }
+      ],
+      "put": {
+        "summary": "Replace note, counterparty and tags",
+        "description": "Adds a revision without reversing anything. All revisions remain.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LabelInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "operation",
+                      "revision"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "$ref": "#/components/schemas/Operation"
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "description": "The current one, or 0 if there are no labels."
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/labels": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Counterparties and tags used so far",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "counterparties",
+                    "tags"
+                  ],
+                  "properties": {
+                    "counterparties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/search": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Search the transactions of the space, newest first",
+        "description": "Without deleted transactions and earlier versions. All given conditions must be met.",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Part of a note, counterparty, tag, account or category, in upper or lower case."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            },
+            "description": "First day."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            },
+            "description": "Last day."
+          },
+          {
+            "name": "min",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Decimal"
+            },
+            "description": "Smallest amount, in any currency and without a sign. It applies to each single posting, so also to a part."
+          },
+          {
+            "name": "max",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Decimal"
+            },
+            "description": "Largest amount."
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "ID of an account."
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "ID of a category; includes its subcategories."
+          },
+          {
+            "name": "counterparty",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Whole name."
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Whole name."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The value of next from the previous page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "transactions"
+                  ],
+                  "properties": {
+                    "transactions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Transaction"
+                      }
+                    },
+                    "next": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/spaces/{space}/months/{month}": {
       "parameters": [
         {
@@ -2267,6 +2513,14 @@
           },
           "original_currency": {
             "type": "string"
+          },
+          "labels": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LabelInput"
+              }
+            ],
+            "description": "Only for a new transaction. The other space does not get them."
           }
         },
         "description": "Amounts are in the currency of the account and positive, except for opening balances."
@@ -2350,6 +2604,14 @@
           },
           "original": {
             "$ref": "#/components/schemas/Money"
+          },
+          "labels": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Labels"
+              }
+            ],
+            "description": "The current ones; missing if there never were any."
           }
         }
       },
@@ -2413,7 +2675,8 @@
             "type": "object",
             "required": [
               "versions",
-              "refunded_by"
+              "refunded_by",
+              "label_changes"
             ],
             "properties": {
               "versions": {
@@ -2447,6 +2710,33 @@
                   }
                 },
                 "description": "The other side of a movement, only for people with access to its space. If can_change is true, corrections and deletions include it."
+              },
+              "label_changes": {
+                "type": "array",
+                "description": "All revisions of the labels, oldest first.",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Labels"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "created_by",
+                        "created_at"
+                      ],
+                      "properties": {
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  ]
+                }
               }
             }
           }
@@ -2646,6 +2936,51 @@
             "description": "False if an amount is left out because there is no rate."
           }
         }
+      },
+      "LabelInput": {
+        "type": "object",
+        "required": [
+          "note",
+          "counterparty",
+          "tags"
+        ],
+        "description": "Describes a transaction. A tag has no comma. Names that differ only in upper and lower case are the same.",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "counterparty": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        }
+      },
+      "Labels": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LabelInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "revision"
+            ],
+            "properties": {
+              "revision": {
+                "type": "integer"
+              }
+            }
+          }
+        ]
       }
     }
   }

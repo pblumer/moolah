@@ -19,6 +19,7 @@ import {
   whenSignedOut,
 } from "./page.ts";
 import { describeRates } from "./rates.ts";
+import "./search.ts";
 import { closeSpaces, describeSpaces, openSpaces, setDefaults } from "./spaces.ts";
 import { describeTransactions } from "./transactions.ts";
 

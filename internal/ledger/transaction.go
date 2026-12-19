@@ -46,6 +46,8 @@ type Input struct {
 	// Both are set to record the two sides of a movement at once.
 	OtherSpaceID   string `json:"other_space_id,omitempty"`
 	OtherAccountID string `json:"other_account_id,omitempty"`
+	// Labels are only for a new transaction. The other space does not get them.
+	Labels *LabelInput `json:"labels,omitempty"`
 }
 
 // InputPart is the amount for one category.
@@ -76,6 +78,7 @@ type Transaction struct {
 	Corrected   bool      // is not the first version
 	Deleted     bool      // only set on the last version
 	Link        LinkState // only of current movements
+	Labels      Labels    // the current ones
 }
 
 // Version says who recorded a version and who ended it, if somebody did.
@@ -87,10 +90,11 @@ type Version struct {
 
 // History has all versions, oldest first, and the refunds of an expense.
 type History struct {
-	Transaction // the last version
-	Versions    []Version
-	RefundedBy  []Transaction
-	Other       *OtherSide // of a movement, if the person may view it
+	Transaction  // the last version
+	Versions     []Version
+	LabelChanges []LabelChange // oldest first
+	RefundedBy   []Transaction
+	Other        *OtherSide // of a movement, if the person may view it
 }
 
 // ListItem is a transaction as seen from one account.
@@ -110,7 +114,7 @@ type Cursor struct {
 func (e Entry) view() Transaction {
 	first := e.Postings[0]
 	t := Transaction{ID: e.TransactionID, Version: e.ID, Kind: e.Kind, Date: e.Date, AccountID: first.AccountID,
-		Amount: first.Amount, Refunds: e.Refunds, Corrected: e.ID != e.TransactionID, Link: e.Link, Original: e.Original}
+		Amount: first.Amount, Refunds: e.Refunds, Corrected: e.ID != e.TransactionID, Link: e.Link, Original: e.Original, Labels: e.Labels}
 	if e.Kind == Spending || e.Kind == Transfer || e.Kind == Sent || e.Kind == Exchange {
 		t.Amount = first.Amount.Neg()
 	}
@@ -268,6 +272,14 @@ func (s *Service) Record(ctx context.Context, scope space.Scope, operation strin
 	if err != nil {
 		return History{}, err
 	}
+	if in.Labels != nil {
+		if e.Labels, err = in.Labels.labels(); err != nil {
+			return History{}, err
+		}
+		if !e.Labels.empty() {
+			e.Labels.Revision = 1
+		}
+	}
 	if in.Kind == Refund {
 		if _, err := s.store.Transaction(ctx, scope, in.Refunds); err != nil {
 			return History{}, err
@@ -318,7 +330,7 @@ func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id,
 	if err != nil {
 		return History{}, err
 	}
-	if e.Kind != old.Kind || e.Refunds != old.Refunds || in.OtherSpaceID != "" ||
+	if e.Kind != old.Kind || e.Refunds != old.Refunds || in.OtherSpaceID != "" || in.Labels != nil ||
 		e.Kind == OpeningBalance && e.Postings[0].AccountID != old.Postings[0].AccountID {
 		return History{}, ErrTransaction
 	}
@@ -406,6 +418,7 @@ func (s *Service) Transaction(ctx context.Context, scope space.Scope, id string)
 			continue
 		}
 		v := Version{Transaction: e.view(), By: e.Author, At: e.CreatedAt}
+		v.Labels = Labels{} // they belong to all versions
 		if r, ok := reversals[e.ID]; ok {
 			v.EndedBy, v.EndedAt = r.Author, r.CreatedAt
 		}
@@ -414,6 +427,10 @@ func (s *Service) Transaction(ctx context.Context, scope space.Scope, id string)
 	last := &h.Versions[len(h.Versions)-1]
 	last.Deleted = !last.EndedAt.IsZero()
 	h.Transaction = last.Transaction
+	h.Labels = entries[0].Labels
+	if h.LabelChanges, err = s.store.LabelHistory(ctx, scope, id); err != nil {
+		return History{}, err
+	}
 	if h.Kind.movement() && !h.Deleted {
 		if h.Other, err = s.otherSide(ctx, scope, h.Transaction.Version); err != nil {
 			return History{}, err

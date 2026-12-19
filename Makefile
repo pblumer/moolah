@@ -13,7 +13,7 @@ PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 win
 STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
-.PHONY: build web release smoke browser check notices fmt vet staticcheck vuln test web-check clean
+.PHONY: build web release smoke browser check measure notices fmt vet staticcheck vuln test web-check clean
 
 build: web
 	$(GOBUILD) -o bin/$(NAME) ./cmd/moolah
@@ -64,6 +64,10 @@ vuln:
 # The race detector needs CGO and a C compiler; the product does not.
 test:
 	CGO_ENABLED=1 go test -race ./...
+
+# Times with 100,000 entries, without the race detector and without CGO.
+measure:
+	MEASURE=100000 CGO_ENABLED=0 go test -count=1 -v -run '^TestMeasure$$' ./internal/storage/sqlite
 
 web-check: web/node_modules
 	npm --prefix web run check

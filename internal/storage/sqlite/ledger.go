@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/pblumer/moolah/internal/ledger"
@@ -107,8 +109,10 @@ func checkRules(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Ent
 	return nil
 }
 
-// currentEntry selects entries e that are neither reversed nor reversals.
-const currentEntry = "e.reverses_id IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reverses_id = e.id)"
+// currentEntry selects entries e that are neither reversed nor reversals. The
+// plus sign excludes the index on this column: nearly all entries have NULL, but
+// SQLite expects few and would read all of them.
+const currentEntry = "+e.reverses_id IS NULL AND NOT EXISTS (SELECT 1 FROM entry r WHERE r.reverses_id = e.id)"
 
 func insertEntry(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Entry) error {
 	if e.Reverses != "" {
@@ -143,16 +147,21 @@ func insertEntry(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.En
 			return ledger.ErrClosed
 		}
 		// Inserts nothing if the account does not fit.
-		res, err := tx.ExecContext(ctx, `INSERT INTO posting (entry_id, position, space_id, account_id, minor, currency, scale)
-			SELECT ?, ?, space_id, id, ?, ?, ? FROM account WHERE space_id = ? AND id = ? AND coalesce(currency, ?) = ?`,
-			e.ID, i, p.Amount.Minor(), p.Amount.Currency(), p.Amount.Scale(),
+		res, err := tx.ExecContext(ctx, `INSERT INTO posting (entry_id, position, space_id, account_id, minor, currency, scale, date)
+			SELECT ?, ?, space_id, id, ?, ?, ?, ? FROM account WHERE space_id = ? AND id = ? AND coalesce(currency, ?) = ?`,
+			e.ID, i, p.Amount.Minor(), p.Amount.Currency(), p.Amount.Scale(), e.Date,
 			scope.SpaceID(), p.AccountID, p.Amount.Currency(), p.Amount.Currency())
 		if err := expectOne(res, err, ledger.ErrAccount); err != nil {
 			return err
 		}
 	}
-	_, err := tx.ExecContext(ctx, "UPDATE entry SET sealed = 1 WHERE id = ?", e.ID)
-	return err
+	if _, err := tx.ExecContext(ctx, "UPDATE entry SET sealed = 1 WHERE id = ?", e.ID); err != nil {
+		return err
+	}
+	if e.ID != e.TransactionID || e.Labels.Revision == 0 {
+		return nil
+	}
+	return insertLabels(ctx, tx, scope, e.TransactionID, e.Labels)
 }
 
 func (s *Store) Entry(ctx context.Context, scope space.Scope, id string) (ledger.Entry, error) {
@@ -167,6 +176,7 @@ func (s *Store) Entry(ctx context.Context, scope space.Scope, id string) (ledger
 }
 
 // entries loads entries in the order of the IDs. It leaves out unknown ones.
+// With CROSS JOIN, SQLite starts with the IDs instead of the whole space.
 func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([]ledger.Entry, error) {
 	list, err := json.Marshal(ids)
 	if err != nil {
@@ -178,8 +188,8 @@ func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([
 			ELSE coalesce((SELECT CASE WHEN `+active+` THEN 'linked' ELSE 'reversed' END FROM `+linked+`
 				ORDER BY l.created_at DESC, l.id DESC LIMIT 1), 'open') END,
 		coalesce(e.original_minor, 0), coalesce(e.original_currency, ''), coalesce(e.original_scale, 0)
-		FROM json_each(?) j JOIN entry e ON e.id = j.value JOIN person p ON p.id = e.created_by
-		LEFT JOIN entry r ON r.reverses_id = e.id WHERE e.space_id = ? ORDER BY j.key`, string(list), scope.SpaceID())
+		FROM json_each(?) j CROSS JOIN entry e ON e.id = j.value JOIN person p ON p.id = e.created_by
+		LEFT JOIN entry r ON r.reverses_id = e.id WHERE +e.space_id = ? ORDER BY j.key`, string(list), scope.SpaceID())
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +221,7 @@ func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([
 	}
 
 	lines, err := s.db.QueryContext(ctx, `SELECT p.entry_id, p.account_id, p.minor, p.currency, p.scale
-		FROM json_each(?) j JOIN posting p ON p.entry_id = j.value WHERE p.space_id = ? ORDER BY j.key, p.position`,
+		FROM json_each(?) j CROSS JOIN posting p ON p.entry_id = j.value WHERE +p.space_id = ? ORDER BY j.key, p.position`,
 		string(list), scope.SpaceID())
 	if err != nil {
 		return nil, err
@@ -231,7 +241,10 @@ func (s *Store) entries(ctx context.Context, scope space.Scope, ids []string) ([
 		e := &out[index[id]]
 		e.Postings = append(e.Postings, ledger.Posting{AccountID: account, Amount: amount})
 	}
-	return out, lines.Err()
+	if err := lines.Err(); err != nil {
+		return nil, err
+	}
+	return out, s.addLabels(ctx, scope, string(list), out)
 }
 
 func (s *Store) entriesWhere(ctx context.Context, scope space.Scope, query string, args ...any) ([]ledger.Entry, error) {
@@ -268,25 +281,34 @@ func (s *Store) Refunds(ctx context.Context, scope space.Scope, id string) ([]le
 		" ORDER BY date, transaction_id", scope.SpaceID(), id)
 }
 
+// AccountEntries relies on an account with a balance having one currency and scale.
 func (s *Store) AccountEntries(ctx context.Context, scope space.Scope, accountID string, after *ledger.Cursor, deleted bool, limit int) ([]ledger.Entry, []money.Amount, error) {
-	which := currentEntry
-	if deleted {
-		which = `e.reverses_id IS NULL AND NOT EXISTS (SELECT 1 FROM entry o WHERE o.transaction_id = e.transaction_id
-			AND o.reverses_id IS NULL AND (o.created_at, o.id) > (e.created_at, e.id))
-			AND EXISTS (SELECT 1 FROM entry r WHERE r.reverses_id = e.id)`
-	}
 	from := ledger.Cursor{Date: "9999-99-99"}
 	if after != nil {
 		from = *after
 	}
-	// A reversal has the date of its entry, so leaving out both keeps the sums.
-	rows, err := s.db.QueryContext(ctx, `SELECT id, balance, currency, scale FROM (
+	source := ` FROM posting p CROSS JOIN entry e ON e.id = p.entry_id
+		WHERE p.space_id = ?1 AND p.account_id = ?2 AND p.currency = (SELECT currency FROM account WHERE id = ?2)
+			AND p.scale = (SELECT scale FROM posting WHERE space_id = ?1 AND account_id = ?2 LIMIT 1) AND p.date <= ?3 AND ` + currentEntry
+	if deleted {
+		// There are few reversals, so start with them.
+		source = ` FROM entry r CROSS JOIN entry e ON e.id = r.reverses_id CROSS JOIN posting p ON p.entry_id = e.id
+			WHERE r.reverses_id > '' AND +r.space_id = ?1 AND +p.account_id = ?2 AND NOT EXISTS (SELECT 1 FROM entry o
+				WHERE o.transaction_id = e.transaction_id AND +o.reverses_id IS NULL AND (o.created_at, o.id) > (e.created_at, e.id))`
+	}
+	// From the balance after the newest transaction of the page, go back change
+	// by change. A reversal has the day and transaction of its entry, so that it
+	// does not disturb the sum. An account can occur twice in an entry.
+	rows, err := s.db.QueryContext(ctx, `WITH page AS MATERIALIZED (
 			SELECT e.id, e.date, e.transaction_id, p.currency, p.scale,
-				sum(sum(p.minor)) OVER (ORDER BY e.date, e.transaction_id) AS balance
-			FROM posting p JOIN entry e ON e.id = p.entry_id
-			WHERE p.space_id = ? AND p.account_id = ? AND `+which+` GROUP BY e.id)
-		WHERE (date, transaction_id) < (?, ?) ORDER BY date DESC, transaction_id DESC LIMIT ?`,
-		scope.SpaceID(), accountID, from.Date, from.TransactionID, limit)
+				(SELECT sum(minor) FROM posting WHERE entry_id = e.id AND +account_id = ?2) AS change`+source+`
+				AND p.position = (SELECT min(position) FROM posting WHERE entry_id = e.id AND +account_id = ?2)
+				AND (p.date, e.transaction_id) < (?3, ?4) ORDER BY p.date DESC, e.transaction_id DESC LIMIT ?5),
+		newest AS MATERIALIZED (SELECT date, transaction_id FROM page ORDER BY date DESC, transaction_id DESC LIMIT 1),
+		total AS MATERIALIZED (SELECT sum(p.minor) AS minor FROM newest n CROSS JOIN posting p WHERE p.space_id = ?1 AND p.account_id = ?2
+			AND (p.date < n.date OR p.date = n.date AND (SELECT transaction_id FROM entry WHERE id = p.entry_id) <= n.transaction_id))
+		SELECT id, total.minor + change - sum(change) OVER (ORDER BY date DESC, transaction_id DESC), currency, scale
+		FROM page, total ORDER BY date DESC, transaction_id DESC`, scope.SpaceID(), accountID, from.Date, from.TransactionID, limit)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -307,21 +329,60 @@ func (s *Store) AccountEntries(ctx context.Context, scope space.Scope, accountID
 }
 
 func (s *Store) CategorySums(ctx context.Context, scope space.Scope, from, to ledger.Date) (map[string][]money.Amount, error) {
-	return s.sums(ctx, `JOIN account a ON a.id = p.account_id
-		WHERE p.space_id = ? AND e.date BETWEEN ? AND ? AND a.type IN ('income', 'expense')`, scope.SpaceID(), from, to)
-}
-
-func (s *Store) Balances(ctx context.Context, scope space.Scope, until ledger.Date) (map[string][]money.Amount, error) {
-	return s.sums(ctx, "WHERE p.space_id = ? AND e.date <= ?", scope.SpaceID(), until)
-}
-
-// sums adds up postings p of entries e by account.
-func (s *Store) sums(ctx context.Context, where string, args ...any) (map[string][]money.Amount, error) {
 	// SQLite reports an error if an integer sum overflows.
 	rows, err := s.db.QueryContext(ctx, `SELECT p.account_id, sum(p.minor), p.currency, p.scale
-		FROM posting p JOIN entry e ON e.id = p.entry_id `+where+`
-		GROUP BY p.account_id, p.currency, p.scale ORDER BY p.account_id, p.currency, p.scale`, args...)
+		FROM entry e CROSS JOIN posting p ON p.entry_id = e.id JOIN account a ON a.id = p.account_id
+		WHERE e.space_id = ? AND e.date BETWEEN ? AND ? AND a.type IN ('income', 'expense')
+		GROUP BY p.account_id, p.currency, p.scale ORDER BY p.account_id, p.currency, p.scale`, scope.SpaceID(), from, to)
 	return collectAmounts(rows, err)
+}
+
+func (s *Store) Balances(ctx context.Context, scope space.Scope, accountIDs []string, days ...ledger.Date) ([]map[string][]money.Amount, error) {
+	out := make([]map[string][]money.Amount, len(days))
+	for i := range out {
+		out[i] = map[string][]money.Amount{}
+	}
+	ids, err := json.Marshal(accountIDs)
+	if err != nil || len(days) == 0 {
+		return out, err
+	}
+	// All days in one pass, because that takes most of the time.
+	var sums strings.Builder
+	var args []any
+	for _, day := range days {
+		sums.WriteString(", sum(minor) FILTER (WHERE date <= ?)")
+		args = append(args, day)
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT account_id, currency, scale"+sums.String()+` FROM posting
+		WHERE space_id = ? AND account_id IN (SELECT value FROM json_each(?)) AND date <= ? GROUP BY account_id, currency, scale
+		ORDER BY account_id, currency, scale`, append(args, scope.SpaceID(), string(ids), slices.Max(days))...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id, currency string
+		var scale int
+		values := make([]sql.NullInt64, len(days)) // NULL: nothing until that day
+		columns := []any{&id, &currency, &scale}
+		for i := range values {
+			columns = append(columns, &values[i])
+		}
+		if err := rows.Scan(columns...); err != nil {
+			return nil, err
+		}
+		for i, value := range values {
+			if !value.Valid {
+				continue
+			}
+			amount, err := money.Restore(value.Int64, currency, scale)
+			if err != nil {
+				return nil, err
+			}
+			out[i][id] = append(out[i][id], amount)
+		}
+	}
+	return out, rows.Err()
 }
 
 // collectAmounts reads rows with the columns key, minor, currency and scale.

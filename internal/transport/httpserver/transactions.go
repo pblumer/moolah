@@ -31,6 +31,28 @@ type transactionView struct {
 	Corrected   bool             `json:"corrected"`
 	Deleted     bool             `json:"deleted"`
 	Link        ledger.LinkState `json:"link,omitempty"` // of movements
+	Labels      *labelsView      `json:"labels,omitempty"`
+}
+
+type labelsView struct {
+	Revision     int64    `json:"revision"`
+	Note         string   `json:"note"`
+	Counterparty string   `json:"counterparty"`
+	Tags         []string `json:"tags"`
+}
+
+// viewLabels returns nil if there never were any.
+func viewLabels(l ledger.Labels) *labelsView {
+	if l.Revision == 0 {
+		return nil
+	}
+	return &labelsView{l.Revision, l.Note, l.Counterparty, append([]string{}, l.Tags...)}
+}
+
+type labelChangeView struct {
+	labelsView
+	CreatedBy string    `json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type itemView struct {
@@ -49,9 +71,10 @@ type versionView struct {
 
 type historyView struct {
 	transactionView
-	Versions   []versionView     `json:"versions"`
-	RefundedBy []transactionView `json:"refunded_by"`
-	Other      *otherView        `json:"other,omitempty"`
+	Versions     []versionView     `json:"versions"`
+	LabelChanges []labelChangeView `json:"label_changes"`
+	RefundedBy   []transactionView `json:"refunded_by"`
+	Other        *otherView        `json:"other,omitempty"`
 }
 
 // otherView is only present for people with access to the other space.
@@ -90,7 +113,7 @@ func viewParts(parts []ledger.Part) []partView {
 
 func viewTransaction(t ledger.Transaction) transactionView {
 	return transactionView{t.ID, t.Version, t.Kind, t.Date, t.AccountID, t.ToAccountID, t.Amount.Currency(), t.Amount.Decimal(),
-		viewMoney(t.ToAmount), viewMoney(t.Original), viewParts(t.Parts), t.Refunds, t.Corrected, t.Deleted, t.Link}
+		viewMoney(t.ToAmount), viewMoney(t.Original), viewParts(t.Parts), t.Refunds, t.Corrected, t.Deleted, t.Link, viewLabels(t.Labels)}
 }
 
 func (a *api) replyTransaction(w http.ResponseWriter, status int, h ledger.History, err error) {
@@ -98,7 +121,10 @@ func (a *api) replyTransaction(w http.ResponseWriter, status int, h ledger.Histo
 		a.fail(w, err)
 		return
 	}
-	out := historyView{transactionView: viewTransaction(h.Transaction), RefundedBy: []transactionView{}}
+	out := historyView{transactionView: viewTransaction(h.Transaction), RefundedBy: []transactionView{}, LabelChanges: []labelChangeView{}}
+	for _, c := range h.LabelChanges {
+		out.LabelChanges = append(out.LabelChanges, labelChangeView{*viewLabels(c.Labels), c.By, c.At})
+	}
 	for _, v := range h.Versions {
 		view := versionView{transactionView: viewTransaction(v.Transaction), CreatedBy: v.By, CreatedAt: v.At, EndedBy: v.EndedBy}
 		if !v.EndedAt.IsZero() {
@@ -201,18 +227,76 @@ func (a *api) unlinkMovement(w http.ResponseWriter, r *http.Request, c caller, s
 	a.replyTransaction(w, http.StatusOK, h, err)
 }
 
+func readCursor(text string) (*ledger.Cursor, error) {
+	if text == "" {
+		return nil, nil
+	}
+	day, id, _ := strings.Cut(text, "/")
+	date, err := ledger.ParseDate(day)
+	return &ledger.Cursor{Date: date, TransactionID: id}, err
+}
+
+func viewCursor(c *ledger.Cursor) string {
+	if c == nil {
+		return ""
+	}
+	return string(c.Date) + "/" + c.TransactionID
+}
+
+func (a *api) setLabels(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	var in struct {
+		Operation string `json:"operation"`
+		Revision  int64  `json:"revision"`
+		ledger.LabelInput
+	}
+	if !a.read(w, r, &in) {
+		return
+	}
+	h, err := c.ledger.SetLabels(r.Context(), scope, in.Operation, r.PathValue("transaction"), in.Revision, in.LabelInput)
+	a.replyTransaction(w, http.StatusOK, h, err)
+}
+
+func (a *api) listLabels(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	names, err := c.ledger.LabelNames(r.Context(), scope)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	reply(w, http.StatusOK, map[string][]string{"counterparties": append([]string{}, names.Counterparties...), "tags": append([]string{}, names.Tags...)})
+}
+
+// search takes the same cursor as listTransactions.
+func (a *api) search(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	q := r.URL.Query()
+	after, err := readCursor(q.Get("after"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	found, next, err := c.ledger.Search(r.Context(), scope, ledger.Query{Text: q.Get("text"), From: ledger.Date(q.Get("from")), To: ledger.Date(q.Get("to")),
+		Min: q.Get("min"), Max: q.Get("max"), AccountID: q.Get("account"), CategoryID: q.Get("category"),
+		Counterparty: q.Get("counterparty"), Tag: q.Get("tag")}, after)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	out := struct {
+		Transactions []transactionView `json:"transactions"`
+		Next         string            `json:"next,omitempty"`
+	}{[]transactionView{}, viewCursor(next)}
+	for _, t := range found {
+		out.Transactions = append(out.Transactions, viewTransaction(t))
+	}
+	reply(w, http.StatusOK, out)
+}
+
 // listTransactions takes the cursor "date/transaction" in the parameter after.
 func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
 	query := r.URL.Query()
-	var after *ledger.Cursor
-	if text := query.Get("after"); text != "" {
-		day, id, _ := strings.Cut(text, "/")
-		date, err := ledger.ParseDate(day)
-		if err != nil {
-			a.fail(w, err)
-			return
-		}
-		after = &ledger.Cursor{Date: date, TransactionID: id}
+	after, err := readCursor(query.Get("after"))
+	if err != nil {
+		a.fail(w, err)
+		return
 	}
 	items, next, err := c.ledger.Transactions(r.Context(), scope, r.PathValue("account"), after, query.Get("deleted") == "true")
 	if err != nil {
@@ -230,8 +314,6 @@ func (a *api) listTransactions(w http.ResponseWriter, r *http.Request, c caller,
 		}
 		out.Transactions = append(out.Transactions, view)
 	}
-	if next != nil {
-		out.Next = string(next.Date) + "/" + next.TransactionID
-	}
+	out.Next = viewCursor(next)
 	reply(w, http.StatusOK, out)
 }

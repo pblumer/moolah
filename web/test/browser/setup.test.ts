@@ -37,10 +37,10 @@ async function arrive(page: Page, view: string): Promise<void> {
     const visible = (e) => e.checkVisibility();
     const found = [];
     if (document.documentElement.scrollWidth > innerWidth) found.push("wider than the screen");
-    for (const e of [...document.querySelectorAll("input, select")].filter(visible)) {
+    for (const e of [...document.querySelectorAll("input, select, textarea")].filter(visible)) {
       if (![...e.labels].some((l) => l.innerText.trim())) found.push("no label: " + e.name);
     }
-    for (const e of [...document.querySelectorAll("a, button, input, select")].filter(visible)) {
+    for (const e of [...document.querySelectorAll("a, button, input, select, textarea")].filter(visible)) {
       // In some lists the link covers its whole row.
       const area = e.closest(".accounts li, .transactions li") ?? e;
       const { left, right, top, bottom } = area.getBoundingClientRect();
@@ -94,7 +94,11 @@ async function fill(page: Page, form: string, fields: Record<string, string>): P
         return true;
       }
       field.focus();
-      if (field.tagName !== "SELECT") return field.select(), false;
+      if (field.tagName !== "SELECT") {
+        field.select();
+        if (!${JSON.stringify(text)}) field.value = "";
+        return false;
+      }
       field.value = ${JSON.stringify(text)};
       field.dispatchEvent(new Event("change"));
       return true;
@@ -274,6 +278,69 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
   await page.waitFor(count("#deleted-transactions li", 1));
   await arrive(page, "signed_in");
   assert.equal(await spent(), expenses[1]);
+}
+
+/** Labels a transaction, finds it in different ways and changes its labels. */
+async function labelAndSearch(page: Page, groceries: string): Promise<void> {
+  const form = `document.querySelector("#transaction-form")`;
+  const found = (number: number) => page.waitFor(`${isOpen("search")} && ${count("#found li", number)}`);
+  await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
+  await click(page, "#accounts a");
+  await page.waitFor(isOpen("account"));
+  await click(page, "#account-record");
+  await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility() && ${form}.account_id.value`);
+  await fillPart(page, 0, groceries, "12.35");
+  await page.evaluate(`document.querySelector("#labels").open = true`);
+  await arrive(page, "signed_in");
+  const counterparty = "Bäckerei <i>Süss</i>";
+  await fill(page, "#transaction-form", { note: "Cake for Ännchen", counterparty, tags: "party, family" });
+  await page.waitFor(`${isOpen("account")} && document.querySelector("#transactions .labels")`);
+  assert.equal(
+    await page.evaluate(`document.querySelector("#transactions .labels").textContent`),
+    `${counterparty} · Cake for Ännchen · #family · #party`,
+  );
+
+  await openPage(page, "search");
+  await page.waitFor(`document.querySelectorAll("#found li").length > 1`);
+  await fill(page, "#search-form", { text: "ÄNNCHEN" });
+  await found(1);
+  await page.evaluate(`document.querySelector("#search-filters").open = true`);
+  await arrive(page, "signed_in");
+  assert.equal(await page.evaluate("location.hash"), "#/search"); // nothing for the browser's history
+  await fill(page, "#search-form", { text: "", min: "12.34", max: "12,36", tag: "party" });
+  await found(1);
+  await fill(page, "#search-form", { min: "12.36", max: "" });
+  await found(0);
+  await page.waitFor(`document.querySelector("#none-found").checkVisibility()`);
+  await fill(page, "#search-form", { min: "", counterparty: "bäckerei <i>süss</i>" });
+  await found(1);
+
+  await click(page, "#found a");
+  await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 2)}`);
+  await page.evaluate(`document.querySelector("#edit-labels").open = true`);
+  await page.evaluate(`document.querySelector("#history").open = true`);
+  await arrive(page, "signed_in");
+  await fill(page, "#label-form", { note: "Bread", tags: "party" });
+  await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 3)}`);
+  await page.evaluate("history.back()"); // with the same filters
+  await page.waitFor(
+    `${count("#found li", 1)} && document.querySelector("#found .labels").textContent === "${counterparty} · Bread · #party"`,
+  );
+  await click(page, "#reset-search");
+  await page.waitFor(`document.querySelectorAll("#found li").length > 1`);
+
+  // The other tests count on the earlier totals.
+  await fill(page, "#search-form", { text: "bread" });
+  await found(1);
+  await click(page, "#found a");
+  await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 3)}`);
+  await click(page, "#delete");
+  await click(page, "#confirm-delete");
+  await page.waitFor(isOpen("account"));
+  await openPage(page, "search");
+  await found(0);
+  await click(page, "#reset-search");
+  await page.waitFor(`document.querySelectorAll("#found li").length > 1`);
 }
 
 /** Sends money to the other space, then links two sides recorded apart. */
@@ -640,6 +707,7 @@ describe("setup", { concurrency: true }, () => {
       await page.waitFor(`${spaceTitle} === "${expected.space}"`);
       await createAccounts(page, expected.balances, expected.groceries);
       await recordTransactions(page, expected.groceries, expected.months);
+      await labelAndSearch(page, expected.groceries);
       await openFromMenu(page, "space");
       assert.equal(await choice("#edit-space", "currency"), expected.currency);
       assert.equal(await choice("#edit-space", "fiscal_year_start_month"), "4");

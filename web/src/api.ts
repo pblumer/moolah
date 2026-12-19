@@ -100,6 +100,8 @@ export interface TransactionInput {
   /** Both are set to record the two sides of a movement at once. */
   other_space_id?: string;
   other_account_id?: string;
+  /** Only for a new transaction. */
+  labels?: LabelInput;
 }
 
 export interface Transaction {
@@ -121,6 +123,8 @@ export interface Transaction {
   deleted: boolean;
   /** Only for current movements between spaces. */
   link?: "open" | "linked" | "reversed";
+  /** Missing if there never were any. */
+  labels?: Labels;
 }
 
 export interface Candidate extends Transaction {
@@ -140,6 +144,7 @@ export interface TransactionHistory extends Transaction {
     ended_by?: string;
     ended_at?: string;
   })[];
+  label_changes: (Labels & { created_by: string; created_at: string })[];
   refunded_by: Transaction[];
   /** The other side of a movement, if the person may see it. */
   other?: { space_id: string; transaction_id: string; can_change: boolean };
@@ -153,6 +158,16 @@ export interface MonthTotals {
   sent: string;
   received: string;
   categories: Part[];
+}
+
+export interface LabelInput {
+  note: string;
+  counterparty: string;
+  tags: string[];
+}
+
+export interface Labels extends LabelInput {
+  revision: number;
 }
 
 /** In the currency of the space. */
@@ -276,6 +291,20 @@ export const api = {
     ) as Promise<TransactionPage>,
   transaction: (space: string, id: string) =>
     call("GET", `spaces/${space}/transactions/${encodeURIComponent(id)}`) as Promise<TransactionHistory>,
+  search: (space: string, query: Record<string, string>) =>
+    call("GET", `spaces/${space}/search?${new URLSearchParams(query)}`) as Promise<{
+      transactions: Transaction[];
+      next?: string;
+    }>,
+  /** Those used so far. */
+  labels: (space: string) =>
+    call("GET", `spaces/${space}/labels`) as Promise<{ counterparties: string[]; tags: string[] }>,
+  setLabels: (space: string, { id, labels }: Transaction, operation: string, input: LabelInput) =>
+    call("PUT", `spaces/${space}/transactions/${id}/labels`, {
+      operation,
+      revision: labels?.revision ?? 0,
+      ...input,
+    }) as Promise<TransactionHistory>,
   record: (space: string, input: TransactionInput) =>
     call("POST", `spaces/${space}/transactions`, input) as Promise<TransactionHistory>,
   correct: (space: string, { id, version }: Transaction, input: TransactionInput) =>

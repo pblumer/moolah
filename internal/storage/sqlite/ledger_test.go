@@ -419,7 +419,7 @@ func TestTriggers(t *testing.T) {
 		t.Fatal(err)
 	}
 	line := func(id string, position int, account string, minor int, currency string, scale int) string {
-		return fmt.Sprintf("INSERT INTO posting VALUES ('%s', %d, '%s', '%s', %d, '%s', %d)", id, position, mine, account, minor, currency, scale)
+		return fmt.Sprintf("INSERT INTO posting SELECT '%s', %d, '%s', '%s', %d, '%s', %d, coalesce((SELECT date FROM entry WHERE id = '%[1]s'), '')", id, position, mine, account, minor, currency, scale)
 	}
 	const seal = "UPDATE entry SET sealed = 1 WHERE id = 'new'"
 	exchanging := find(t, b, func(a ledger.Account) bool { return a.Kind == ledger.Exchanging }).ID
@@ -496,7 +496,8 @@ func TestTriggersExist(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"account_fixed", "account_insert", "audit_event_no_delete", "audit_event_no_update", "entry_insert", "entry_no_delete", "entry_seal",
-		"entry_starts_open", "membership_fixed", "membership_private", "movement_link_insert", "movement_link_no_delete", "movement_link_update",
+		"entry_starts_open", "label_insert", "label_name_no_delete", "label_name_no_update", "label_no_delete", "label_no_update",
+		"label_tag_insert", "label_tag_no_delete", "label_tag_no_update", "membership_fixed", "membership_private", "movement_link_insert", "movement_link_no_delete", "movement_link_update",
 		"posting_insert", "posting_no_delete",
 		"posting_no_update", "rate_no_delete", "rate_update", "space_kind_fixed"}
 	if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {

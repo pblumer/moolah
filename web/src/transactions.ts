@@ -6,6 +6,7 @@ import {
   ApiError,
   api,
   type Candidate,
+  type Labels,
   type Transaction,
   type TransactionHistory,
   type TransactionKind,
@@ -28,6 +29,7 @@ import {
   today,
   translated,
 } from "./content.ts";
+import { addLabelFields, fillLabels, labelLine, readLabels, suggestLabels } from "./labels.ts";
 import { accountName, categoryColor, categoryName, loadNames, type Names, noNames } from "./names.ts";
 import { attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage, visit } from "./pages.ts";
@@ -67,6 +69,22 @@ function title(names: Names, one: Transaction, accountId: string): (Node | strin
   return categories ? [categories] : [translated("span", `transaction.${one.kind}`)];
 }
 
+/** One transaction in a list. */
+export function row(
+  names: Names,
+  one: Transaction,
+  accountId: string,
+  amount: HTMLElement,
+  about: HTMLElement,
+): HTMLLIElement {
+  const entry = item(`transaction/${one.id}`, "");
+  entry.querySelector("a")?.append(...title(names, one, accountId));
+  if (one.corrected) about.append(" · ", translated("span", "transaction.corrected"));
+  if (one.link && one.link !== "linked") about.append(" · ", translated("span", `movement.mark_${one.link}`));
+  entry.append(amount, about, labelLine(one.labels) ?? "");
+  return entry;
+}
+
 async function addTransactions(target: HTMLElement, deleted: boolean): Promise<void> {
   const account = shownAccount;
   const after = deleted ? "" : next;
@@ -76,15 +94,9 @@ async function addTransactions(target: HTMLElement, deleted: boolean): Promise<v
   if (!after) target.replaceChildren();
   if (!deleted) fillQuick(names);
   for (const one of page.transactions) {
-    const entry = item(`transaction/${one.id}`, "");
-    entry.querySelector("a")?.append(...title(names, one, account));
-    const about = text("span", day(one.date), "hint");
-    if (one.corrected) about.append(" · ", translated("span", "transaction.corrected"));
-    if (one.link && one.link !== "linked")
-      about.append(" · ", translated("span", `movement.mark_${one.link}`));
     const amount = text("span", signed(one.change), "amount");
     if (!one.change.startsWith("-")) amount.classList.add("arriving");
-    entry.append(amount, about);
+    const entry = row(names, one, account, amount, text("span", day(one.date), "hint"));
     if (one.balance !== undefined) {
       const balance = document.createElement("span");
       balance.className = "balance hint";
@@ -364,6 +376,7 @@ function describeForm(): void {
   note.dataset["i18n"] = editing?.other?.can_change ? "movement.both_sides" : "movement.one_side";
   show("#parts-area", !simple);
   show("#original", !simple);
+  show("#labels", !editing);
   const action = editing ? "correct" : "record";
   const what = isOpening || kind === "refund" ? `${action}_${kind}` : action;
   find<HTMLElement>("#entry-title").dataset["i18n"] = `transaction.${what}`;
@@ -465,9 +478,11 @@ async function openForm(path: string): Promise<void> {
   input("original_amount").value = editing?.original?.amount ?? "";
   field(form, "original_currency").value = editing?.original?.currency ?? "";
   find<HTMLDetailsElement>("#original").open = Boolean(editing?.original);
-  await describeOther();
+  find<HTMLDetailsElement>("#labels").open = false;
+  await Promise.all([describeOther(), suggestLabels()]);
   form.hidden = false;
 }
+addLabelFields(form, "#labels .fields");
 onPage("entry", openForm);
 
 function readAmount(content: string, code = currency()): string {
@@ -504,6 +519,7 @@ onSubmit(form, async () => {
     ...(original
       ? { original_amount: readAmount(original, originalCurrency), original_currency: originalCurrency }
       : {}),
+    ...(editing ? {} : { labels: readLabels(form) }),
     ...(otherSpace && !editing
       ? { other_space_id: otherSpace, other_account_id: value(form, "other_account_id") }
       : {}),
@@ -528,7 +544,30 @@ let shown: TransactionHistory | undefined;
 let deletion = "";
 const confirmDelete = find<HTMLButtonElement>("#confirm-delete");
 
-function describe(all: Names, one: Transaction): HTMLElement {
+const labelForm = find<HTMLFormElement>("#label-form");
+addLabelFields(labelForm, ".fields");
+let labeling = "";
+
+function describeLabels(labels?: Labels, details = document.createElement("dl")): HTMLElement {
+  const add = (key: string, content = "") => {
+    if (content) details.append(translated("dt", key), text("dd", content));
+  };
+  add("field.counterparty", labels?.counterparty);
+  add("field.note", labels?.note);
+  add("field.tags", labels?.tags.join(", "));
+  return details;
+}
+
+onSubmit(labelForm, async () => {
+  const one = shown;
+  if (!one) return;
+  const again = () => showTransaction(one.id);
+  await change(() => api.setLabels(spaceId(), one, labeling, readLabels(labelForm)), again);
+  await again();
+  showSaved("settings.saved");
+});
+
+function describe(all: Names, one: Transaction): HTMLDListElement {
   const details = document.createElement("dl");
   const add = (key: string, content: string) => {
     details.append(translated("dt", key), text("dd", content));
@@ -556,7 +595,12 @@ async function showTransaction(id: string): Promise<void> {
   if (!all || !one) return;
   shown = one;
   find<HTMLElement>("#transaction-title").dataset["i18n"] = `transaction.${one.kind}`;
-  find<HTMLElement>("#transaction-details").replaceChildren(describe(all, one));
+  find<HTMLElement>("#transaction-details").replaceChildren(describeLabels(one.labels, describe(all, one)));
+  labeling = crypto.randomUUID();
+  fillLabels(labelForm, one.labels);
+  const editLabels = find<HTMLDetailsElement>("#edit-labels");
+  editLabels.open = false;
+  editLabels.hidden = one.deleted;
   find<HTMLElement>("#transaction-deleted").hidden = !one.deleted;
   find<HTMLElement>("#transaction-actions").hidden = one.deleted || one.kind === "journal";
   find<HTMLAnchorElement>("#correct").href = `#/entry/edit-${id}`;
@@ -583,25 +627,32 @@ async function showTransaction(id: string): Promise<void> {
   }
 
   describeMovement(one);
+  const line = (key: string, at: string, by: string) => {
+    const paragraph = document.createElement("p");
+    paragraph.append(translated("span", key), `: ${moment(at)} · ${by}`);
+    return paragraph;
+  };
   const versions = one.versions.map((version, i) => {
     const entry = document.createElement("li");
-    const line = (key: string, at: string, by: string) => {
-      const paragraph = document.createElement("p");
-      paragraph.append(translated("span", key), `: ${moment(at)} · ${by}`);
-      return paragraph;
-    };
     entry.append(
       line(i === 0 ? "history.recorded" : "history.corrected", version.created_at, version.created_by),
     );
     entry.append(describe(all, version));
     if (version.deleted)
       entry.append(line("history.deleted", version.ended_at ?? "", version.ended_by ?? ""));
-    return entry;
+    return { at: version.created_at, entry };
   });
-  find<HTMLElement>("#versions").replaceChildren(...versions);
+  const changes = one.label_changes.map((labels) => {
+    const entry = document.createElement("li");
+    entry.append(line("history.labeled", labels.created_at, labels.created_by), describeLabels(labels));
+    return { at: labels.created_at, entry };
+  });
+  const history = [...versions, ...changes].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  find<HTMLElement>("#versions").replaceChildren(...history.map(({ entry }) => entry));
   body.hidden = false;
   allowChanges();
   render();
+  await suggestLabels();
 }
 onPage("transaction", showTransaction);
 
@@ -704,6 +755,7 @@ onForget(() => {
   names = noNames();
   used = new Map();
   form.reset();
+  labelForm.reset();
   for (const name of ["account_id", "to_account_id", "other_space_id", "other_account_id"])
     field(form, name).replaceChildren();
   for (const id of ["parts", "versions", "transaction-details", "transaction-links", "candidates"]) {

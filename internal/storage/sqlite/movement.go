@@ -115,7 +115,7 @@ func (s *Store) OpenMovements(ctx context.Context, scope space.Scope, kind ledge
 // MovementSums adds up a period by kind: what was sent is positive.
 func (s *Store) MovementSums(ctx context.Context, scope space.Scope, from, to ledger.Date) (map[string][]money.Amount, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT e.kind, sum(p.minor), p.currency, p.scale
-		FROM entry e JOIN posting p ON p.entry_id = e.id JOIN account a ON a.id = p.account_id
+		FROM entry e CROSS JOIN posting p ON p.entry_id = e.id JOIN account a ON a.id = p.account_id
 		WHERE e.space_id = ? AND e.date BETWEEN ? AND ? AND a.kind = 'clearing' AND e.kind IN ('sent', 'received')
 		GROUP BY e.kind, p.currency, p.scale ORDER BY p.currency`, scope.SpaceID(), from, to)
 	return collectAmounts(rows, err)
