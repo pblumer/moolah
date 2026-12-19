@@ -91,7 +91,7 @@ Done: `internal/ledger/rule.go`, `internal/storage/sqlite/rule.go` with its test
 
 Compare Go libraries that read text with positions, without CGO and with a compatible license. Check hostile files, memory and time limits, and whether reading has to happen in a separate process of the same executable. The result is ADR-0012, or the statement that PDF is not supported yet. Scanned pages are recognized and refused.
 
-Done: [`spikes/0012-pdf`](../../spikes/0012-pdf) and the proposal [ADR-0012](../adr/0012-pdf-text.md). Reading PDF files starts after its acceptance, first in `moolah structure`.
+Done: [`spikes/0012-pdf`](../../spikes/0012-pdf) and [ADR-0012](../adr/0012-pdf-text.md), accepted on 2026-12-19. Reading PDF files starts with `moolah structure`.
 
 ### M2.8 - Provider profiles
 

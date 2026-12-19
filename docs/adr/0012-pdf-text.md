@@ -1,7 +1,7 @@
 # ADR-0012 — Reading text from PDF statements
 
 Date: 2026-12-19
-Status: Proposed. Nothing of it is part of the program yet.
+Status: Accepted by the product owner on 2026-12-19
 
 ## Context
 
@@ -40,7 +40,7 @@ Two findings about option A decide how it has to be used:
 
 200 pages with 459,500 letters take 1 s.
 
-## Proposed decision
+## Decision
 
 1. **Option A**, pinned to one version, behind `internal/importer`. Updates need the tests of the spike, which become tests of the program.
 2. **A process of its own.** The program starts its own executable with a hidden command, gives it the file on the standard input and reads lines of cells from the standard output. That process gets no keys, no data directory, no passphrase and an empty environment. It is ended after 10 seconds; it ends itself above 256 MB. Its output has a size limit and is checked like any other input. One runs at a time.
@@ -57,5 +57,3 @@ Two findings about option A decide how it has to be used:
 - The strict check may refuse statements that other programs open. Only real layouts will show that; none has been tested.
 - The executable grows from about 18 to about 31 MB.
 - Tables on pages with turned text are not read; a profile has to expect that.
-
-If this is not accepted, option D applies: the program says that PDF is not supported, and Viseca statements are recorded by hand.
