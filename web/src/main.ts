@@ -21,6 +21,7 @@ import {
   whenSignedOut,
 } from "./page.ts";
 import { describeRates } from "./rates.ts";
+import { describeRecurringCurrencies } from "./recurring.ts";
 import { describeRuleCurrencies } from "./rules.ts";
 import "./budget.ts";
 import "./search.ts";
@@ -62,6 +63,7 @@ async function useLocale(locale: Locale): Promise<void> {
   describeAccounts(locale, currencies);
   describeRates(locale, currencies);
   describeRuleCurrencies(locale, currencies);
+  describeRecurringCurrencies(locale, currencies);
   describeTransactions(locale, currencies);
   render();
 }

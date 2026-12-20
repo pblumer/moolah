@@ -15,6 +15,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
+	"github.com/pblumer/moolah/internal/recurring"
 )
 
 // TestMeasure fills one space with 100,000 entries and measures what the pages
@@ -185,6 +186,10 @@ func TestMeasure(t *testing.T) {
 			return nil
 		}},
 		{"worth", func() error { _, err := b.Worth(t.Context(), b.scope, "2025-12-31"); return err }},
+		{"recurring payments", func() error {
+			_, err := recurring.NewService(s, b.Service).Overview(t.Context(), b.scope, "2025-12-31")
+			return err
+		}},
 		{"worth history", func() error { _, err := b.WorthHistory(t.Context(), b.scope, "2025-12-31", 6); return err }},
 	} {
 		var times []time.Duration

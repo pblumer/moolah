@@ -1342,6 +1342,22 @@
     padding-block: 0.375rem;
   }
 
+  /* The amount stands beside the name. */
+  .sided li {
+    grid-template-columns: 1fr auto;
+    gap: 0 0.75rem;
+    align-items: baseline;
+    overflow-wrap: anywhere;
+  }
+
+  .sided li > :is(.hint, details, .actions) {
+    grid-column: 1 / -1;
+  }
+
+  .sided .actions {
+    margin-block: 0.375rem;
+  }
+
   .rules {
     counter-reset: rule;
   }

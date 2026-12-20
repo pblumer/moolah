@@ -1184,6 +1184,97 @@ async function sortPayments(page: Page, folder: string): Promise<void> {
   await page.idle();
 }
 
+/** Confirms, adjusts, rejects and ends recurring payments of the last months. */
+async function decideRecurring(page: Page): Promise<void> {
+  await page.evaluate(`(async () => {
+    const call = async (method, path, body) => {
+      const answer = await fetch("/api/v1/spaces/" + document.querySelector("#space").value + path, {
+        method, ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: crypto.randomUUID(), ...body }) }),
+      });
+      if (!answer.ok) throw new Error(path + answer.status);
+      return answer.json();
+    };
+    const account = await call("POST", "/accounts", { kind: "bank", currency: "CHF", name: "Household", institution: "", reference: "",
+      opening_balance: "0", opening_date: "2020-01-01" });
+    const { id } = await call("POST", "/categories", { type: "expense", name: "Contracts", parent_id: "" });
+    for (const [counterparty, amount] of [["Landlord", "1500"], ["Telephone <b>", "49.90"], ["Magazine", "12"]])
+      for (const ago of [3, 2, 1]) {
+        const now = new Date();
+        const date = new Date(Date.UTC(now.getFullYear(), now.getMonth() - ago, 15)).toISOString().slice(0, 10);
+        await call("POST", "/transactions", { kind: "expense", date, account_id: account.id, parts: [{ category_id: id, amount }], labels: { counterparty } });
+      }
+  })()`);
+  const candidates = "#recurring-candidates > li";
+  const named = (name: string) =>
+    `[...document.querySelectorAll("${candidates}")].find((e) => e.innerText.includes("${name}"))`;
+  const form = `document.querySelector("#recurring-form")`;
+  await openPage(page, "budgets");
+  await openPage(page, "recurring");
+  await page.waitFor(count(candidates, 3));
+  await arrive(page, "signed_in");
+  assert.equal(await page.evaluate(`document.querySelector("#due-area").checkVisibility()`), false);
+  await page.evaluate(`${named("Landlord")}.querySelector("details").open = true`);
+  await page.waitFor(count("#recurring-candidates details[open] li", 3));
+  await arrive(page, "signed_in");
+
+  // The first one with the keyboard alone
+  await tabTo(page, "#recurring-candidates button");
+  await page.press("Enter");
+  await page.waitFor(`${count(candidates, 2)} && ${count("#recurring-confirmed li", 1)}`);
+  await page.idle();
+  assert.equal(await page.evaluate("document.activeElement.id"), "recurring-candidates-title");
+  assert.ok(await page.evaluate(`document.querySelectorAll("#recurring-due li").length > 0`));
+  await arrive(page, "signed_in");
+
+  await page.evaluate(`${named("Telephone <b>")}.querySelectorAll("button")[1].click()`);
+  await page.waitFor(`${isOpen("recurring-payment")} && ${form}.checkVisibility()`);
+  await arrive(page, "signed_in");
+  assert.equal(await page.evaluate(`${form}.amount.value + " " + ${form}.interval.value`), "49.90 1");
+  await fill(page, "#recurring-form", { amount: "0" });
+  await page.waitFor(hasError);
+  await page.idle();
+  await fill(page, "#recurring-form", { amount: "55", counterparty: "Phone" });
+  await page.waitFor(`${isOpen("recurring")} && ${count("#recurring-confirmed li", 2)}`);
+  await page.idle();
+  await arrive(page, "signed_in");
+  assert.match(
+    await page.evaluate<string>(`document.querySelector("#recurring-confirmed").innerText`),
+    /Phone.*55\.00.*49\.90/s,
+  );
+
+  await page.evaluate(`${named("Magazine")}.querySelectorAll("button")[2].click()`);
+  await page.waitFor(`${count(candidates, 0)} && ${count("#recurring-rejected > li", 1)}`);
+  await page.idle();
+  await openPage(page, "budgets");
+  await openPage(page, "recurring");
+  await page.waitFor(count("#recurring-rejected > li", 1));
+  assert.equal(await page.evaluate(count(candidates, 0)), true, "a rejected one came back");
+  await page.evaluate(`document.querySelector("#rejected-area").open = true`);
+  await arrive(page, "signed_in");
+  await click(page, "#recurring-rejected button");
+  await page.waitFor(count(candidates, 1));
+  await page.idle();
+
+  // By hand, and then it ends.
+  await click(page, '[href="#/recurring-payment/new"]');
+  await page.waitFor(`${isOpen("recurring-payment")} && ${form}.checkVisibility()`);
+  await arrive(page, "signed_in");
+  await page.evaluate(`${form}.category_id.selectedIndex = 1`);
+  await fill(page, "#recurring-form", { counterparty: "Insurance", amount: "1'200", interval: "12" });
+  await page.waitFor(`${isOpen("recurring")} && ${count("#recurring-confirmed li", 3)}`);
+  await page.idle();
+  const due = await page.evaluate<number>(`document.querySelectorAll("#recurring-due li").length`);
+  await page.evaluate(
+    `[...document.querySelectorAll("#recurring-confirmed a")].find((e) => e.innerText === "Insurance").click()`,
+  );
+  await page.waitFor(`${isOpen("recurring-payment")} && ${form}.checkVisibility()`);
+  await arrive(page, "signed_in");
+  await click(page, "#end-recurring");
+  await page.waitFor(`${isOpen("recurring")} && ${count("#recurring-confirmed li", 2)}`);
+  await page.waitFor(count("#recurring-due li", due - 1));
+  await page.idle();
+}
+
 const look = `(({ theme, scheme }) => theme + " " + scheme)(document.documentElement.dataset)`;
 
 /** Chooses every theme and leaves the page with the last one, in dark. */
@@ -1404,6 +1495,7 @@ describe("setup", { concurrency: true }, () => {
       assert.equal(await choice("#settings", "locale"), expected.lang);
       await importTransfer(page, root);
       await sortPayments(page, root);
+      await decideRecurring(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
     });

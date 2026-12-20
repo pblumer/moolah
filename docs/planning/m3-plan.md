@@ -58,6 +58,10 @@ Done: `internal/budget/compare.go`, checked by `TestComparison` against `testdat
 
 Acceptance: a synthetic history with monthly, quarterly and yearly payments, changed amounts, shifted dates and missing months. Right, wrong and missed candidates are counted and reported, not promised.
 
+Done: `internal/recurring`, pages in `web/src/recurring.ts`, checked by `TestDetect`, `TestRecurring` and `decideRecurring` in the browser test. In 100 invented households with 18 running contracts each, 1771 of 1800 were found, 29 missed and 38 proposals were wrong, so one wrong proposal in two or three households. Nearly all missed ones have gaps. Real statements were not tried; there, the names of counterparties change more often, which finds less.
+
+Limits: payments without a counterparty or category are not looked at. Neither are transfers and payments to other spaces. Two contracts with the same counterparty and category are only told apart if each keeps its amount. Intervals of four weeks are not known.
+
 ### M3.5 - Proposal from the history
 
 - Choose the year, accounts and period. The page shows which months are complete.
