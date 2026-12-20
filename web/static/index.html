@@ -551,6 +551,7 @@
 <div class="content">
 <p id="no-budgets" data-i18n="budget.none" hidden>No budget yet. Start a draft, enter what you expect, and adopt it when it fits.</p>
 <ul id="budgets" class="list rows"></ul>
+<p><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
 <form id="start-budget" hidden>
 <h2 data-i18n="budget.new">New draft</h2>
 <div class="pair">
@@ -558,6 +559,59 @@
 <label><span data-i18n="budget.copy_of">Start with</span><select name="copy_of"></select></label>
 </div>
 <p><button type="submit" data-i18n="budget.start">Start the draft</button></p>
+</form>
+</div>
+</section>
+
+<section data-page="recurring" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/budgets"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="budget.title">Budget</span></a>
+<h1 id="recurring-title" tabindex="-1" data-i18n="recurring.title">Recurring payments</h1>
+</div>
+<div class="content">
+<p class="hint" data-i18n="recurring.hint">Moolah proposes what comes back regularly. Only what you confirm counts. It sends no reminders and makes no payments.</p>
+<section id="due-area" hidden>
+<h2 data-i18n="recurring.due">In the next six weeks</h2>
+<p id="none-due" data-i18n="recurring.none_due">Nothing is due.</p>
+<ul id="recurring-due" class="list rows sided"></ul>
+</section>
+<section>
+<h2 id="recurring-candidates-title" data-i18n="recurring.candidates">Proposals</h2>
+<p id="no-recurring-candidates" class="hint" hidden data-i18n="recurring.no_candidates">No proposals. They need at least three payments at a regular interval, or two yearly ones, with the same counterparty and category.</p>
+<ul id="recurring-candidates" class="list rows sided"></ul>
+</section>
+<section>
+<h2 data-i18n="recurring.list">Confirmed</h2>
+<p id="no-recurring" hidden data-i18n="recurring.none">Nothing confirmed yet.</p>
+<ul id="recurring-confirmed" class="list rows sided"></ul>
+<p data-change><a href="#/recurring-payment/new" data-i18n="recurring.new">Enter by hand</a></p>
+</section>
+<details id="rejected-area" hidden><summary data-i18n="recurring.rejected">Rejected or ended</summary>
+<p class="hint" data-i18n="recurring.rejected_hint">Moolah does not propose these payments again unless you undo the decision.</p>
+<ul id="recurring-rejected" class="list rows sided"></ul>
+</details>
+</div>
+</section>
+
+<section data-page="recurring-payment" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/recurring"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="recurring.title">Recurring payments</span></a>
+<h1 id="recurring-payment-title" tabindex="-1" data-i18n="recurring.new">Enter by hand</h1>
+</div>
+<div class="content sheet">
+<form id="recurring-form">
+<label><span data-i18n="field.counterparty">Counterparty</span><input name="counterparty" list="counterparties" maxlength="64" autocomplete="off" required /></label>
+<label><span data-i18n="field.category">Category</span><select name="category_id" required></select></label>
+<div class="pair">
+<label><span data-i18n="field.amount">Amount</span><input name="amount" inputmode="decimal" autocomplete="off" required /></label>
+<label><span data-i18n="field.currency_account">Currency</span><select name="currency" required></select></label>
+<label><span data-i18n="recurring.interval">How often</span><select name="interval" required><option value="1" data-i18n="recurring.every_1">Every month</option><option value="2" data-i18n="recurring.every_2">Every two months</option><option value="3" data-i18n="recurring.every_3">Every three months</option><option value="6" data-i18n="recurring.every_6">Every six months</option><option value="12" data-i18n="recurring.every_12">Every year</option></select></label>
+<label><span data-i18n="recurring.due_day">Due on</span><input name="due" type="date" required /></label>
+</div>
+<p class="hint" data-i18n="recurring.due_hint">A day on which the payment is or was due. The others are counted from there.</p>
+<button data-i18n="action.save" type="submit">Save</button>
+<p id="recurring-changed" class="hint" hidden></p>
+<p id="recurring-actions" class="actions"><button id="end-recurring" type="button" class="secondary" data-i18n="recurring.end">No longer comes back</button></p>
 </form>
 </div>
 </section>

@@ -18,6 +18,7 @@ import (
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/money"
 	"github.com/pblumer/moolah/internal/pdftext"
+	"github.com/pblumer/moolah/internal/recurring"
 	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/space"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
@@ -45,10 +46,11 @@ type caller struct {
 	person identity.Person
 	token  string
 	// identity is the service that authenticated the person.
-	identity *identity.Service
-	spaces   *space.Service
-	ledger   *ledger.Service
-	budgets  *budget.Service
+	identity  *identity.Service
+	spaces    *space.Service
+	ledger    *ledger.Service
+	budgets   *budget.Service
+	recurring *recurring.Service
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
@@ -126,6 +128,10 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/budgets/{budget}/deletion", space.Prepare, a.discardBudget)
 	a.space("POST /api/v1/spaces/{space}/budgets/{budget}/adoption", space.Post, a.adoptBudget)
 	a.space("GET /api/v1/spaces/{space}/budgets/{budget}/comparison/{until}", space.View, a.compareBudget)
+	a.space("GET /api/v1/spaces/{space}/recurring", space.View, a.getRecurring)
+	a.space("POST /api/v1/spaces/{space}/recurring", space.Post, a.addRecurring)
+	a.space("PUT /api/v1/spaces/{space}/recurring/{recurring}", space.Post, a.changeRecurring)
+	a.space("POST /api/v1/spaces/{space}/recurring/{recurring}/deletion", space.Post, a.deleteRecurring)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -189,7 +195,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets()}, err
+	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring()}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -474,6 +480,10 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusConflict, "budget_empty")
 	case errors.Is(err, budget.ErrCurrency):
 		fail(w, http.StatusConflict, "budget_other_currency")
+	case errors.Is(err, recurring.ErrNotFound):
+		fail(w, http.StatusNotFound, "recurring_not_found")
+	case errors.Is(err, recurring.ErrInvalid):
+		fail(w, http.StatusUnprocessableEntity, "recurring_invalid")
 	case errors.As(err, &version):
 		failWith(w, http.StatusUnprocessableEntity, "file_version", map[string]any{"version": version.Name})
 	case errors.Is(err, pdftext.ErrPassword):

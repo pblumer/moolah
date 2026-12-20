@@ -451,6 +451,47 @@ export interface Comparison {
   missing: { currency: string; month: Flow; to_date: Flow }[];
 }
 
+/** A payment that comes back, as a person enters it. */
+export interface RecurringInput {
+  state: "confirmed" | "rejected";
+  counterparty: string;
+  category_id: string;
+  /** Months from one to the next. */
+  interval: number;
+  /** Any day on which it is or was due. */
+  due: string;
+  amount: string;
+  currency: string;
+}
+
+export interface RecurringPayment {
+  transaction_id: string;
+  date: string;
+  amount: string;
+  currency: string;
+}
+
+export interface Recurring extends RecurringInput {
+  id: string;
+  version: number;
+  changed_by: string;
+  changed_at: string;
+  /** The newest payment, if it was recognized. */
+  last?: RecurringPayment;
+}
+
+export interface RecurringCandidate extends Omit<RecurringInput, "state"> {
+  /** Oldest first. */
+  payments: RecurringPayment[];
+}
+
+export interface RecurringOverview {
+  confirmed: Recurring[];
+  rejected: Recurring[];
+  candidates: RecurringCandidate[];
+  due: { recurring_id: string; date: string }[];
+}
+
 /** More about some errors. */
 export interface ErrorDetails {
   accounts?: FilePart[];
@@ -645,5 +686,14 @@ export const api = {
     call("POST", `spaces/${space}/budgets/${id}/deletion`, { version }),
   adoptBudget: (space: string, { id, version }: BudgetAbout, operation: string) =>
     call("POST", `spaces/${space}/budgets/${id}/adoption`, { operation, version }) as Promise<BudgetRevision>,
+  recurring: (space: string, today: string) =>
+    call("GET", `spaces/${space}/recurring?${new URLSearchParams({ today })}`) as Promise<RecurringOverview>,
+  /** The payments are those of a candidate; none if entered by hand. */
+  addRecurring: (space: string, operation: string, one: RecurringInput, payments: string[]) =>
+    call("POST", `spaces/${space}/recurring`, { operation, payments, ...one }),
+  changeRecurring: (space: string, { id, version }: Recurring, one: RecurringInput) =>
+    call("PUT", `spaces/${space}/recurring/${id}`, { version, ...one }),
+  deleteRecurring: (space: string, { id, version }: Recurring) =>
+    call("POST", `spaces/${space}/recurring/${id}/deletion`, { version }),
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
 };

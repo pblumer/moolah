@@ -3585,6 +3585,222 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/recurring": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Recurring payments, candidates and what is due",
+        "description": "Candidates are payments of the last three years with the same counterparty and category at a regular interval that nobody decided about.",
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            },
+            "description": "The day of the person; otherwise that of the computer."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Confirm or reject a candidate, or enter a recurring payment by hand",
+        "description": "This never creates a transaction.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RecurringInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "operation"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "$ref": "#/components/schemas/Operation"
+                      },
+                      "payments": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The transactions of the candidate; none if entered by hand."
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/recurring/{recurring}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "recurring",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change a recurring payment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RecurringInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "version"
+                    ],
+                    "properties": {
+                      "version": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/recurring/{recurring}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "recurring",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Forget a decision",
+        "description": "If the payments go on, they are proposed again.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5573,6 +5789,212 @@
                 },
                 "to_date": {
                   "$ref": "#/components/schemas/BudgetFlow"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RecurringInput": {
+        "type": "object",
+        "required": [
+          "state",
+          "counterparty",
+          "category_id",
+          "interval",
+          "due",
+          "amount",
+          "currency"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "rejected"
+            ],
+            "description": "A rejected one is kept, so that it is not proposed again."
+          },
+          "counterparty": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "category_id": {
+            "type": "string",
+            "description": "Also decides whether it is income or an expense."
+          },
+          "interval": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ],
+            "description": "Months from one payment to the next."
+          },
+          "due": {
+            "$ref": "#/components/schemas/Date",
+            "description": "Any day on which the payment is or was due. If a month does not have this day, its last day counts."
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Decimal",
+            "description": "Positive."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          }
+        }
+      },
+      "RecurringPayment": {
+        "type": "object",
+        "required": [
+          "transaction_id",
+          "date",
+          "amount",
+          "currency"
+        ],
+        "properties": {
+          "transaction_id": {
+            "type": "string"
+          },
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          }
+        }
+      },
+      "Recurring": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RecurringInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "version",
+              "changed_by",
+              "changed_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "changed_by": {
+                "type": "string"
+              },
+              "changed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "last": {
+                "$ref": "#/components/schemas/RecurringPayment",
+                "description": "The newest payment, if the series was recognized."
+              }
+            }
+          }
+        ]
+      },
+      "RecurringCandidate": {
+        "type": "object",
+        "required": [
+          "counterparty",
+          "category_id",
+          "interval",
+          "due",
+          "amount",
+          "currency",
+          "payments"
+        ],
+        "properties": {
+          "counterparty": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ]
+          },
+          "due": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Decimal",
+            "description": "That of the last payment."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecurringPayment"
+            },
+            "description": "What the candidate is based on, oldest first."
+          }
+        }
+      },
+      "RecurringOverview": {
+        "type": "object",
+        "required": [
+          "confirmed",
+          "rejected",
+          "candidates",
+          "due"
+        ],
+        "properties": {
+          "confirmed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recurring"
+            }
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recurring"
+            }
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecurringCandidate"
+            }
+          },
+          "due": {
+            "type": "array",
+            "description": "Days of the next six weeks on which confirmed payments are due, without those paid early.",
+            "items": {
+              "type": "object",
+              "required": [
+                "recurring_id",
+                "date"
+              ],
+              "properties": {
+                "recurring_id": {
+                  "type": "string"
+                },
+                "date": {
+                  "$ref": "#/components/schemas/Date"
                 }
               }
             }

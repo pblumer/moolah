@@ -359,7 +359,10 @@ let opened: Opened | undefined;
 const mayChange = () => opened?.review.state === "draft" && mayPrepare(currentSpace());
 
 /** Stores the choices in the order in which they were made. */
-function save(target: Opened): Promise<void> {
+async function save(target: Opened): Promise<void> {
+  // Without a request, saving would end before it is remembered, and then it
+  // would never start again.
+  if (target.waiting.size === 0 && !target.saving) return;
   target.saving ??= (async () => {
     try {
       while (target.waiting.size > 0) {
@@ -376,8 +379,9 @@ function save(target: Opened): Promise<void> {
           throw error;
         }
         if (target === opened) describeImport(target);
+        // Another choice can be made while the balances are loading.
+        if (target === opened && target.waiting.size === 0) await showBalances(target);
       }
-      if (target === opened) await showBalances(target);
     } finally {
       target.saving = undefined;
     }

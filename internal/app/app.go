@@ -13,6 +13,7 @@ import (
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/instance"
 	"github.com/pblumer/moolah/internal/ledger"
+	"github.com/pblumer/moolah/internal/recurring"
 	"github.com/pblumer/moolah/internal/space"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
 	"github.com/pblumer/moolah/internal/vault"
@@ -42,11 +43,12 @@ type App struct {
 }
 
 type opened struct {
-	instance *instance.Instance
-	identity *identity.Service
-	spaces   *space.Service
-	ledger   *ledger.Service
-	budgets  *budget.Service
+	instance  *instance.Instance
+	identity  *identity.Service
+	spaces    *space.Service
+	ledger    *ledger.Service
+	budgets   *budget.Service
+	recurring *recurring.Service
 }
 
 // New takes over a locked directory; Close releases it.
@@ -90,6 +92,14 @@ func (a *App) Ledger() *ledger.Service {
 func (a *App) Budgets() *budget.Service {
 	if o := a.open.Load(); o != nil {
 		return o.budgets
+	}
+	return nil
+}
+
+// Recurring returns nil until the instance is open.
+func (a *App) Recurring() *recurring.Service {
+	if o := a.open.Load(); o != nil {
+		return o.recurring
 	}
 	return nil
 }
@@ -224,7 +234,7 @@ func (a *App) publish(i *instance.Instance) *identity.Service {
 	s := identity.NewService(i.Store())
 	spaces := space.NewService(i.Store())
 	accounts := ledger.NewService(i.Store(), spaces)
-	a.open.Store(&opened{i, s, spaces, accounts, budget.NewService(i.Store(), accounts, spaces)})
+	a.open.Store(&opened{i, s, spaces, accounts, budget.NewService(i.Store(), accounts, spaces), recurring.NewService(i.Store(), accounts)})
 	return s
 }
 

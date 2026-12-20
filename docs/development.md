@@ -125,6 +125,20 @@ The pages are in `web/src/budget.ts`. The browser only sends twelve exact amount
 
 `web/src/plan.ts` divides without loss: what cannot be divided goes to the first chosen months.
 
+## Recurring payments
+
+`internal/recurring` looks at the expenses and income of the last three years that have a counterparty and a category. `detect` is a pure function. It tries every interval, starting with a month, and takes one of the newest payments as the one that was on time:
+
+- At least three payments are near the schedule, or two for yearly ones. "Near" is 5 days for monthly up to 21 days for yearly payments.
+- At most a third of the dates is missing, never more than one in a row, and at most one other payment comes with four that fit.
+- With different amounts it is stricter, because visits to a shop can look regular, too.
+- If all payments of a counterparty together do not fit, those with equal amounts are tried for themselves.
+- A series has ended 45 days after a missed date. An account without new entries does not count as missing for half a year, because statements are imported late.
+
+`TestDetect` counts right, missed and wrong proposals in invented households. The limits were chosen with other households than those. If a change moves the numbers, compare them, then write them down in the test and in the M3 plan.
+
+A decision keeps the transactions behind it (`recurring_payment`). `match` recognizes a series by them, also after a new price, name or category. If none of them is left, the same counterparty, category, currency and interval decide. So a rejected candidate does not come back until somebody deletes the decision. The amount of a confirmed payment never changes by itself; the page shows a different last amount.
+
 ## Statement parsers
 
 `internal/importer` returns rows, balances and codes for problems. A row with a problem cannot be booked as it is; a remark is only information. Errors concern the whole file and never quote it. Positive amounts raise the balance of the account, so a card purchase is negative.
