@@ -1965,3 +1965,16 @@
     visibility: visible;
   }
 }
+
+#reserves-list > li {
+  display: block;
+}
+
+#reserves-result > section + section {
+  margin-top: 1.5rem;
+}
+
+#reserves-list progress {
+  width: 100%;
+  accent-color: var(--accent);
+}

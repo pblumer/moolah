@@ -163,6 +163,10 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 `Balances` in `internal/forecast/balance.go` first calculates the forecast, then puts what is still expected on days and accounts (`place`) and goes from day to day (`simulate`), because a card bill depends on the balance at the end of the month before. Transfers come from `recurring.Transfers`, which finds them with the same detection as recurring payments: the account the money comes from stands for the counterparty. To change the expected values, edit `testdata/balances.py` and run it in its folder.
 
+## Reserves
+
+`Known.Reserve` in `internal/recurring/reserve.go` calculates one reserve without the database, so most cases are tested in `TestReserve`. To change them, edit `testdata/reserves.py` and run it in its folder.
+
 ## Export
 
 `Effects` in `internal/ledger/export.go` turns each entry into rows, and `internal/export` writes them as CSV. Every text from a person or a bank has to go through `harmless`; only numbers, days, IDs and words of the program do not. Add a new text column to `TestExportFormulas`.

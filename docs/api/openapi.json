@@ -4414,6 +4414,48 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/reserves": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "What to set aside for expenses that come less often than monthly",
+        "description": "For each confirmed expense with an interval of two months or more: the next due day, the amount, the equal monthly part and what should be set aside by today. A view beside the balance; the payment still counts in full on its day.",
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            },
+            "description": "The day of the person; otherwise that of the computer."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserves"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7505,6 +7547,104 @@
               "type": "string"
             },
             "description": "Categories and movements without an account that could pay them."
+          }
+        }
+      },
+      "Reserves": {
+        "type": "object",
+        "required": [
+          "today",
+          "reserves",
+          "totals"
+        ],
+        "properties": {
+          "today": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "reserves": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "recurring_id",
+                "counterparty",
+                "category_id",
+                "account_id",
+                "interval",
+                "previous",
+                "next",
+                "amount",
+                "monthly",
+                "months",
+                "now",
+                "currency"
+              ],
+              "properties": {
+                "recurring_id": {
+                  "type": "string"
+                },
+                "counterparty": {
+                  "type": "string"
+                },
+                "category_id": {
+                  "type": "string"
+                },
+                "account_id": {
+                  "type": "string",
+                  "description": "The account that paid last; empty if no payment was recognized."
+                },
+                "interval": {
+                  "type": "integer",
+                  "description": "Months"
+                },
+                "previous": {
+                  "$ref": "#/components/schemas/Date"
+                },
+                "next": {
+                  "$ref": "#/components/schemas/Date",
+                  "description": "The due day that is not paid yet; before today if the payment is late or not recorded."
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "monthly": {
+                  "type": "string",
+                  "description": "The largest of the equal monthly parts."
+                },
+                "months": {
+                  "type": "integer",
+                  "description": "Parts that should be set aside by today."
+                },
+                "now": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "monthly",
+                "now",
+                "currency"
+              ],
+              "properties": {
+                "monthly": {
+                  "type": "string"
+                },
+                "now": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }

@@ -66,6 +66,18 @@ Limits: within a month the balance is rough, so the lowest point before payday c
 
 Acceptance: a yearly bill appears once with its full amount in the balance and never also as a reserve; separate calculation for all intervals.
 
+Done: `Known.Reserve` and `Service.Reserves` in `internal/recurring/reserve.go`, page in `web/src/reserves.ts`, no new table. `TestReserve` compares 649 cases for every interval, due days at the end of a month, payments on time, late, early or missing, with `testdata/reserves.py`. `TestReserves` checks that the yearly and the half-yearly bill change the balance only on their day, in full, and appear as reserves. The browser test opens the page on a phone. Every error that was introduced on purpose was found.
+
+Details:
+
+- Only confirmed expenses with an interval of two months or more. Income and monthly payments have no reserve.
+- The amount is that of the payment, so the last one if it is newer than the decision. It is split into equal parts of whole cents; the first parts take the cents that are left.
+- One part is due each month on the day of the payment, the last one on the next due day. A payment settles the due day closest to it, so one paid early starts the next period.
+- If the last due day until today is not paid, but an earlier one was, the whole amount should be there and the page says that the payment is not recorded yet. A payment that was never recorded is not taken as late.
+- Totals are added per currency, without conversion.
+
+Limits: the page cannot know whether the money is really set aside. Statements that are imported late make a bill look unpaid. Two decisions about the same payment count twice.
+
 ### M4.4 - Unusual transactions
 
 - The four kinds of the ADR with their reasons, a list, and a number on the overview. Mark as fine, or go to the transaction.

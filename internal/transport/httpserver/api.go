@@ -142,6 +142,7 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/recurring", space.Post, a.addRecurring)
 	a.space("PUT /api/v1/spaces/{space}/recurring/{recurring}", space.Post, a.changeRecurring)
 	a.space("POST /api/v1/spaces/{space}/recurring/{recurring}/deletion", space.Post, a.deleteRecurring)
+	a.space("GET /api/v1/spaces/{space}/reserves", space.View, a.reserves)
 	a.space("GET /api/v1/spaces/{space}/transfers", space.View, a.getTransfers)
 	a.space("POST /api/v1/spaces/{space}/transfers", space.Post, a.addTransfer)
 	a.space("PUT /api/v1/spaces/{space}/transfers/{transfer}", space.Post, a.changeTransfer)

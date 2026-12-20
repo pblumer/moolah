@@ -126,3 +126,47 @@ func (a *api) deleteRecurring(w http.ResponseWriter, r *http.Request, c caller, 
 	}
 	a.done(w, c.recurring.Delete(r.Context(), scope, r.PathValue("recurring"), in.Version))
 }
+
+func (a *api) reserves(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	all, err := c.recurring.Reserves(r.Context(), scope, ledger.Date(r.URL.Query().Get("today")))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	type reserveView struct {
+		RecurringID  string      `json:"recurring_id"`
+		Counterparty string      `json:"counterparty"`
+		CategoryID   string      `json:"category_id"`
+		AccountID    string      `json:"account_id"` // that paid last; empty if none was recognized
+		Interval     int         `json:"interval"`
+		Previous     ledger.Date `json:"previous"`
+		Next         ledger.Date `json:"next"`
+		Amount       string      `json:"amount"`
+		Monthly      string      `json:"monthly"`
+		Months       int         `json:"months"`
+		Now          string      `json:"now"`
+		Currency     string      `json:"currency"`
+	}
+	type totalView struct {
+		Monthly  string `json:"monthly"`
+		Now      string `json:"now"`
+		Currency string `json:"currency"`
+	}
+	out := struct {
+		Today    ledger.Date   `json:"today"`
+		Reserves []reserveView `json:"reserves"`
+		Totals   []totalView   `json:"totals"`
+	}{all.Today, []reserveView{}, []totalView{}}
+	for _, one := range all.Reserves {
+		v := reserveView{one.ID, one.Counterparty, one.CategoryID, "", one.Interval, one.Previous, one.Next, one.Expected.Decimal(),
+			one.Monthly.Decimal(), one.Months, one.Now.Decimal(), one.Expected.Currency()}
+		if one.Last != nil {
+			v.AccountID = one.Last.AccountID
+		}
+		out.Reserves = append(out.Reserves, v)
+	}
+	for _, t := range all.Totals {
+		out.Totals = append(out.Totals, totalView{t.Monthly.Decimal(), t.Now.Decimal(), t.Monthly.Currency()})
+	}
+	reply(w, http.StatusOK, out)
+}

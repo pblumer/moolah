@@ -531,6 +531,28 @@ export interface TransferCandidate extends Omit<TransferInput, "state"> {
   payments: RecurringPayment[];
 }
 
+/** What to set aside for an expense that comes less often than monthly. */
+export interface Reserve {
+  recurring_id: string;
+  counterparty: string;
+  category_id: string;
+  account_id: string;
+  interval: number;
+  previous: string;
+  next: string;
+  amount: string;
+  monthly: string;
+  months: number;
+  now: string;
+  currency: string;
+}
+
+export interface Reserves {
+  today: string;
+  reserves: Reserve[];
+  totals: { monthly: string; now: string; currency: string }[];
+}
+
 export interface TransferOverview {
   confirmed: Transfer[];
   rejected: Transfer[];
@@ -877,6 +899,8 @@ export const api = {
     call("PUT", `spaces/${space}/recurring/${id}`, { version, ...one }),
   deleteRecurring: (space: string, { id, version }: Recurring) =>
     call("POST", `spaces/${space}/recurring/${id}/deletion`, { version }),
+  reserves: (space: string, today: string) =>
+    call("GET", `spaces/${space}/reserves?${new URLSearchParams({ today })}`) as Promise<Reserves>,
   transfers: (space: string, today: string) =>
     call("GET", `spaces/${space}/transfers?${new URLSearchParams({ today })}`) as Promise<TransferOverview>,
   addTransfer: (space: string, operation: string, one: TransferInput, payments: string[]) =>

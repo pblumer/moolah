@@ -210,6 +210,10 @@ func TestMeasure(t *testing.T) {
 			_, err := recurring.NewService(s, b.Service).Overview(t.Context(), b.scope, "2025-12-31")
 			return err
 		}},
+		{"reserves", func() error {
+			_, err := recurring.NewService(s, b.Service).Reserves(t.Context(), b.scope, "2025-12-31")
+			return err
+		}},
 		{"budget proposal", func() error {
 			proposal, err := budgets.Propose(t.Context(), b.scope,
 				budget.Settings{Today: "2025-12-31", First: "2026-01"})
