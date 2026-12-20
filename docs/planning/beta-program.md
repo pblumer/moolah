@@ -38,11 +38,12 @@ Plan: [M2 plan](m2-plan.md), approved on 2026-12-19.
 
 ### M3 — Budgeting (V0.4)
 Plan: [M3 plan](m3-plan.md), approved on 2026-12-19.
-- [ ] Fiscal year and reporting currency, category budget revisions and flexible allocations.
-- [ ] Infer recurring candidate payments and configurable explicit commitments; income and expense history coverage.
-- [ ] Proposal engine with reasons and data quality, robust historical baseline and configurable recurrence, trend and seasonal estimates only where data sufficient.
-- [ ] Edit monthly amounts or allocation method, adopt/revise/copy annual budget; show actuals and category rollups, handle missing FX transparently.
-- [ ] Exports for reconciled ledger and budget (CSV, other formats proposed); safe CSV for spreadsheets and scope controls.
+- [x] Fiscal year and reporting currency, category budget revisions and flexible allocations.
+- [x] Infer recurring candidate payments and configurable explicit commitments; income and expense history coverage.
+- [x] Proposal engine with reasons and data quality, robust historical baseline and configurable recurrence, trend and seasonal estimates only where data sufficient.
+- [x] Edit monthly amounts or allocation method, adopt/revise/copy annual budget; show actuals and category rollups, handle missing FX transparently.
+- [x] Exports for reconciled ledger and budget (CSV, other formats proposed); safe CSV for spreadsheets and scope controls.
+- Evidence for checked items: PRs #32 to #38, CI run 50626697028. Details and limits: [M3 plan](m3-plan.md#exit-gate-evidence).
 - **Exit gate**: independently computed synthetic annual and monthly totals match; repeated historical runs reproducible; draft/adopt/revision isolation; no duplicate parent/child budget values; unusual one-off expenses optionally excluded, no false precision or unsupported trends.
 
 ### M4 — Forecasts, anomalies and goals (V0.5)

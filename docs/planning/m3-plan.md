@@ -101,16 +101,41 @@ Limits: a spreadsheet that is set to commas or a decimal comma asks how to read 
 
 With 100,000 entries on the CI runner: proposal within 5 seconds, comparison of a year within 1 second. Updated threat model and user texts.
 
-## Exit gate evidence to collect
+Done: `TestMeasure`, the [threat model](../architecture/threat-model.md) and the [evidence](#exit-gate-evidence) below. The pages now also name ended contracts, one-off income and what to do if a spreadsheet shows one column only.
+
+## Exit gate evidence
+
+All tests named here ran in CI run 50626697028 for PR #38, on Linux, macOS (arm64) and Windows (amd64), except the browser test and the measurements, which ran on Linux only. Their data is invented.
 
 | Gate requirement | Evidence |
 | --- | --- |
-| Independently computed annual and monthly totals match | M3.1, M3.3 |
-| Repeated historical runs are reproducible | M3.5 |
-| Draft, adopted and archived revisions are isolated | M3.1 |
-| No duplicate parent and child values | M3.1 |
-| One-off expenses can be left out | M3.5 |
-| No false precision or unsupported trends | M3.5 |
+| Independently computed annual and monthly totals match | `TestComparison` for a year with refunds, splits, transfers, card payments, other currencies and contributions, against values from `testdata/comparison.py` and the monthly reports; `TestBudgetTotals` against separate sums; `TestExportedTransactions` adds up the exported file again |
+| Repeated historical runs are reproducible | `TestProposals` calculates each of its seven histories twice, compares the fingerprints and the draft, and all values with those from `testdata/proposal.py` |
+| Draft, adopted and archived revisions are isolated | `TestBudgetRevisions`, `TestBudgetTogether`; `TestBudgetTriggers` goes around the checks of the application |
+| No duplicate parent and child values | `TestBudgetLines`, `TestBudgetTriggers`, `TestProposalCategories` |
+| One-off expenses can be left out | `TestProposals`, `TestProposalRepeats`, and `proposeBudget` in the browser test |
+| No false precision or unsupported trends | `TestAverage` (rounded to ten units), `TestProposals` (no season or trend below 24 months, missing months never zero), `TestSeasonal` (how often chance looks like a season) |
+| No access from other spaces or roles | `TestSpaceRoutes`, `TestBudgetYears`, `TestExportRefusals` |
+
+Measured on the CI runner with 100,000 entries (`make measure`, same run). The value is the middle one of five, and the one that counts for the limit:
+
+| Task | Time | Limit |
+| --- | --- | --- |
+| Proposal from 24 months | 670 ms | 5 s |
+| Comparison of a year | 159 ms | 1 s |
+| Export of a budget with its comparison | 161 ms | 1 s |
+| Export of all transactions | 1316 ms | 10 s |
+| Recurring payments | 183 ms | 300 ms |
+
+The measurement calls the services directly, without HTTP and browser, and with freshly built indexes.
+
+Limits that remain after M3:
+
+- No real statements were tried for recurring payments and proposals, and no real spreadsheet program for the exported files.
+- The average follows past spending. Ended contracts and large one-off income are still in it; the page says so.
+- Recurring payments need a counterparty and a category. Intervals of four weeks and payments to other spaces are not recognized.
+- Screen readers and the views of reviewers and viewers were not tried. The browser test runs only in Chrome on Linux.
+- M2 is still open: only one PDF layout of a provider is supported, see the [M2 plan](m2-plan.md).
 
 ## Not in M3
 

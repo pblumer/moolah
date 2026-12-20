@@ -16,7 +16,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `./bin/moolah serve --port 0` | Start on a free port and print the address |
 | `./bin/moolah structure --input FILE` | Describe how a statement file is built, without its content |
 | `./bin/moolah version` | Show version, commit and platform |
-| `make measure` | Times of lists, search and reports with 100,000 entries; fails above 300 ms |
+| `make measure` | Times of lists, search and reports with 100,000 entries; fails above 300 ms, or above the targets of the plans for imports, proposals, comparisons and exports |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
 | `make browser` | Test setup and sign-in in Chrome or Chromium; set `BROWSER` if it is not found |
 | `make notices` | Update the license notices after reviewing a changed dependency |

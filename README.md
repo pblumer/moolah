@@ -4,7 +4,7 @@
 
 Moolah is a planned open-source, local-first personal finance application for individuals and households. Its primary goal is to generate a credible annual budget from actual account statements, explain how that budget was calculated, and show the expected financial outcome for the rest of the year.
 
-> **Project status:** early development (M3). Accounts, transactions, several currencies, search and simple reports work with data entered by hand. Statements (CAMT.053, CSV and [one PDF layout](docs/supported-statements.md)) can be imported and reviewed, including payments between own accounts and rules for categories, tested only with invented files. An annual budget can be entered by hand and adopted; the program compares it with what happened. Recurring payments are proposed and count once a person confirms them. A draft can be proposed from the history, with the reasons for each line. Transactions and budgets can be exported as CSV files. Do not enter real financial data. The product owner keeps the name Moolah for now, perhaps for good (2026-12-19). Other financial applications use it too, and no trademark review has been done.
+> **Project status:** early development (M1 and M3 are done; M2 lacks layouts of some banks). Accounts, transactions, several currencies, search and simple reports work with data entered by hand. Statements (CAMT.053, CSV and [one PDF layout](docs/supported-statements.md)) can be imported and reviewed, including payments between own accounts and rules for categories, tested only with invented files. An annual budget can be entered by hand and adopted; the program compares it with what happened. Recurring payments are proposed and count once a person confirms them. A draft can be proposed from the history, with the reasons for each line. Transactions and budgets can be exported as CSV files. Do not enter real financial data. The product owner keeps the name Moolah for now, perhaps for good (2026-12-19). Other financial applications use it too, and no trademark review has been done.
 
 ## Product principles
 
@@ -29,6 +29,7 @@ Moolah is a planned open-source, local-first personal finance application for in
 - [Threat model](docs/architecture/threat-model.md)
 - [Architecture decision records](docs/adr/README.md)
 - [Beta delivery program](docs/planning/beta-program.md)
+- [M3 plan](docs/planning/m3-plan.md)
 - [M2 plan](docs/planning/m2-plan.md)
 - [M1 plan](docs/planning/m1-plan.md)
 - [Reporting vulnerabilities](SECURITY.md)
