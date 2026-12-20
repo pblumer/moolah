@@ -777,8 +777,30 @@
 </section>
 <div id="balances-unplaced"></div>
 </div>
-<p class="links"><a href="#/transfers" data-i18n="transfers.title">Regular transfers</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
+<p class="links"><a href="#/reserves" data-i18n="reserves.title">Reserves</a><a href="#/transfers" data-i18n="transfers.title">Regular transfers</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
 </div>
+</div>
+</section>
+
+<section data-page="reserves" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/balances"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="balances.title">Balances to come</span></a>
+<h1 id="reserves-title" tabindex="-1" data-i18n="reserves.title">Reserves</h1>
+</div>
+<div id="reserves-body" class="content">
+<p class="hint" data-i18n="reserves.hint">For expenses that come less often than every month: what you would set aside each month, and what should be there by today. This is only a view. In the balances to come, the bill still leaves the account in full on its day. It is not advice.</p>
+<p id="reserves-none" hidden data-i18n="reserves.none">No confirmed expense comes less often than every month. Confirm one under recurring payments.</p>
+<div id="reserves-result" hidden>
+<section>
+<h2 data-i18n="reserves.all">All together</h2>
+<div id="reserves-totals"></div>
+</section>
+<section>
+<h2 data-i18n="reserves.each">Each bill</h2>
+<ul id="reserves-list" class="list rows"></ul>
+</section>
+</div>
+<p class="links"><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
 </div>
 </section>
 

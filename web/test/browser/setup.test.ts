@@ -1304,6 +1304,30 @@ async function seeBalances(page: Page): Promise<void> {
   );
 }
 
+/** Shows what to set aside for a yearly bill, starting on the balances page. */
+async function seeReserves(page: Page): Promise<void> {
+  await page.evaluate(`(async () => {
+    const path = "/api/v1/spaces/" + document.querySelector("#space").value;
+    const categories = await (await fetch(path + "/categories")).json();
+    const now = new Date();
+    const answer = await fetch(path + "/recurring", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ operation: crypto.randomUUID(), state: "confirmed", counterparty: "Insurer", interval: 12, amount: "1200", currency: "CHF",
+        category_id: categories.find((c) => c.name === "Contracts").id,
+        due: new Date(Date.UTC(now.getFullYear(), now.getMonth() + 3, 10)).toISOString().slice(0, 10) }) });
+    if (!answer.ok) throw new Error(answer.status);
+  })()`);
+  await tabTo(page, `a[href="#/reserves"]`);
+  await page.press("Enter");
+  const entry = `[...document.querySelectorAll("#reserves-list > li")].find((e) => e.innerText.includes("Insurer"))`;
+  await page.waitFor(
+    `${isOpen("reserves")} && !document.querySelector("#reserves-body").ariaBusy && ${entry} !== undefined`,
+  );
+  // Eight or nine of twelve parts of 100 are there, depending on the day of the month.
+  assert.match(await page.evaluate(`${entry}.innerText`), /100[.,]00[\s\S]*([89])00[.,]00\D+\1\D+12/);
+  assert.equal(await page.evaluate(`document.querySelectorAll("#reserves-totals p").length`), 1);
+  await arrive(page, "signed_in");
+}
+
 /** Makes a draft from the payments of decideRecurring and a large purchase. */
 async function proposeBudget(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
@@ -1793,6 +1817,7 @@ describe("setup", { concurrency: true }, () => {
       await proposeBudget(page);
       await seeForecast(page);
       await seeBalances(page);
+      await seeReserves(page);
       await exportFiles(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
