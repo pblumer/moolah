@@ -1199,6 +1199,136 @@ async function sortPayments(page: Page, folder: string): Promise<void> {
 }
 
 /** Confirms, adjusts, rejects and ends recurring payments of the last months. */
+/** Makes a draft from the payments of decideRecurring and a large purchase. */
+async function proposeBudget(page: Page): Promise<void> {
+  await page.evaluate(`(async () => {
+    const path = "/api/v1/spaces/" + document.querySelector("#space").value;
+    const accounts = await (await fetch(path + "/accounts")).json();
+    const categories = await (await fetch(path + "/categories")).json();
+    const now = new Date();
+    const add = (ago, day, amount, counterparty) => fetch(path + "/transactions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ operation: crypto.randomUUID(), kind: "expense", labels: { counterparty },
+        date: new Date(Date.UTC(now.getFullYear(), now.getMonth() - ago, day)).toISOString().slice(0, 10),
+        account_id: accounts.find((a) => a.name === "Household").id,
+        parts: [{ category_id: categories.find((c) => c.name === "Contracts").id, amount }] }) });
+    for (const answer of [await add(2, 20, "4000", "Sofa <b>"), await add(0, 1, "1", "")])
+      if (!answer.ok) throw new Error(answer.status);
+  })()`);
+  const ready = `${isOpen("proposal")} && document.querySelector("#proposal-result").checkVisibility() && !document.querySelector("#proposal-form").ariaBusy`;
+  const contracts = `[...document.querySelectorAll("#proposal-lines > li")].find((e) => e.innerText.includes("Contracts"))`;
+  const tick = (selector: string) => page.evaluate(`document.querySelector("${selector}").click()`);
+  await openPage(page, "budgets");
+  await openPage(page, "proposal");
+  // One of the two spaces has another currency than the account. Without a rate
+  // nothing can be proposed, and the page says why.
+  const answered = `!document.querySelector("#proposal-form").hidden && !document.querySelector("#proposal-form").ariaBusy`;
+  await page.waitFor(answered);
+  if (!(await page.evaluate(ready))) {
+    assert.match(await page.evaluate<string>(`document.querySelector("#proposal-gaps").innerText`), /CHF/);
+    await arrive(page, "signed_in");
+    await page.evaluate(`(async () => {
+      const path = "/api/v1/spaces/" + document.querySelector("#space").value;
+      const { currency } = (await (await fetch("/api/v1/spaces")).json()).find(({ id }) => path.endsWith(id));
+      const answer = await fetch(path + "/rates", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ operation: crypto.randomUUID(), date: "2020-01-01", base: "CHF", quote: currency, value: "1", source: "Test" }) });
+      if (!answer.ok) throw new Error(answer.status);
+    })()`);
+    await openPage(page, "budgets");
+    await openPage(page, "proposal");
+  }
+  await page.waitFor(ready);
+  // Only this account, so that everything else in this test does not matter
+  await page.evaluate(`(() => {
+    const label = [...document.querySelectorAll("#proposal-accounts label")].find((e) => e.innerText === "Household");
+    if (!label.control.checked) label.click();
+  })()`);
+  await page.waitFor(
+    `${ready} && [...document.querySelectorAll("#proposal-accounts label")].find((e) => e.innerText === "Household").control.checked`,
+  );
+  for (;;) {
+    const other = await page.evaluate<string | null>(
+      `[...document.querySelectorAll("#proposal-accounts label")].find((e) => e.control.checked && e.innerText !== "Household")?.control.id ?? null`,
+    );
+    if (!other) break;
+    await page.evaluate(`document.getElementById("${other}").click()`);
+    await page.waitFor(`${ready} && !document.getElementById("${other}").checked`);
+  }
+  await page.waitFor(`${ready} && ${contracts} && ${count("#proposal-months input:checked", 2)}`);
+  // Nothing shows that the first month is complete, because it begins with a payment.
+  assert.equal(await page.evaluate(count("#proposal-months input", 3)), true);
+  assert.equal(await page.evaluate(count("#proposal-basis .notice", 1)), true, "two months are little");
+  await page.evaluate(`document.querySelector("#proposal-months details").open = true`);
+  await page.evaluate(`${contracts}.querySelector("details").open = true`);
+  await arrive(page, "signed_in");
+  const before = await page.evaluate<string>(`${contracts}.querySelector(".amount").innerText`);
+
+  // Nothing is left out until the person says so; the focus and what is open stay.
+  assert.equal(await page.evaluate(count("#proposal-one-offs input:checked", 0)), true);
+  const sofa = "#proposal-one-offs li input";
+  assert.match(
+    await page.evaluate<string>(`document.querySelector("#proposal-one-offs").innerText`),
+    /Sofa <b>/,
+  );
+  await page.evaluate(`document.querySelector("${sofa}").focus()`);
+  await tick(sofa);
+  await page.waitFor(`${ready} && document.querySelector("${sofa}").checked`);
+  assert.equal(await page.evaluate(`document.activeElement === document.querySelector("${sofa}")`), true);
+  assert.notEqual(await page.evaluate(`${contracts}.querySelector(".amount").innerText`), before);
+  assert.match(await page.evaluate<string>(`${contracts}.querySelector(".reasons").innerText`), /4.000\.00/);
+  await arrive(page, "signed_in");
+
+  // The last month has to stay.
+  await tick("#proposal-months input:checked");
+  await page.waitFor(`${ready} && ${count("#proposal-months input:checked", 1)}`);
+  await tick("#proposal-months input:checked");
+  await page.waitFor(hasError);
+  assert.equal(await page.evaluate(count("#proposal-months input:checked", 1)), true);
+  await arrive(page, "signed_in");
+
+  // A year without a draft, then the same again: that one asks first.
+  await page.evaluate(`(() => {
+    const select = document.querySelector("#proposal-form [name=first_month]");
+    select.selectedIndex = select.options.length - 1;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  const year = `document.querySelector("#proposal-form [name=first_month]").value`;
+  const chosen = await page.evaluate<string>(year);
+  await page.waitFor(ready);
+  await click(page, "#start-proposed button[type=submit]");
+  await page.waitFor(`${isOpen("budget")} && document.querySelector("#budget-origin").checkVisibility()`);
+  await page.evaluate(`document.querySelector("#budget-origin").open = true`);
+  await arrive(page, "signed_in");
+  const first = await page.evaluate<string>("location.hash");
+  await page.evaluate(
+    `[...document.querySelectorAll("#plan a")].find((a) => a.innerText === "Contracts").click()`,
+  );
+  await page.waitFor(`document.querySelector("#line-origin")?.checkVisibility()`);
+  await arrive(page, "signed_in");
+  await page.evaluate(`document.querySelector("#line-form [name=method][value=same]").click()`);
+  await fill(page, "#line-form", { same: "5" });
+  await page.waitFor(`${isOpen("budget")} && document.querySelector("#budget-origin").checkVisibility()`);
+  await page.idle();
+
+  await openPage(page, "budgets");
+  await openPage(page, "proposal");
+  await page.waitFor(ready);
+  await page.evaluate(`(() => {
+    const select = document.querySelector("#proposal-form [name=first_month]");
+    select.value = "${chosen}";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await page.idle();
+  await page.waitFor(ready);
+  await click(page, "#start-proposed button[type=submit]");
+  await page.waitFor(`document.activeElement.id === "replace-draft"`);
+  await arrive(page, "signed_in");
+  await page.idle();
+  await page.press("Enter");
+  await page.waitFor(`${isOpen("budget")} && document.querySelector("#budget-origin").checkVisibility()`);
+  await page.idle();
+  assert.notEqual(await page.evaluate("location.hash"), first);
+}
+
 async function decideRecurring(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
     const call = async (method, path, body) => {
@@ -1510,6 +1640,7 @@ describe("setup", { concurrency: true }, () => {
       await importTransfer(page, root);
       await sortPayments(page, root);
       await decideRecurring(page);
+      await proposeBudget(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
     });

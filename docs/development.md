@@ -139,6 +139,20 @@ The pages are in `web/src/budget.ts`. The browser only sends twelve exact amount
 
 A decision keeps the transactions behind it (`recurring_payment`). `match` recognizes a series by them, also after a new price, name or category. If none of them is left, the same counterparty, category, currency and interval decide. So a rejected candidate does not come back until somebody deletes the decision. The amount of a confirmed payment never changes by itself; the page shows a different last amount.
 
+## Budget proposal
+
+`Propose` in `internal/budget` collects all facts first (`facts`) and then only calculates, without the clock or chance. The day comes from the browser. So the same data and settings give the same result, and `Fingerprint` names it. To make a draft, the server calculates again and refuses if the fingerprint is another one.
+
+1. `Records.Cover` in `internal/ledger/history.go` decides whether a month is complete for an account: statements state all of its days, or something is recorded until its first day, in it and after it. A month that is not complete is never used by itself.
+2. `rows` adds up the parts of the used months by line. Payments that belong to a confirmed recurring payment are left out here and placed in the months in which they are due.
+3. `findOneOffs`, `average`, `seasonal` and `twoYears` do the rest. They use whole numbers only.
+
+Increase `method` if the same data gives another result than before. Old proposals stay as they were stored (`budget_proposal`).
+
+To change the expected values, edit `testdata/proposal.py` and run it in its folder. It must not copy from the Go code.
+
+`TestSeasonal` counts how often chance looks like a season: 48 of 2000 times with very uneven spending, else at most twice. Presents in December and heating costs are always recognized.
+
 ## Statement parsers
 
 `internal/importer` returns rows, balances and codes for problems. A row with a problem cannot be booked as it is; a remark is only information. Errors concern the whole file and never quote it. Positive amounts raise the balance of the account, so a card purchase is negative.

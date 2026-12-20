@@ -107,6 +107,17 @@ func NewService(store Store, accounts Ledger) *Service { return &Service{store, 
 type Known struct {
 	Recurring
 	Last *Payment
+	// Paid are all payments of the last three years that belong to it.
+	Paid []Payment
+}
+
+// Expects returns the amount to plan with: what was paid last, unless the
+// decision is newer. Then a person saw the payments and chose the amount.
+func (k Known) Expects() (a money.Amount, paid bool) {
+	if k.Last != nil && k.Last.Amount.Currency() == k.Amount.Currency() && string(k.Last.Date) > k.ChangedAt.Format(time.DateOnly) {
+		return k.Last.Amount, true
+	}
+	return k.Amount, false
 }
 
 // Expected is a day on which a confirmed payment is due.
@@ -159,7 +170,11 @@ func (s *Service) Overview(ctx context.Context, scope space.Scope, today ledger.
 	belongs := match(decided, found)
 
 	var out Overview
-	last := map[string]*Payment{}
+	byParty, of := map[party][]Payment{}, parties()
+	for _, p := range payments {
+		byParty[of(p)] = append(byParty[of(p)], p)
+	}
+	last, members := map[string]*Payment{}, map[string][]Payment{}
 	for i, series := range found {
 		id := belongs[i]
 		if id == "" {
@@ -169,15 +184,23 @@ func (s *Service) Overview(ctx context.Context, scope space.Scope, today ledger.
 		if p := series.Last(); last[id] == nil || p.Date > last[id].Date {
 			last[id] = &p
 		}
+		members[id] = append(members[id], series.Payments...)
 	}
 	for _, r := range decided {
 		if r.State == Rejected {
 			out.Rejected = append(out.Rejected, r)
 			continue
 		}
-		out.Confirmed = append(out.Confirmed, Known{r, last[r.ID]})
+		same := byParty[r.party()]
+		known := Known{Recurring: r, Last: last[r.ID], Paid: members[r.ID]}
+		for _, p := range same {
+			if r.covers(p) && !slices.Contains(members[r.ID], p) {
+				known.Paid = append(known.Paid, p)
+			}
+		}
+		out.Confirmed = append(out.Confirmed, known)
 		for _, day := range r.Between(today, moved(today, 0, ahead)) {
-			if !paidEarly(r, day, payments) {
+			if !paidEarly(r, day, same) {
 				out.Due = append(out.Due, Expected{r.ID, day})
 			}
 		}
@@ -195,14 +218,46 @@ func moved(day ledger.Date, years, days int) ledger.Date {
 	return ledger.Date(t.AddDate(years, 0, days).Format(time.DateOnly))
 }
 
-func (r Recurring) sameParty(p Payment) bool {
-	return ledger.Fold(r.Counterparty) == ledger.Fold(p.Counterparty) && r.CategoryID == p.CategoryID && r.Amount.Currency() == p.Amount.Currency()
+// party is what the payments of one counterparty have in common.
+type party struct{ counterparty, category, currency string }
+
+// parties folds each name only once, because the same ones come again and again.
+func parties() func(Payment) party {
+	folded := map[string]string{}
+	return func(p Payment) party {
+		name, ok := folded[p.Counterparty]
+		if !ok {
+			name = ledger.Fold(p.Counterparty)
+			folded[p.Counterparty] = name
+		}
+		return party{name, p.CategoryID, p.Amount.Currency()}
+	}
 }
 
+func (r Recurring) party() party {
+	return party{ledger.Fold(r.Counterparty), r.CategoryID, r.Amount.Currency()}
+}
+
+func (r Recurring) sameParty(p Payment) bool {
+	return r.party() == party{ledger.Fold(p.Counterparty), p.CategoryID, p.Amount.Currency()}
+}
+
+// similar allows a change by a half.
+func (r Recurring) similar(p Payment) bool {
+	return 2*p.Amount.Minor() <= 3*r.Amount.Minor() && 3*p.Amount.Minor() >= 2*r.Amount.Minor()
+}
+
+// covers recognizes a payment of the same party without a series, for example
+// the only one of a yearly bill that was entered by hand.
+func (r Recurring) covers(p Payment) bool {
+	_, away := r.rhythm().nearest(read(p.Date))
+	return slices.Contains(r.Payments, p.TransactionID) || away <= tolerance[r.Interval] && r.similar(p)
+}
+
+// paidEarly expects payments of the same party.
 func paidEarly(r Recurring, due ledger.Date, payments []Payment) bool {
 	for _, p := range payments {
-		if r.sameParty(p) && read(due).number-read(p.Date).number <= tolerance[r.Interval] &&
-			2*p.Amount.Minor() <= 3*r.Amount.Minor() && 3*p.Amount.Minor() >= 2*r.Amount.Minor() {
+		if read(due).number-read(p.Date).number <= tolerance[r.Interval] && r.similar(p) {
 			return true
 		}
 	}

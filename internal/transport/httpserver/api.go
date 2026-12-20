@@ -122,6 +122,8 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/originals/deletion", space.Manage, a.deleteOriginals)
 	a.space("GET /api/v1/spaces/{space}/budgets", space.View, a.listBudgets)
 	a.space("POST /api/v1/spaces/{space}/budgets", space.Prepare, a.startBudget)
+	a.space("POST /api/v1/spaces/{space}/budget-proposal", space.Prepare, a.propose)
+	a.space("POST /api/v1/spaces/{space}/budget-proposal/draft", space.Prepare, a.startProposed)
 	// These are for one revision of a budget.
 	a.space("GET /api/v1/spaces/{space}/budgets/{budget}", space.View, a.getBudget)
 	a.space("PUT /api/v1/spaces/{space}/budgets/{budget}", space.Prepare, a.saveBudget)
@@ -480,6 +482,12 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusConflict, "budget_empty")
 	case errors.Is(err, budget.ErrCurrency):
 		fail(w, http.StatusConflict, "budget_other_currency")
+	case errors.Is(err, budget.ErrHistory):
+		fail(w, http.StatusConflict, "budget_no_history")
+	case errors.Is(err, budget.ErrSettings):
+		fail(w, http.StatusUnprocessableEntity, "budget_settings_invalid")
+	case errors.Is(err, budget.ErrChanged):
+		fail(w, http.StatusConflict, "budget_proposal_changed")
 	case errors.Is(err, recurring.ErrNotFound):
 		fail(w, http.StatusNotFound, "recurring_not_found")
 	case errors.Is(err, recurring.ErrInvalid):

@@ -551,7 +551,7 @@
 <div class="content">
 <p id="no-budgets" data-i18n="budget.none" hidden>No budget yet. Start a draft, enter what you expect, and adopt it when it fits.</p>
 <ul id="budgets" class="list rows"></ul>
-<p><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
+<p class="links"><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
 <form id="start-budget" hidden>
 <h2 data-i18n="budget.new">New draft</h2>
 <div class="pair">
@@ -616,6 +616,55 @@
 </div>
 </section>
 
+<section data-page="proposal" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/budgets"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="budget.title">Budget</span></a>
+<h1 tabindex="-1" data-i18n="proposal.title">Proposal from the history</h1>
+</div>
+<div class="content">
+<p class="hint" data-i18n="proposal.hint">Moolah calculates on this computer what you spent and received on average so far. This is a start, not advice. You decide what counts.</p>
+<form id="proposal-form" hidden>
+<div class="pair">
+<label><span data-i18n="budget.period">Budget year</span><select name="first_month" required></select></label>
+<label><span data-i18n="proposal.span">Based on</span><select name="span"><option value="12" data-i18n="proposal.span_12">12 months</option><option value="24" data-i18n="proposal.span_24">24 months</option></select></label>
+</div>
+<div id="proposal-settings">
+<fieldset><legend data-i18n="proposal.accounts">These accounts count</legend>
+<div id="proposal-accounts"></div>
+<p class="hint" data-i18n="proposal.accounts_hint">Unless you choose, these are the accounts with income or expenses in at least half of the months.</p>
+</fieldset>
+<div id="proposal-months"></div>
+</div>
+<div id="proposal-basis"></div>
+</form>
+<section id="proposal-gaps-area" hidden>
+<h2 data-i18n="proposal.gaps">Not in the proposal</h2>
+<ul id="proposal-gaps"></ul>
+</section>
+<div id="proposal-result" hidden>
+<section id="proposal-one-offs-area">
+<h2 data-i18n="proposal.one_offs">One-off expenses?</h2>
+<p class="hint" data-i18n="proposal.one_offs_hint">These expenses are unusually large in comparison. All of them count until you leave them out.</p>
+<ul id="proposal-one-offs" class="list rows sided"></ul>
+</section>
+<p id="proposal-undecided" class="notice"><span id="undecided-count"></span> <a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
+<section>
+<h2 data-i18n="proposal.result">Proposal for the year</h2>
+<div id="proposal-sums"></div>
+<ul id="proposal-lines" class="list rows sided"></ul>
+</section>
+<form id="start-proposed" data-prepare>
+<p class="hint" data-i18n="proposal.start_hint">You can change the draft afterwards. It counts only when it is adopted.</p>
+<p><button type="submit" data-i18n="proposal.start">Make a draft</button></p>
+<div id="confirm-replace" hidden>
+<p id="replace-question" class="notice"></p>
+<p><button id="replace-draft" type="button" data-i18n="proposal.replace_confirm">Yes, replace the draft</button></p>
+</div>
+</form>
+</div>
+</div>
+</section>
+
 <section data-page="budget" data-section="budgets" hidden>
 <div class="hero">
 <a class="back" href="#/budgets"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="budget.title">Budget</span></a>
@@ -643,6 +692,7 @@
 <p id="no-changes" data-i18n="budget.no_changes" hidden>No differences.</p>
 <ul class="list rows"></ul>
 </section>
+<details id="budget-origin" hidden><summary data-i18n="proposal.origin">How the proposal was made</summary><div></div></details>
 </div>
 </section>
 
@@ -697,6 +747,10 @@
 <p class="actions"><button type="submit" data-i18n="action.save">Save</button>
 <button id="remove-line" type="button" class="secondary" data-i18n="budget.remove">Remove from the budget</button></p>
 </form>
+<section id="line-origin" hidden>
+<h2 data-i18n="proposal.why">Where does this come from?</h2>
+<div></div>
+</section>
 </div>
 </section>
 

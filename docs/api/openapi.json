@@ -3316,6 +3316,146 @@
         }
       }
     },
+    "/api/v1/spaces/{space}/budget-proposal": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "post": {
+        "summary": "Propose a budget from the history",
+        "description": "Calculates only; nothing is stored. The same data and settings give the same result. A month without complete records is not used and never counts as a month without spending. Without any month there are no lines.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/BudgetProposal"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "fingerprint"
+                      ],
+                      "properties": {
+                        "fingerprint": {
+                          "type": "string",
+                          "description": "Names exactly this proposal"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/budget-proposal/draft": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "post": {
+        "summary": "Make a draft of a proposal",
+        "description": "Calculates again and refuses if the result is not the one with the fingerprint. An existing draft of the same period is deleted only if it is named with its current version.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation",
+                  "fingerprint",
+                  "settings"
+                ],
+                "properties": {
+                  "operation": {
+                    "$ref": "#/components/schemas/Operation"
+                  },
+                  "fingerprint": {
+                    "type": "string"
+                  },
+                  "settings": {
+                    "$ref": "#/components/schemas/ProposalSettings"
+                  },
+                  "replaces": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "version"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetRevision"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/spaces/{space}/budgets/{budget}": {
       "parameters": [
         {
@@ -5627,6 +5767,14 @@
                     "$ref": "#/components/schemas/BudgetYear"
                   }
                 }
+              },
+              "proposal": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BudgetProposal"
+                  }
+                ],
+                "description": "What the draft was started with. It does not change with the lines."
               }
             }
           }
@@ -5998,6 +6146,347 @@
                 }
               }
             }
+          }
+        }
+      },
+      "ProposalSettings": {
+        "type": "object",
+        "required": [
+          "today",
+          "first_month"
+        ],
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "description": "Only months before this day's month are used."
+          },
+          "first_month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Whose payments count. Empty: those with payments in at least half of the months."
+          },
+          "span": {
+            "type": "integer",
+            "enum": [
+              0,
+              12,
+              24
+            ],
+            "description": "Months until the last complete one. 0: 12 if only these are complete, else 24."
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}$"
+            },
+            "description": "Empty: all complete ones."
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Transactions that will not come back."
+          },
+          "season": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Categories to distribute like in the last two years, if they have a season."
+          }
+        }
+      },
+      "ProposedLine": {
+        "type": "object",
+        "required": [
+          "amounts",
+          "rest",
+          "average",
+          "monthly",
+          "left_out",
+          "recurring",
+          "season",
+          "seasonal"
+        ],
+        "properties": {
+          "category_id": {
+            "type": "string"
+          },
+          "movement": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "received"
+            ]
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 12,
+            "maxItems": 12
+          },
+          "rest": {
+            "type": "string",
+            "description": "Sum of the used months, without recurring payments and what is left out"
+          },
+          "average": {
+            "type": "string",
+            "description": "Of the rest in a month"
+          },
+          "monthly": {
+            "type": "string",
+            "description": "The average, rounded to ten units of the currency, at least ten if there is something"
+          },
+          "left_out": {
+            "type": "string"
+          },
+          "recurring": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "counterparty",
+                "interval",
+                "amount",
+                "times"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "counterparty": {
+                  "type": "string"
+                },
+                "interval": {
+                  "type": "integer"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "times": {
+                  "type": "integer"
+                },
+                "paid": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Day of the payment that the amount comes from. Without it, the amount is the confirmed one."
+                }
+              }
+            }
+          },
+          "season": {
+            "type": "boolean",
+            "description": "Both years have the same pattern. Needs 24 months."
+          },
+          "seasonal": {
+            "type": "boolean",
+            "description": "The pattern is used."
+          },
+          "trend": {
+            "type": "object",
+            "required": [
+              "before",
+              "recent"
+            ],
+            "properties": {
+              "before": {
+                "type": "string"
+              },
+              "recent": {
+                "type": "string"
+              }
+            },
+            "description": "The last twelve months and the twelve before, if they differ by a tenth. Does not change the amounts."
+          }
+        }
+      },
+      "BudgetProposal": {
+        "type": "object",
+        "required": [
+          "method",
+          "settings",
+          "currency",
+          "accounts",
+          "months",
+          "lines",
+          "one_offs",
+          "undecided_recurring",
+          "skipped",
+          "unconverted"
+        ],
+        "properties": {
+          "method": {
+            "type": "integer",
+            "description": "Changes when the program calculates differently"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ProposalSettings"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "regular",
+                "used"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "regular": {
+                  "type": "boolean"
+                },
+                "used": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "month",
+                "complete",
+                "recorded",
+                "used",
+                "missing"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}$"
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "recorded": {
+                  "type": "boolean",
+                  "description": "Can be chosen"
+                },
+                "used": {
+                  "type": "boolean"
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Accounts without complete records"
+                }
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedLine"
+            }
+          },
+          "one_offs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "transaction_id",
+                "date",
+                "counterparty",
+                "category_id",
+                "amount",
+                "left_out"
+              ],
+              "properties": {
+                "transaction_id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "counterparty": {
+                  "type": "string"
+                },
+                "category_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string",
+                  "description": "Less refunds"
+                },
+                "left_out": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "description": "Unusually large expenses, largest first. They count unless the settings leave them out."
+          },
+          "undecided_recurring": {
+            "type": "integer",
+            "description": "Candidates for recurring payments"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "reason",
+                "category_id",
+                "amount"
+              ],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "uncategorized",
+                    "closed",
+                    "negative"
+                  ]
+                },
+                "category_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "unconverted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "currency",
+                "count"
+              ],
+              "properties": {
+                "currency": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            },
+            "description": "Payments without an exchange rate"
           }
         }
       }

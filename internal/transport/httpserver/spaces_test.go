@@ -132,6 +132,8 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/originals/deletion":                   `{}`,
 	"GET /api/v1/spaces/{space}/budgets":                               "",
 	"POST /api/v1/spaces/{space}/budgets":                              `{"operation":"{operation}","first_month":"{free}","copy_of":"{budget}"}`,
+	"POST /api/v1/spaces/{space}/budget-proposal":                      `{"today":"2026-03-15","first_month":"{free}"}`,
+	"POST /api/v1/spaces/{space}/budget-proposal/draft":                `{"operation":"{operation}","fingerprint":"{fingerprint}","settings":{proposed}}`,
 	"GET /api/v1/spaces/{space}/budgets/{budget}":                      "",
 	"PUT /api/v1/spaces/{space}/budgets/{budget}":                      `{"version":2,"lines":[{"category_id":"{category}","amounts":` + amounts + `}]}`,
 	"POST /api/v1/spaces/{space}/budgets/{budget}/deletion":            `{"version":2}`,
@@ -208,8 +210,13 @@ func (h household) fill(t *testing.T, who string) func(string) string {
 			values = append(values, "{recurring}", r["id"].(string))
 		}
 	}
-	return strings.NewReplacer(append(values, "{transaction}", id, "{other}", other,
-		"{movement}", h.movement(t, "owner", h.shared, "sent"), "{counterpart}", h.movement(t, who, other, "received"))...).Replace
+	values = append(values, "{transaction}", id, "{other}", other,
+		"{movement}", h.movement(t, "owner", h.shared, "sent"), "{counterpart}", h.movement(t, who, other, "received"))
+	// Last, because anything new changes the proposal.
+	proposed := `{"today":"2026-03-15","first_month":"` + year() + `","accounts":["` + created["account_id"].(string) + `"],"months":["2026-01"]}`
+	fingerprint := h.post(t, "owner", path+"/budget-proposal", proposed)["fingerprint"].(string)
+	values = append(values, "{proposed}", proposed, "{fingerprint}", fingerprint)
+	return strings.NewReplacer(values...).Replace
 }
 
 // list posts a command whose answer is a list.

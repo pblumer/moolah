@@ -83,7 +83,8 @@ func (a *api) replyBudget(w http.ResponseWriter, status int, r budget.Revision, 
 		Currency string              `json:"currency"`
 		Lines    []lineView          `json:"lines"`
 		Totals   map[string]yearView `json:"totals"`
-	}{viewRevision(r.About), r.First, r.Currency, []lineView{}, map[string]yearView{}}
+		Proposal *budget.Proposal    `json:"proposal,omitempty"`
+	}{viewRevision(r.About), r.First, r.Currency, []lineView{}, map[string]yearView{}, r.Proposal}
 	for _, l := range r.Lines {
 		year, err := viewYear(l.Amounts)
 		if err != nil {
@@ -117,6 +118,42 @@ func (a *api) startBudget(w http.ResponseWriter, r *http.Request, c caller, scop
 		return
 	}
 	revision, err := c.budgets.Start(r.Context(), scope, in.Operation, in.First, in.CopyOf)
+	a.replyBudget(w, http.StatusCreated, revision, err)
+}
+
+// propose calculates only. It is a POST because the settings can be long.
+func (a *api) propose(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	var in budget.Settings
+	if !a.readUpTo(w, r, &in, maxBudgetBytes) {
+		return
+	}
+	proposal, err := c.budgets.Propose(r.Context(), scope, in)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	fingerprint, err := proposal.Fingerprint()
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	reply(w, http.StatusOK, struct {
+		Fingerprint string `json:"fingerprint"`
+		budget.Proposal
+	}{fingerprint, proposal})
+}
+
+func (a *api) startProposed(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	var in struct {
+		Operation   string          `json:"operation"`
+		Fingerprint string          `json:"fingerprint"`
+		Settings    budget.Settings `json:"settings"`
+		Replaces    budget.Version  `json:"replaces"`
+	}
+	if !a.readUpTo(w, r, &in, maxBudgetBytes) {
+		return
+	}
+	revision, err := c.budgets.StartProposed(r.Context(), scope, in.Operation, in.Settings, in.Fingerprint, in.Replaces)
 	a.replyBudget(w, http.StatusCreated, revision, err)
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/money"
+	"github.com/pblumer/moolah/internal/recurring"
 	"github.com/pblumer/moolah/internal/space"
 )
 
@@ -27,7 +28,7 @@ func newPlanner(t *testing.T) planner {
 	t.Helper()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
-	return planner{b, budget.NewService(s, b.Service, space.NewService(s)), s}
+	return planner{b, budget.NewService(s, b.Service, space.NewService(s), recurring.NewService(s, b.Service)), s}
 }
 
 func (p planner) category(t *testing.T, kind ledger.Type, name, parent string) string {
@@ -359,7 +360,7 @@ func TestBudgetYears(t *testing.T) {
 	p.adopt(t, p.save(t, p.start(t, "2027-01", ""), each(food, "1")))
 	p.adopt(t, p.save(t, p.start(t, "2028-01", ""), each(food, "2")))
 	other := newBook(t, p.s, "bea")
-	theirs := planner{other, budget.NewService(p.s, other.Service, space.NewService(p.s)), p.s}
+	theirs := planner{other, budget.NewService(p.s, other.Service, space.NewService(p.s), recurring.NewService(p.s, other.Service)), p.s}
 	r := theirs.adopt(t, theirs.save(t, theirs.start(t, "2027-01", ""), each(theirs.category(t, ledger.Expense, "Food at home", ""), "3")))
 	if states := p.states(t) + " | " + theirs.states(t); states != "2028-01/1 adopted, 2027-01/1 adopted | 2027-01/1 adopted" {
 		t.Error(states)

@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -64,6 +65,13 @@ func (s *Store) BudgetRevision(ctx context.Context, scope space.Scope, id string
 	if err != nil {
 		return budget.Revision{}, err
 	}
+	var proposal string
+	if err := tx.QueryRowContext(ctx, "SELECT coalesce((SELECT content FROM budget_proposal WHERE revision_id = ?), 'null')", id).Scan(&proposal); err != nil {
+		return budget.Revision{}, err
+	}
+	if err := json.Unmarshal([]byte(proposal), &r.Proposal); err != nil {
+		return budget.Revision{}, err
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT line, category_id IS NOT NULL, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12
 		FROM budget_line WHERE space_id = ? AND revision_id = ? ORDER BY line`, scope.SpaceID(), id)
 	if err != nil {
@@ -109,8 +117,12 @@ func insertLines(ctx context.Context, tx *sql.Tx, scope space.Scope, id string, 
 	return nil
 }
 
-func (s *Store) StartBudget(ctx context.Context, scope space.Scope, op ledger.Operation, r budget.Revision) (string, error) {
-	return s.once(ctx, scope, op, "budget.started", r.ID, func(tx *sql.Tx) error {
+func (s *Store) StartBudget(ctx context.Context, scope space.Scope, op ledger.Operation, r budget.Revision, replaces budget.Version) (string, error) {
+	action := "budget.started"
+	if replaces.ID != "" {
+		action = "budget.replaced"
+	}
+	return s.once(ctx, scope, op, action, r.ID, func(tx *sql.Tx) error {
 		var id, currency string
 		var scale int
 		err := tx.QueryRowContext(ctx, "SELECT id, currency, scale FROM budget WHERE space_id = ? AND first_month = ?",
@@ -136,6 +148,18 @@ func (s *Store) StartBudget(ctx context.Context, scope space.Scope, op ledger.Op
 		case len(r.Lines) > 0 && (currency != r.Currency || scale != r.Scale):
 			return budget.ErrCurrency
 		}
+		if replaces.ID != "" {
+			var same bool
+			if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM budget_revision WHERE id = ? AND budget_id = ?)", replaces.ID, id).Scan(&same); err != nil {
+				return err
+			}
+			if !same {
+				return budget.ErrNotFound
+			}
+			if err := deleteDraft(ctx, tx, scope, replaces.ID, replaces.Version); err != nil {
+				return err
+			}
+		}
 		var draft bool
 		var number int
 		if err := tx.QueryRowContext(ctx, "SELECT coalesce(max(state = 'draft'), 0), coalesce(max(number), 0) + 1 FROM budget_revision WHERE budget_id = ?",
@@ -149,8 +173,34 @@ func (s *Store) StartBudget(ctx context.Context, scope space.Scope, op ledger.Op
 			r.ID, scope.SpaceID(), id, number, r.CreatedBy, stamp(r.CreatedAt)); err != nil {
 			return err
 		}
+		if r.Proposal != nil {
+			content, err := json.Marshal(r.Proposal)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, "INSERT INTO budget_proposal (revision_id, space_id, content) VALUES (?, ?, ?)", r.ID, scope.SpaceID(), string(content)); err != nil {
+				return err
+			}
+		}
 		return insertLines(ctx, tx, scope, r.ID, r.Lines)
 	})
+}
+
+// deleteDraft leaves the budget, also if nothing is left of it.
+func deleteDraft(ctx context.Context, tx *sql.Tx, scope space.Scope, id string, version int64) error {
+	if err := takeDraft(ctx, tx, scope, id, version); err != nil {
+		return err
+	}
+	for _, statement := range []string{
+		"DELETE FROM budget_proposal WHERE revision_id = ?",
+		"DELETE FROM budget_line WHERE revision_id = ?",
+		"DELETE FROM budget_revision WHERE id = ?",
+	} {
+		if _, err := tx.ExecContext(ctx, statement, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // takeDraft changes the version of a draft first, which takes the write lock.
@@ -187,16 +237,8 @@ func (s *Store) SaveBudget(ctx context.Context, scope space.Scope, id string, ve
 
 func (s *Store) DiscardBudget(ctx context.Context, scope space.Scope, id string, version int64) error {
 	return s.record(ctx, event{person: scope.PersonID(), action: "budget.discarded", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
-		if err := takeDraft(ctx, tx, scope, id, version); err != nil {
+		if err := deleteDraft(ctx, tx, scope, id, version); err != nil {
 			return err
-		}
-		for _, statement := range []string{
-			"DELETE FROM budget_line WHERE revision_id = ?",
-			"DELETE FROM budget_revision WHERE id = ?",
-		} {
-			if _, err := tx.ExecContext(ctx, statement, id); err != nil {
-				return err
-			}
 		}
 		_, err := tx.ExecContext(ctx, "DELETE FROM budget WHERE space_id = ? AND id NOT IN (SELECT budget_id FROM budget_revision)", scope.SpaceID())
 		return err
