@@ -4097,6 +4097,323 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/transfers": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Regular transfers between own accounts and card bills, with candidates",
+        "description": "Candidates are transfers of the last three years between the same two accounts at a regular interval that nobody decided about.",
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            },
+            "description": "The day of the person; otherwise that of the computer."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Confirm or reject a candidate, or enter a regular transfer by hand",
+        "description": "This never creates a transaction. Without an amount, a transfer to a card pays what the card owed at the end of the month before.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TransferInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "operation"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "$ref": "#/components/schemas/Operation"
+                      },
+                      "payments": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The transfers of the candidate; none if entered by hand."
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/transfers/{transfer}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "transfer",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change a regular transfer",
+        "description": "The transfers it was based on stay.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TransferInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "version"
+                    ],
+                    "properties": {
+                      "version": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/transfers/{transfer}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "transfer",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Forget a decision about a regular transfer",
+        "description": "If the transfers go on, they are proposed again.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/accounts/{account}/limit": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Account"
+        }
+      ],
+      "put": {
+        "summary": "Choose the limit of an account",
+        "description": "Below it, the expected balance is pointed out. Without a choice, it is zero for bank and cash accounts, and cards have none.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version",
+                  "amount"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "description": "0 if the account has the usual limit."
+                  },
+                  "amount": {
+                    "type": "string",
+                    "description": "In the currency of the account; empty for the usual limit."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/balances": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "post": {
+        "summary": "Expect the balance of each account",
+        "description": "Calculates only; nothing is stored. Each account starts with the balance on its last recorded day. Recurring payments come on their day from the account that paid last, regular transfers and card bills on theirs, and the rest of each category is spread over its month on the account that paid most of it in the last twelve months. Both estimates of the forecast are available, if possible.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Balances"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6857,6 +7174,337 @@
           "basis": {
             "description": "Explains what is usual",
             "$ref": "#/components/schemas/BudgetProposal"
+          }
+        }
+      },
+      "TransferInput": {
+        "type": "object",
+        "required": [
+          "state",
+          "from_id",
+          "to_id",
+          "interval",
+          "due",
+          "amount",
+          "currency"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "rejected"
+            ]
+          },
+          "from_id": {
+            "type": "string"
+          },
+          "to_id": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              12
+            ],
+            "description": "Months from one transfer to the next."
+          },
+          "due": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Empty for a card bill."
+          },
+          "currency": {
+            "type": "string",
+            "description": "That of both accounts."
+          }
+        }
+      },
+      "Transfer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TransferInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "version",
+              "changed_by",
+              "changed_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "changed_by": {
+                "type": "string"
+              },
+              "changed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "last": {
+                "$ref": "#/components/schemas/RecurringPayment",
+                "description": "The newest transfer, if the series was recognized."
+              }
+            }
+          }
+        ]
+      },
+      "TransferOverview": {
+        "type": "object",
+        "required": [
+          "confirmed",
+          "rejected",
+          "candidates"
+        ],
+        "properties": {
+          "confirmed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transfer"
+            }
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transfer"
+            }
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from_id",
+                "to_id",
+                "interval",
+                "due",
+                "amount",
+                "currency",
+                "payments"
+              ],
+              "properties": {
+                "from_id": {
+                  "type": "string"
+                },
+                "to_id": {
+                  "type": "string"
+                },
+                "interval": {
+                  "type": "integer"
+                },
+                "due": {
+                  "$ref": "#/components/schemas/Date"
+                },
+                "amount": {
+                  "type": "string",
+                  "description": "The last one."
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "payments": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringPayment"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "BalanceCourse": {
+        "type": "object",
+        "required": [
+          "days",
+          "low",
+          "end",
+          "changes"
+        ],
+        "properties": {
+          "first": {
+            "$ref": "#/components/schemas/Date",
+            "description": "The first day that is not recorded; absent if all are."
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The balance at the end of each day from the first until the end of the twelve months."
+          },
+          "low": {
+            "type": "object",
+            "required": [
+              "date",
+              "amount"
+            ],
+            "properties": {
+              "date": {
+                "$ref": "#/components/schemas/Date"
+              },
+              "amount": {
+                "type": "string"
+              }
+            }
+          },
+          "end": {
+            "type": "string"
+          },
+          "below": {
+            "type": "object",
+            "required": [
+              "date",
+              "amount"
+            ],
+            "properties": {
+              "date": {
+                "$ref": "#/components/schemas/Date"
+              },
+              "amount": {
+                "type": "string"
+              }
+            },
+            "description": "The first day under the limit."
+          },
+          "changes": {
+            "type": "array",
+            "description": "What is expected on the day under the limit.",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "of",
+                "amount"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "payment",
+                    "transfer",
+                    "bill",
+                    "rest"
+                  ]
+                },
+                "of": {
+                  "type": "string",
+                  "description": "The recurring payment, the regular transfer, or the category or movement (sent, received)."
+                },
+                "amount": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Balances": {
+        "type": "object",
+        "required": [
+          "method",
+          "settings",
+          "currency",
+          "accounts",
+          "total",
+          "unplaced"
+        ],
+        "properties": {
+          "method": {
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ForecastSettings"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "account_id",
+                "currency",
+                "recorded",
+                "start",
+                "limit",
+                "limit_version"
+              ],
+              "properties": {
+                "account_id": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "recorded": {
+                  "type": "string",
+                  "description": "The last day with an entry; empty if there is none."
+                },
+                "start": {
+                  "type": "string",
+                  "description": "The balance at the end of that day."
+                },
+                "limit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "limit_version": {
+                  "type": "integer",
+                  "description": "0 for the usual limit."
+                },
+                "planned": {
+                  "$ref": "#/components/schemas/BalanceCourse"
+                },
+                "usual": {
+                  "$ref": "#/components/schemas/BalanceCourse"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "object",
+            "required": [
+              "unconverted"
+            ],
+            "description": "All accounts in the currency of the forecast, from the first day on which none is recorded.",
+            "properties": {
+              "planned": {
+                "$ref": "#/components/schemas/BalanceCourse"
+              },
+              "usual": {
+                "$ref": "#/components/schemas/BalanceCourse"
+              },
+              "unconverted": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Accounts without an exchange rate, which are left out."
+              }
+            }
+          },
+          "unplaced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Categories and movements without an account that could pay them."
           }
         }
       }

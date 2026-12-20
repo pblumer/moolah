@@ -1449,7 +1449,7 @@
     overflow-wrap: normal;
   }
 
-  #forecast-rows h3 {
+  :is(#forecast-rows, #balances-accounts) h3 {
     margin: 0;
     font-size: 1rem;
     font-weight: 600;
@@ -1476,7 +1476,39 @@
     padding-inline: 0.5rem;
   }
 
-  #forecast-rows .reasons li {
+  /* The daily balances; the amounts themselves are text. */
+  .spark {
+    display: block;
+    width: 100%;
+    max-width: 31rem;
+    height: 3rem;
+    margin-block: 0.25rem;
+    overflow: visible;
+  }
+
+  .spark polyline {
+    fill: none;
+    stroke: var(--accent, currentColor);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .spark .limit {
+    stroke: currentColor;
+    stroke-dasharray: 4 4;
+    opacity: 0.5;
+    vector-effect: non-scaling-stroke;
+  }
+
+  #balances-accounts > li {
+    display: block;
+  }
+
+  #balances-accounts form {
+    max-width: 20rem;
+  }
+
+  :is(#forecast-rows, #balances-body) .reasons li {
     display: list-item;
     min-height: 0;
     padding-block: 0.125rem;

@@ -508,6 +508,68 @@ export interface Forecast {
   basis: BudgetProposal;
 }
 
+export interface TransferInput {
+  state: "confirmed" | "rejected";
+  from_id: string;
+  to_id: string;
+  interval: number;
+  due: string;
+  /** Empty for a card bill: what the card owed at the end of the month before. */
+  amount: string;
+  currency: string;
+}
+
+export interface Transfer extends TransferInput {
+  id: string;
+  version: number;
+  changed_by: string;
+  changed_at: string;
+  last?: RecurringPayment;
+}
+
+export interface TransferCandidate extends Omit<TransferInput, "state"> {
+  payments: RecurringPayment[];
+}
+
+export interface TransferOverview {
+  confirmed: Transfer[];
+  rejected: Transfer[];
+  candidates: TransferCandidate[];
+}
+
+export interface BalancePoint {
+  date: string;
+  amount: string;
+}
+
+export interface BalanceCourse {
+  /** The first day that is not recorded; absent if all are. */
+  first?: string;
+  /** The balance at the end of each day from the first on. */
+  days: string[];
+  low: BalancePoint;
+  end: string;
+  /** The first day under the limit, with what is expected on it. */
+  below?: BalancePoint;
+  changes: { kind: "payment" | "transfer" | "bill" | "rest"; of: string; amount: string }[];
+}
+
+export interface Balances {
+  currency: string;
+  accounts: {
+    account_id: string;
+    currency: string;
+    recorded: string;
+    start: string;
+    limit: string | null;
+    limit_version: number;
+    planned?: BalanceCourse;
+    usual?: BalanceCourse;
+  }[];
+  total: { planned?: BalanceCourse; usual?: BalanceCourse; unconverted: string[] };
+  unplaced: string[];
+}
+
 export interface ComparisonValues {
   planned: string;
   actual: string;
@@ -815,6 +877,18 @@ export const api = {
     call("PUT", `spaces/${space}/recurring/${id}`, { version, ...one }),
   deleteRecurring: (space: string, { id, version }: Recurring) =>
     call("POST", `spaces/${space}/recurring/${id}/deletion`, { version }),
+  transfers: (space: string, today: string) =>
+    call("GET", `spaces/${space}/transfers?${new URLSearchParams({ today })}`) as Promise<TransferOverview>,
+  addTransfer: (space: string, operation: string, one: TransferInput, payments: string[]) =>
+    call("POST", `spaces/${space}/transfers`, { operation, payments, ...one }),
+  changeTransfer: (space: string, { id, version }: Transfer, one: TransferInput) =>
+    call("PUT", `spaces/${space}/transfers/${id}`, { version, ...one }),
+  deleteTransfer: (space: string, { id, version }: Transfer) =>
+    call("POST", `spaces/${space}/transfers/${id}/deletion`, { version }),
+  setLimit: (space: string, account: string, version: number, amount: string) =>
+    call("PUT", `spaces/${space}/accounts/${account}/limit`, { version, amount }),
+  balances: (space: string, settings: { today: string; first_month: string; complete: string[] }) =>
+    call("POST", `spaces/${space}/balances`, settings) as Promise<Balances>,
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
   /** Empty days do not restrict. */
   exportTransactions: (space: string, from: string, to: string) =>

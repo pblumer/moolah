@@ -61,6 +61,23 @@ func (s *Service) Converted(ctx context.Context, scope space.Scope, a money.Amou
 	return conv.convert(a, day)
 }
 
+// ConvertedAll converts amounts with the rates of one day. Without one for a
+// currency, ok is false.
+func (s *Service) ConvertedAll(ctx context.Context, scope space.Scope, amounts []money.Amount, day Date, currency string) (out []money.Amount, ok bool, err error) {
+	conv, err := s.converterTo(ctx, scope, day, currency)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, a := range amounts {
+		converted, ok, err := conv.convert(a, day)
+		if !ok || err != nil {
+			return nil, false, err
+		}
+		out = append(out, converted)
+	}
+	return out, true, nil
+}
+
 // Records are what is known about an account, to tell months without payments
 // from months that nobody recorded.
 type Records struct {

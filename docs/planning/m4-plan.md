@@ -47,6 +47,19 @@ Limits: an unfinished month is not extrapolated, so early overspending shows onl
 
 Acceptance: the changes of all accounts add up to the expected income and expenses; a card bill and a transfer count once; separate script for daily balances; browser test on a phone.
 
+Done: regular transfers in `internal/recurring/transfer.go`, balances in `internal/forecast/balance.go`, pages in `web/src/balances.ts`, migration 0020. `TestBalances` compares 7 invented situations day by day with `testdata/balances.py` and checks that the accounts change by exactly what the forecast still expects. `TestBalancePayers`, `TestBalanceLimits`, `TestBalanceCurrencies`, `TestTransfers`, `TestRefusedTransfers` and `seeBalances` in the browser test check the rest. Every error that was introduced on purpose into the new code was found by a test.
+
+Details that ADR-0014 left open:
+
+- Both estimates of M4.1 give a balance. What is still expected in a month is its estimate less what happened. Recurring payments in it come on their day from the account that paid last; the rest is spread evenly over the days that are not recorded.
+- The rest goes to the account that paid most of the category or movement in the last twelve months, counting subcategories, but only one in the currency of the forecast and not recorded beyond the month. Otherwise to the one that paid most of everything, then to the first bank, cash or card account. If an amount fits nowhere, the page names the category.
+- A payment that is late or missing goes to the first day after the records of its account, as long as its month is open.
+- Regular transfers and card bills count from the first day of the current month, unless one of the transfers that settled them was recorded. A card bill pays what the card owed at the end of the month before, recorded or expected. Both sides of a transfer count once, so the total does not change.
+- A card account has no limit unless somebody chooses one, because it is nearly always in debt. Bank and cash accounts warn below zero.
+- The total begins on the first day on which no account is recorded, and converts each account with the rate of today.
+
+Limits: within a month the balance is rough, so the lowest point before payday can be missed or exaggerated. Transfers and bills are only known if somebody confirms them; until then a savings account looks still. A bill is only one per card and month. Real statements were not tried.
+
 ### M4.3 - Reserves
 
 - Per bill and in total: what to set aside each month and what should be there today, beside the actual day of payment.
