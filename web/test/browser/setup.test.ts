@@ -845,9 +845,23 @@ async function importStatements(page: Page, home: string, groceries: string, fol
   await shown(4);
   assert.notEqual(await page.evaluate("location.hash"), address);
 
-  // Two choices at once, while the first one is being stored
+  // The second choice comes when the first one is stored, but the balances are
+  // still loading. It must not get lost.
+  await page.idle();
+  await page.evaluate(`(() => {
+    const original = window.fetch;
+    window.fetch = async (...request) => {
+      if (String(request[0]).endsWith("/reconciliation") && !window.release) {
+        await new Promise((resolve) => { window.release = resolve; });
+        window.fetch = original;
+      }
+      return original(...request);
+    };
+  })()`);
   await choose(1, "category", groceries);
+  await page.waitFor("window.release");
   await choose(4, "action", "connect");
+  await page.evaluate("window.release()");
   await page.waitFor(`document.querySelector("#book-import").checkVisibility()`);
   assert.deepEqual(await page.evaluate(states), ["2", "1", "1"]); // to book, to connect, faulty
   await arrive(page, "signed_in");
