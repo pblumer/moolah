@@ -1,7 +1,7 @@
 # ADR-0014 — Forecast, reserves, scenarios and saving goals
 
 Date: 2026-12-20
-Status: Proposed. Builds on [ADR-0005](0005-annual-budget-and-import.md) and [ADR-0013](0013-annual-budget.md).
+Status: Accepted by the product owner on 2026-12-20. Builds on [ADR-0005](0005-annual-budget-and-import.md) and [ADR-0013](0013-annual-budget.md).
 
 ## Context
 

@@ -47,7 +47,7 @@ Plan: [M3 plan](m3-plan.md), approved on 2026-12-19.
 - **Exit gate**: independently computed synthetic annual and monthly totals match; repeated historical runs reproducible; draft/adopt/revision isolation; no duplicate parent/child budget values; unusual one-off expenses optionally excluded, no false precision or unsupported trends.
 
 ### M4 — Forecasts, anomalies and goals (V0.5)
-Plan: [M4 plan](m4-plan.md), proposed on 2026-12-20.
+Plan: [M4 plan](m4-plan.md), approved on 2026-12-20.
 - [ ] Account-specific cashflow and year-end forecast using future commitments, dates, current balances and assumptions.
 - [ ] Separate normalized monthly reserve targets from actual cash payment dates, identify adverse liquidity as an informational signal.
 - [ ] Explain early anomaly flags (unexpected amount, new payee, duplicate candidate, changed recurrence), manage user review and false signals.

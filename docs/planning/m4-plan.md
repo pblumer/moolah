@@ -1,6 +1,6 @@
 # M4 implementation plan
 
-Status: proposed on 2026-12-20, together with [ADR-0014](../adr/0014-forecast-scenarios-goals.md). Scope is work package M4 of the [beta program](beta-program.md).
+Status: approved by the product owner on 2026-12-20, together with [ADR-0014](../adr/0014-forecast-scenarios-goals.md). Scope is work package M4 of the [beta program](beta-program.md).
 
 ## Outcome
 
@@ -95,11 +95,11 @@ With 100,000 entries on the CI runner: forecast within 2 seconds, comparison of 
 - **Cash.** Withdrawals are transfers. Without a regular one, a cash account would fall below zero; the page names this instead of warning.
 - **Too many hints.** If most unusual transactions are fine, people stop looking. Better few kinds and high limits.
 
-## Decisions needed
+## Decided on 2026-12-20
 
-| Decision | Proposal |
+| Decision | Result |
 | --- | --- |
-| ADR-0014 as a whole | Accept |
+| ADR-0014 as a whole | Accepted |
 | What is expected for the rest of the year | Two calculations side by side: as planned, and as so far |
 | How a goal is filled | Whole account, or amounts assigned by hand; never a transaction |
 | Who may do what | Reviewers prepare scenarios; owners and editors do the rest |
