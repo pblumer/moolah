@@ -134,6 +134,7 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/budgets":                              `{"operation":"{operation}","first_month":"{free}","copy_of":"{budget}"}`,
 	"POST /api/v1/spaces/{space}/budget-proposal":                      `{"today":"2026-03-15","first_month":"{free}"}`,
 	"POST /api/v1/spaces/{space}/budget-proposal/draft":                `{"operation":"{operation}","fingerprint":"{fingerprint}","settings":{proposed}}`,
+	"POST /api/v1/spaces/{space}/forecast":                             `{"today":"2026-03-15","first_month":"2026-01","complete":["2026-02"]}`,
 	"GET /api/v1/spaces/{space}/budgets/{budget}":                      "",
 	"PUT /api/v1/spaces/{space}/budgets/{budget}":                      `{"version":2,"lines":[{"category_id":"{category}","amounts":` + amounts + `}]}`,
 	"POST /api/v1/spaces/{space}/budgets/{budget}/deletion":            `{"version":2}`,

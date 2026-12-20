@@ -476,6 +476,38 @@ export interface BudgetProposal {
   unconverted: { currency: string; count: number }[];
 }
 
+export interface Year {
+  amounts: string[];
+  total: string;
+}
+
+/** An estimate is absent if there is neither a plan nor a history for it. */
+export interface ForecastEstimate {
+  happened: Year;
+  /** Only if all twelve months have a budget. */
+  budget?: Year;
+  planned?: Year;
+  usual?: Year;
+}
+
+export interface ForecastRow extends ForecastEstimate {
+  category_id?: string;
+  movement?: "sent" | "received";
+  /** Recurring payments until the end of this month that did not arrive. */
+  due: { recurring_id: string; counterparty: string; date: string; amount: string }[];
+}
+
+export interface Forecast {
+  currency: string;
+  /** Something is still expected in open months. */
+  months: { month: string; open: boolean; missing: string[]; budgeted: boolean }[];
+  rows: ForecastRow[];
+  totals: Record<"income" | "expenses" | "sent" | "received" | "left", ForecastEstimate>;
+  /** Happened without an exchange rate, and therefore not in the rows. */
+  missing: (Flow & { currency: string })[];
+  basis: BudgetProposal;
+}
+
 export interface ComparisonValues {
   planned: string;
   actual: string;
@@ -495,7 +527,7 @@ export interface ComparisonRow extends ComparisonPair {
   budgeted: boolean;
 }
 
-type Flow = Record<"income" | "expenses" | "sent" | "received", string>;
+export type Flow = Record<"income" | "expenses" | "sent" | "received", string>;
 
 /** What was planned and what happened, in the currency of the budget. */
 export interface Comparison {
@@ -745,6 +777,8 @@ export const api = {
     call("GET", `spaces/${space}/budgets/${encodeURIComponent(id)}`) as Promise<BudgetRevision>,
   compareBudget: (space: string, id: string, until: string) =>
     call("GET", `spaces/${space}/budgets/${id}/comparison/${until}`) as Promise<Comparison>,
+  forecast: (space: string, settings: { today: string; first_month: string; complete: string[] }) =>
+    call("POST", `spaces/${space}/forecast`, settings) as Promise<Forecast>,
   /** Copies another revision, if it is not empty. */
   startBudget: (space: string, operation: string, first_month: string, copy_of: string) =>
     call("POST", `spaces/${space}/budgets`, { operation, first_month, copy_of }) as Promise<BudgetRevision>,

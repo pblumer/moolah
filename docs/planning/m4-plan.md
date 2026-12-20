@@ -29,6 +29,17 @@ Eight narrow PRs. Each leaves `main` usable.
 
 Acceptance: expected values from a separate script for a year with and without a budget, in the middle of a month, with missing statements, overspent categories and a missing exchange rate. The same input gives the same result.
 
+Done: `internal/forecast`, page in `web/src/forecast.ts`. `TestForecast` compares 13 invented situations with values that `testdata/forecast.py` calculated separately; `TestForecastInputs`, `TestForecastSources`, `TestForecastLeftOut` and `seeForecast` in the browser test check the rest.
+
+Details that ADR-0014 left open:
+
+- A month that has begun ends with what was planned, or with what happened plus the recurring payments that are still due, whichever is more. For months to come, a recurring payment is only added to the plan if its category has no line.
+- If a recurring payment arrives in another month than the one in which it is due, the plan of both months moves with it. So rent that is paid a day early does not count twice.
+- A past month is open if an account that is used regularly has no complete records for it. The person can say that nothing is missing. This choice is not stored.
+- "As so far" leaves out the same one-off expenses and uses the same seasons as the proposal of the adopted budget, but always the regular accounts.
+
+Limits: an unfinished month is not extrapolated, so early overspending shows only once it is above the plan. Transactions without a category and archived categories are not expected again; the page names them. A payment that is much too late is not recognized as the one that was due, as in M3.4. Real statements were not tried.
+
 ### M4.2 - Balance of each account
 
 - Regular transfers between own accounts and the payment of card bills: suggested, confirmed, changed or entered by hand. Recurring payments get an account.

@@ -551,7 +551,7 @@
 <div class="content">
 <p id="no-budgets" data-i18n="budget.none" hidden>No budget yet. Start a draft, enter what you expect, and adopt it when it fits.</p>
 <ul id="budgets" class="list rows"></ul>
-<p class="links"><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
+<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
 <form id="start-budget" hidden>
 <h2 data-i18n="budget.new">New draft</h2>
 <div class="pair">
@@ -716,7 +716,40 @@
 <p id="comparison-open" class="hint" data-i18n="comparison.open" hidden>This month is not over yet. It is compared with the plan for the whole month.</p>
 <div id="comparison-rows" class="columns"></div>
 <p class="hint" data-i18n="comparison.hint">Actual amounts are those of the monthly reports. What is left in a month is not carried over.</p>
-<p><a id="compared-budget" href="#/budgets"><span><span data-i18n="budget.title">Budget</span> <span id="compared-period"></span></span></a></p>
+<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a id="compared-budget" href="#/budgets"><span><span data-i18n="budget.title">Budget</span> <span id="compared-period"></span></span></a></p>
+</div>
+</div>
+</section>
+
+<section data-page="forecast" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/budgets"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="budget.title">Budget</span></a>
+<h1 tabindex="-1" data-i18n="forecast.title">Forecast</h1>
+<p id="forecast-range"></p>
+</div>
+<div class="content">
+<fieldset id="forecast-period" class="segments"><legend class="unseen" data-i18n="comparison.period">Period</legend>
+<label><input type="radio" name="forecast_period" value="year" checked /><span data-i18n="forecast.year">Budget year</span></label>
+<label><input type="radio" name="forecast_period" value="next" /><span data-i18n="forecast.next">Next twelve months</span></label>
+</fieldset>
+<div id="forecast-body" class="fields" hidden>
+<div id="forecast-none" hidden><p data-i18n="forecast.none">A forecast needs a budget in force or at least one month that is recorded completely.</p><p><a href="#/budgets" data-i18n="comparison.to_budgets">To the budgets</a></p></div>
+<div id="forecast-result" class="fields">
+<p class="hint" data-i18n="forecast.hint">Only months that are not over or not recorded completely are estimated. “As planned” uses your budget for them, “as so far” your average and the confirmed recurring payments. Both are estimates, not advice.</p>
+<div id="forecast-notes"></div>
+<section id="forecast-open-area" hidden>
+<h2 data-i18n="forecast.incomplete">Not recorded completely</h2>
+<p class="hint" data-i18n="forecast.incomplete_hint">Something is still expected in these months, like in those to come. Import the missing statements, or confirm that nothing is missing.</p>
+<ul id="forecast-open" class="list rows sided"></ul>
+</section>
+<div id="forecast-totals" class="columns"></div>
+<section>
+<h2 data-i18n="forecast.rows">By category</h2>
+<ul id="forecast-rows" class="list rows"></ul>
+</section>
+</div>
+<div id="forecast-missing"></div>
+<details id="forecast-why"><summary data-i18n="forecast.basis">What “as so far” is based on</summary><div id="forecast-basis" class="fields"></div></details>
 </div>
 </div>
 </section>

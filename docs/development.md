@@ -153,6 +153,12 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 `TestSeasonal` counts how often chance looks like a season: 48 of 2000 times with very uneven spending, else at most twice. Presents in December and heating costs are always recognized.
 
+## Forecast
+
+`Year` in `internal/forecast` collects facts and then only calculates, like the proposal. `budget.Usual` gives it what is usual, so there is one definition of the average. `estimate` has the rule for a month that is open; it runs once with the lines of the budget and once with the usual ones. Categories are put together only after that, because budget and history can have lines on different levels.
+
+`Known.Dates` in `internal/recurring` says which payment settled which due day. Increase `method` if the same data gives another result than before. To change the expected values, edit `testdata/forecast.py` and run it in its folder. It must not copy from the Go code.
+
 ## Export
 
 `Effects` in `internal/ledger/export.go` turns each entry into rows, and `internal/export` writes them as CSV. Every text from a person or a bank has to go through `harmless`; only numbers, days, IDs and words of the program do not. Add a new text column to `TestExportFormulas`.

@@ -179,6 +179,7 @@ type facts struct {
 	parts      []ledger.HistoryPart // of the last months, oldest first
 	records    map[string]ledger.Records
 	repeats    []repeat
+	known      []recurring.Known
 	paid       map[string]bool // by transaction and category: belongs to a recurring payment
 	candidates map[string]bool // the same for what is not decided
 	undecided  int
@@ -200,28 +201,48 @@ func (s *Service) propose(ctx context.Context, scope space.Scope, in Settings) (
 	if _, err := ledger.ParseDate(in.First + "-01"); err != nil {
 		return Proposal{}, nil, ErrMonth
 	}
-	f, err := s.facts(ctx, scope, in.Today, in.First)
+	about, err := s.spaces.Get(ctx, scope)
+	if err != nil {
+		return Proposal{}, nil, err
+	}
+	currency := about.Currency
+	budgets, err := s.store.Budgets(ctx, scope)
+	if err != nil {
+		return Proposal{}, nil, err
+	}
+	for _, b := range budgets {
+		if b.First == in.First { // keeps its currency
+			currency = b.Currency
+		}
+	}
+	f, err := s.facts(ctx, scope, in.Today, in.First, currency)
 	if err != nil {
 		return Proposal{}, nil, err
 	}
 	return f.propose(in)
 }
 
-func (s *Service) facts(ctx context.Context, scope space.Scope, today ledger.Date, first string) (f facts, err error) {
-	about, err := s.spaces.Get(ctx, scope)
+// Usual is what twelve months look like if everything goes on as before. The
+// months of the proposal say how far the records reach.
+type Usual struct {
+	Proposal Proposal
+	Lines    []Line // none without a complete month
+	Known    []recurring.Known
+}
+
+// Usual calculates like a proposal, for a day and a first month that were
+// checked before. It prepares nothing, so everybody may see it.
+func (s *Service) Usual(ctx context.Context, scope space.Scope, in Settings, currency string) (Usual, error) {
+	f, err := s.facts(ctx, scope, in.Today, in.First, currency)
 	if err != nil {
-		return f, err
+		return Usual{}, err
 	}
-	f.currency = about.Currency
-	budgets, err := s.store.Budgets(ctx, scope)
-	if err != nil {
-		return f, err
-	}
-	for _, b := range budgets {
-		if b.First == first { // keeps its currency
-			f.currency = b.Currency
-		}
-	}
+	proposal, lines, err := f.propose(in)
+	return Usual{proposal, lines, f.known}, err
+}
+
+func (s *Service) facts(ctx context.Context, scope space.Scope, today ledger.Date, first, currency string) (f facts, err error) {
+	f.currency = currency
 	if f.accounts, err = s.ledger.Accounts(ctx, scope); err != nil {
 		return f, err
 	}
@@ -236,6 +257,7 @@ func (s *Service) facts(ctx context.Context, scope space.Scope, today ledger.Dat
 	if err != nil {
 		return f, err
 	}
+	f.known = known.Confirmed
 	f.paid, f.candidates, f.undecided = map[string]bool{}, map[string]bool{}, len(known.Candidates)
 	for _, c := range known.Candidates {
 		for _, p := range c.Payments {

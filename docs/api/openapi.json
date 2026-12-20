@@ -3456,6 +3456,48 @@
         }
       }
     },
+    "/api/v1/spaces/{space}/forecast": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "post": {
+        "summary": "Estimate how twelve months will end",
+        "description": "Calculates only; nothing is stored. The same data and settings give the same result. Two estimates stand side by side: as planned in the adopted budget, and as usual according to the history. An estimate is absent if it is not possible. A past month that is not recorded completely counts like one to come.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forecast"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/spaces/{space}/budgets/{budget}": {
       "parameters": [
         {
@@ -6601,6 +6643,220 @@
               }
             },
             "description": "Payments without an exchange rate"
+          }
+        }
+      },
+      "ForecastSettings": {
+        "type": "object",
+        "required": [
+          "today"
+        ],
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "first_month": {
+            "type": "string",
+            "description": "First of twelve months, at most eleven months ago. Without it, the year of the adopted budget or of the space."
+          },
+          "complete": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}$"
+            },
+            "description": "Past months that are over although the records do not show it"
+          }
+        }
+      },
+      "ForecastEstimate": {
+        "type": "object",
+        "required": [
+          "happened"
+        ],
+        "properties": {
+          "happened": {
+            "$ref": "#/components/schemas/BudgetYear"
+          },
+          "budget": {
+            "description": "Only if all twelve months have a budget",
+            "$ref": "#/components/schemas/BudgetYear"
+          },
+          "planned": {
+            "description": "What happened and what is still expected according to the budget. Months without a budget count as usual.",
+            "$ref": "#/components/schemas/BudgetYear"
+          },
+          "usual": {
+            "description": "What happened and what is still expected according to the history",
+            "$ref": "#/components/schemas/BudgetYear"
+          }
+        }
+      },
+      "Forecast": {
+        "type": "object",
+        "required": [
+          "method",
+          "settings",
+          "currency",
+          "months",
+          "rows",
+          "totals",
+          "missing",
+          "basis"
+        ],
+        "properties": {
+          "method": {
+            "type": "integer",
+            "description": "Changes when the program calculates differently"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ForecastSettings"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "months": {
+            "type": "array",
+            "minItems": 12,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "month",
+                "open",
+                "missing",
+                "budgeted"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}$"
+                },
+                "open": {
+                  "type": "boolean",
+                  "description": "Not over, or not recorded completely: something is still expected"
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Accounts without complete records, for past months"
+                },
+                "budgeted": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ForecastEstimate"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "due"
+                  ],
+                  "properties": {
+                    "category_id": {
+                      "type": "string"
+                    },
+                    "movement": {
+                      "type": "string",
+                      "enum": [
+                        "sent",
+                        "received"
+                      ]
+                    },
+                    "due": {
+                      "type": "array",
+                      "description": "Recurring payments until the end of this month that did not arrive",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "recurring_id",
+                          "counterparty",
+                          "date",
+                          "amount"
+                        ],
+                        "properties": {
+                          "recurring_id": {
+                            "type": "string"
+                          },
+                          "counterparty": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "$ref": "#/components/schemas/Date"
+                          },
+                          "amount": {
+                            "$ref": "#/components/schemas/Decimal"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "totals": {
+            "type": "object",
+            "required": [
+              "income",
+              "expenses",
+              "sent",
+              "received",
+              "left"
+            ],
+            "properties": {
+              "income": {
+                "$ref": "#/components/schemas/ForecastEstimate"
+              },
+              "expenses": {
+                "$ref": "#/components/schemas/ForecastEstimate"
+              },
+              "sent": {
+                "$ref": "#/components/schemas/ForecastEstimate"
+              },
+              "received": {
+                "$ref": "#/components/schemas/ForecastEstimate"
+              },
+              "left": {
+                "$ref": "#/components/schemas/ForecastEstimate"
+              }
+            }
+          },
+          "missing": {
+            "type": "array",
+            "description": "What happened without an exchange rate, and is therefore not in the rows",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BudgetFlow"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "currency"
+                  ],
+                  "properties": {
+                    "currency": {
+                      "$ref": "#/components/schemas/Currency"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "basis": {
+            "description": "Explains what is usual",
+            "$ref": "#/components/schemas/BudgetProposal"
           }
         }
       }

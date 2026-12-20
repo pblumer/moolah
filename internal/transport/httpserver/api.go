@@ -14,6 +14,7 @@ import (
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/export"
+	"github.com/pblumer/moolah/internal/forecast"
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
@@ -53,6 +54,7 @@ type caller struct {
 	budgets   *budget.Service
 	recurring *recurring.Service
 	exports   *export.Service
+	forecasts *forecast.Service
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
@@ -126,6 +128,7 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/budgets", space.Prepare, a.startBudget)
 	a.space("POST /api/v1/spaces/{space}/budget-proposal", space.Prepare, a.propose)
 	a.space("POST /api/v1/spaces/{space}/budget-proposal/draft", space.Prepare, a.startProposed)
+	a.space("POST /api/v1/spaces/{space}/forecast", space.View, a.forecast)
 	// These are for one revision of a budget.
 	a.space("GET /api/v1/spaces/{space}/budgets/{budget}", space.View, a.getBudget)
 	a.space("PUT /api/v1/spaces/{space}/budgets/{budget}", space.Prepare, a.saveBudget)
@@ -201,7 +204,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports()}, err
+	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts()}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -492,6 +495,8 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnprocessableEntity, "budget_settings_invalid")
 	case errors.Is(err, budget.ErrChanged):
 		fail(w, http.StatusConflict, "budget_proposal_changed")
+	case errors.Is(err, forecast.ErrSettings):
+		fail(w, http.StatusUnprocessableEntity, "forecast_settings_invalid")
 	case errors.Is(err, export.ErrNothing):
 		fail(w, http.StatusConflict, "export_empty")
 	case errors.Is(err, recurring.ErrNotFound):

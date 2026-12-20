@@ -2,7 +2,14 @@
 // on the overview.
 
 import { negate } from "./amount.ts";
-import { api, type BudgetAbout, type Comparison, type ComparisonRow, type ComparisonValues } from "./api.ts";
+import {
+  api,
+  type BudgetAbout,
+  type Comparison,
+  type ComparisonRow,
+  type ComparisonValues,
+  type Flow,
+} from "./api.ts";
 import { lineName, periodName } from "./budget.ts";
 import { load, money, month, phrase, setText, text, today, translated } from "./content.ts";
 import { neighbour } from "./month.ts";
@@ -101,8 +108,9 @@ function describeTotals(compared: Comparison, span: Span): HTMLElement {
   return sums;
 }
 
-function describeMissing({ missing }: Comparison, span: Span): HTMLElement[] {
-  const entries = missing.flatMap((one) =>
+/** Names what has no exchange rate and is therefore not in the sums. */
+export function listMissing(missing: readonly { currency: string; flow: Flow }[]): HTMLElement[] {
+  const entries = missing.flatMap(({ currency, flow }) =>
     (
       [
         ["income", "category.income"],
@@ -111,10 +119,10 @@ function describeMissing({ missing }: Comparison, span: Span): HTMLElement[] {
         ["sent", "month.sent"],
       ] as const
     )
-      .filter(([key]) => !isZero(one[span][key]))
+      .filter(([key]) => !isZero(flow[key]))
       .map(([key, label]) => {
         const entry = document.createElement("li");
-        entry.append(translated("span", label), text("span", money(one[span][key], one.currency), "amount"));
+        entry.append(translated("span", label), text("span", money(flow[key], currency), "amount"));
         return entry;
       }),
   );
@@ -155,7 +163,7 @@ function show(): void {
       section.append(translated("h2", title), list);
       return [section];
     }),
-    ...describeMissing(compared, span),
+    ...listMissing(compared.missing.map((one) => ({ currency: one.currency, flow: one[span] }))),
   );
   find<HTMLElement>("#comparison-totals").replaceChildren(describeTotals(compared, span));
   render();
