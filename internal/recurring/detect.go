@@ -59,10 +59,9 @@ func detect(payments []Payment, reach map[string]ledger.Date) []Series {
 	for account, day := range reach {
 		until[account] = read(day).number
 	}
-	type stream struct{ counterparty, category, currency string }
-	streams := map[stream][]dated{}
+	streams, of := map[party][]dated{}, parties()
 	for _, p := range payments {
-		key := stream{ledger.Fold(p.Counterparty), p.CategoryID, p.Amount.Currency()}
+		key := of(p)
 		streams[key] = append(streams[key], dated{p, read(p.Date)})
 	}
 	var out []Series

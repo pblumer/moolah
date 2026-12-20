@@ -14,6 +14,7 @@ import {
 import {
   allowChanges,
   change,
+  day,
   field,
   item,
   load,
@@ -33,6 +34,7 @@ import { categoryName, loadNames, type Names } from "./names.ts";
 import { find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { difference, monthsFrom, periods, spread, suggestPeriod } from "./plan.ts";
+import { explainBasis, explainGaps, explainLine, isZero, lineTotal } from "./reasons.ts";
 import { currentSpace, mayPost, mayPrepare, onForget } from "./spaces.ts";
 
 const startForm = find<HTMLFormElement>("#start-budget");
@@ -51,7 +53,6 @@ let operation = "";
 let editing: { revision: BudgetRevision; key: string; type: string } | undefined;
 
 const keyOf = (line: BudgetLine): string => line.category_id ?? line.movement ?? "";
-const isZero = (amount: string): boolean => /^-?[0.]+$/.test(amount);
 
 /** "2027", or the first and last month if the budget starts during the year. */
 export function periodName(first: string): string {
@@ -323,6 +324,49 @@ function showChanges(draft: BudgetRevision, adopted: BudgetRevision, names: Name
   find<HTMLElement>("#budget-changes").hidden = false;
 }
 
+/** Keeps the reasons visible, also after the budget is adopted. */
+function showOrigin(revision: BudgetRevision, names: Names): void {
+  const { proposal } = revision;
+  const origin = find<HTMLDetailsElement>("#budget-origin");
+  origin.hidden = !proposal;
+  origin.open = false;
+  const place = find<HTMLElement>("#budget-origin div");
+  place.replaceChildren();
+  if (!proposal) return;
+  place.append(
+    phrase("p", "proposal.calculated", { date: day(proposal.settings.today) }),
+    ...explainBasis(proposal),
+  );
+  const left = proposal.one_offs.filter((one) => one.left_out);
+  if (left.length > 0)
+    place.append(
+      phrase("p", "proposal.left_out_list", {
+        names: left
+          .map(
+            (one) =>
+              `${one.counterparty || categoryName(names, one.category_id)} (${day(one.date)}, ${money(one.amount, proposal.currency)})`,
+          )
+          .join(", "),
+      }),
+    );
+  const list = text("ul", "", "list rows sided");
+  for (const line of proposal.lines) {
+    const entry = document.createElement("li");
+    const total = money(lineTotal(line, proposal.currency), proposal.currency);
+    const reasons = explainLine(proposal, line);
+    reasons.classList.add("hint");
+    entry.append(lineName(names, keyOf(line)), text("span", total, "amount"), reasons);
+    list.append(entry);
+  }
+  place.append(list);
+  const gaps = explainGaps(proposal, names, (id) => categoryName(names, id));
+  if (gaps.length > 0) {
+    const missing = document.createElement("ul");
+    missing.append(...gaps);
+    place.append(translated("h3", "proposal.gaps"), missing);
+  }
+}
+
 onPage("budget", async (id) => {
   for (const selector of ["#budget-body", "#budget-changes"]) find<HTMLElement>(selector).hidden = true;
   for (const selector of ["#budget-sums", "#budget-about"]) find<HTMLElement>(selector).replaceChildren();
@@ -356,6 +400,7 @@ onPage("budget", async (id) => {
   const link = find<HTMLAnchorElement>("#to-draft");
   link.hidden = draft || !started;
   link.href = `#/budget/${started?.id ?? ""}`;
+  showOrigin(revision, names);
   choosePeriod();
   find<HTMLElement>("#budget-body").hidden = false;
   const adopted = draft ? adoptedOf(all, revision.first_month) : undefined;
@@ -535,6 +580,7 @@ lineForm.addEventListener("input", showTotal);
 /** The ID is that of the revision and the line, with a point between them. */
 onPage("budget-line", async (id) => {
   lineForm.hidden = true;
+  find<HTMLElement>("#line-origin").hidden = true;
   editing = undefined;
   const [revisionId = "", key = ""] = id.split(".");
   const names = await loadNames();
@@ -577,6 +623,20 @@ onPage("budget-line", async (id) => {
   const parts = [...names.categories.values()].filter(({ parent_id }) => parent_id === key);
   find<HTMLElement>("#line-covers").hidden = parts.length === 0;
   find<HTMLElement>("#remove-line").hidden = !line;
+  const { proposal } = revision;
+  const proposed = proposal?.lines.find((one) => keyOf(one) === key);
+  find<HTMLElement>("#line-origin").hidden = !proposed;
+  const origin = find<HTMLElement>("#line-origin div");
+  origin.replaceChildren();
+  if (proposal && proposed) {
+    origin.append(explainLine(proposal, proposed));
+    if (proposed.amounts.join() !== line?.amounts.join())
+      origin.append(
+        phrase("p", "proposal.line_changed", {
+          amount: money(lineTotal(proposed, proposal.currency), proposal.currency),
+        }),
+      );
+  }
   showMethod();
   render();
   lineForm.hidden = false;
@@ -630,6 +690,8 @@ onForget(() => {
     "#line-sums",
     "#line-months",
     "#line-due",
+    "#line-origin div",
+    "#budget-origin div",
   ])
     find<HTMLElement>(selector).replaceChildren();
   for (const name of ["first_month", "copy_of"]) field(startForm, name).replaceChildren();

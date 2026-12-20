@@ -1,0 +1,3674 @@
+{
+ "today": "2026-01-15",
+ "first": "2026-04",
+ "rate": "0.95",
+ "repeats": [
+  {
+   "party": "Landlord",
+   "category": "Rent",
+   "interval": 1,
+   "due": "2025-12-01",
+   "amount": "1900"
+  },
+  {
+   "party": "Insurer",
+   "category": "Insurance",
+   "interval": 12,
+   "due": "2025-03-06",
+   "amount": "850.25"
+  }
+ ],
+ "history": [
+  {
+   "date": "2024-01-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "79.68",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-22",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "22.91",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-04",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "102.79",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-05",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "74.91",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-20",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "24.50",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-12",
+   "kind": "expense",
+   "category": "Market",
+   "amount": "25.78",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "30.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "27.58",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-01-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-02-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-02-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-02-04",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "86.04",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-02-15",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "26.44",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-02-09",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "29.86",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-02-19",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "84.55",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-02-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "31.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-02-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "14.84",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-02-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-05",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "51.57",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-22",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "117.79",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-20",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "25.13",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-20",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "110.93",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-14",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "23.12",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-09",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "22.63",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "32.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "55.60",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-03-06",
+   "kind": "expense",
+   "category": "Insurance",
+   "amount": "842.50",
+   "account": "giro",
+   "party": "Insurer",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-11",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "83.67",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "103.58",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-05",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "108.53",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-11",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "106.79",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-12",
+   "kind": "expense",
+   "category": "Market",
+   "amount": "12.40",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "33.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "18.44",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-04-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-20",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "119.67",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-08",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "76.01",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-05",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "104.74",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-24",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "25.28",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-20",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "24.76",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-21",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "48.74",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "34.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "50.66",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-05-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-19",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "85.05",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-26",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "66.46",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-16",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "110.93",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-16",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "74.24",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-11",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "55.70",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-27",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "44.45",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "35.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "67.26",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-06-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-04",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "109.11",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-11",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "101.04",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-17",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "71.27",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-25",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "88.53",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-12",
+   "kind": "expense",
+   "category": "Market",
+   "amount": "16.79",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "36.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "59.88",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-07-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-08-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-08-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-08-05",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "98.87",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-08-15",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "42.02",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-08-26",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "71.04",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-08-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "95.11",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-08-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "37.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-08-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "44.54",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-08-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-09-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-09-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-09-23",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "27.71",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-09-26",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "106.43",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-09-20",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "66.40",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-09-12",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "128.91",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-09-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "38.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-09-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "38.68",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-09-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-17",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "110.01",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-27",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "89.74",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-04",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "30.33",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-10",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "92.67",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-24",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "123.81",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-04",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "24.94",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-12",
+   "kind": "expense",
+   "category": "Market",
+   "amount": "17.68",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "39.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "63.01",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-10-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-23",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "88.01",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-11",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "132.41",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-14",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "124.55",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-13",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "18.69",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-16",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "73.23",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-07",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "115.09",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "40.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "19.59",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-11-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-03",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "50.75",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-26",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "62.09",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "135.97",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-09",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "80.19",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-14",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "96.34",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "600.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "16.60",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "3.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2024-12-31",
+   "kind": "income",
+   "category": "Interest",
+   "amount": "12.35",
+   "account": "savings",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-16",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "80.80",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-19",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "60.52",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "85.53",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-19",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "60.61",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-12",
+   "kind": "expense",
+   "category": "Market",
+   "amount": "22.01",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "30.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "39.39",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-01-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-14",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "52.80",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "28.59",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-07",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "39.78",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-09",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "122.89",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-09",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "16.97",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-17",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "111.52",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "31.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "24.93",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-02-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-11",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "15.67",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "83.64",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-19",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "75.49",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-21",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "107.78",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-12",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "35.56",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "32.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "66.56",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-03-06",
+   "kind": "expense",
+   "category": "Insurance",
+   "amount": "842.50",
+   "account": "giro",
+   "party": "Insurer",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-21",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "122.30",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-23",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "136.20",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-03",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "89.81",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-26",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "126.50",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-27",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "106.63",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-14",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "80.21",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-12",
+   "kind": "expense",
+   "category": "Market",
+   "amount": "21.34",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "33.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "42.28",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-04-20",
+   "kind": "expense",
+   "category": "Insurance",
+   "amount": "90.00",
+   "account": "giro",
+   "party": "Other insurer",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-17",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "118.92",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-14",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "25.19",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-08",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "26.03",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-08",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "87.19",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "34.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "23.29",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-05-14",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "120.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-06-02",
+   "kind": "refund",
+   "category": "Food",
+   "amount": "45.55",
+   "account": "giro",
+   "party": "",
+   "refunds": 180
+  },
+  {
+   "date": "2025-06-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-06-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-06-12",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "113.42",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-06-03",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "31.77",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-06-02",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "107.86",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-06-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "102.91",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-06-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "35.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-06-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "18.31",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-06-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-21",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "19.17",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-04",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "49.07",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-21",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "76.64",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "118.94",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-10",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "71.91",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-12",
+   "kind": "expense",
+   "category": "Market",
+   "amount": "29.66",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "36.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "39.83",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-07-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-05",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "33.89",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-17",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "91.34",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-17",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "94.27",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-11",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "29.07",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-06",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "31.74",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "37.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "71.41",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-08-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-25",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "58.37",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-17",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "128.38",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-07",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "99.59",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-02",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "48.62",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-18",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "74.26",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "38.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "22.00",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-09-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-19",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "19.43",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-26",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "101.52",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-11",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "120.33",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-04",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "129.06",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-10",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "99.93",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-13",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "42.36",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-12",
+   "kind": "expense",
+   "category": "Market",
+   "amount": "19.56",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "39.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "73.23",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-10-11",
+   "kind": "expense",
+   "category": "Furniture",
+   "amount": "3400.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-11",
+   "kind": "refund",
+   "category": "Furniture",
+   "amount": "150.00",
+   "account": "giro",
+   "party": "",
+   "refunds": 234
+  },
+  {
+   "date": "2025-11-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-19",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "103.73",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-26",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "97.36",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-12",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "119.27",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-09",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "115.47",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "40.00",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "76.47",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-11-15",
+   "kind": "expense",
+   "category": "Furniture",
+   "amount": "49.90",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-25",
+   "kind": "income",
+   "category": "Wages",
+   "amount": "6850.00",
+   "account": "giro",
+   "party": "Employer",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-27",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "54.22",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-28",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "80.64",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-25",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "52.14",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-08",
+   "kind": "expense",
+   "category": "Food",
+   "amount": "99.80",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-18",
+   "kind": "expense",
+   "category": "Presents",
+   "amount": "607.77",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "50.36",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-09",
+   "kind": "expense",
+   "category": "Phone",
+   "amount": "4.10",
+   "account": "giro",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2025-12-31",
+   "kind": "income",
+   "category": "Interest",
+   "amount": "12.35",
+   "account": "savings",
+   "party": "",
+   "refunds": null
+  },
+  {
+   "date": "2026-01-01",
+   "kind": "expense",
+   "category": "Rent",
+   "amount": "1850.00",
+   "account": "giro",
+   "party": "Landlord",
+   "refunds": null
+  },
+  {
+   "date": "2026-01-04",
+   "kind": "expense",
+   "category": "Holidays",
+   "amount": "3.33",
+   "account": "euro",
+   "party": "",
+   "refunds": null
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "nothing",
+   "from": "2026-01",
+   "gap": "",
+   "left_out": false,
+   "season": [],
+   "months": [],
+   "lines": {},
+   "one_offs": []
+  },
+  {
+   "name": "three months",
+   "from": "2025-10",
+   "gap": "",
+   "left_out": false,
+   "season": [],
+   "months": [
+    "2025-10",
+    "2025-11",
+    "2025-12"
+   ],
+   "lines": {
+    "Food": {
+     "amounts": [
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00"
+     ],
+     "rest": "1254.82",
+     "average": "418.27",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Furniture": {
+     "amounts": [
+      "1100.00",
+      "1100.00",
+      "1100.00",
+      "1100.00",
+      "1100.00",
+      "1100.00",
+      "1100.00",
+      "1100.00",
+      "1100.00",
+      "1100.00",
+      "1100.00",
+      "1100.00"
+     ],
+     "rest": "3299.90",
+     "average": "1099.97",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Holidays": {
+     "amounts": [
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00"
+     ],
+     "rest": "190.06",
+     "average": "63.35",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Insurance": {
+     "amounts": [
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "850.25"
+     ],
+     "rest": "0.00",
+     "average": "0.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Phone": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00"
+     ],
+     "rest": "12.30",
+     "average": "4.10",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Presents": {
+     "amounts": [
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00"
+     ],
+     "rest": "686.77",
+     "average": "228.92",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Rent": {
+     "amounts": [
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00"
+     ],
+     "rest": "0.00",
+     "average": "0.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Wages": {
+     "amounts": [
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00"
+     ],
+     "rest": "20550.00",
+     "average": "6850.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    }
+   },
+   "one_offs": [
+    {
+     "transaction": 234,
+     "amount": "3250.00",
+     "left_out": false
+    },
+    {
+     "transaction": 252,
+     "amount": "607.77",
+     "left_out": false
+    }
+   ]
+  },
+  {
+   "name": "three months without the sofa",
+   "from": "2025-10",
+   "gap": "",
+   "left_out": true,
+   "season": [],
+   "months": [
+    "2025-10",
+    "2025-11",
+    "2025-12"
+   ],
+   "lines": {
+    "Food": {
+     "amounts": [
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00",
+      "420.00"
+     ],
+     "rest": "1254.82",
+     "average": "418.27",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Furniture": {
+     "amounts": [
+      "20.00",
+      "20.00",
+      "20.00",
+      "20.00",
+      "20.00",
+      "20.00",
+      "20.00",
+      "20.00",
+      "20.00",
+      "20.00",
+      "20.00",
+      "20.00"
+     ],
+     "rest": "49.90",
+     "average": "16.63",
+     "left_out": "3250.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Holidays": {
+     "amounts": [
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00",
+      "60.00"
+     ],
+     "rest": "190.06",
+     "average": "63.35",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Insurance": {
+     "amounts": [
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "0.00",
+      "850.25"
+     ],
+     "rest": "0.00",
+     "average": "0.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Phone": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00"
+     ],
+     "rest": "12.30",
+     "average": "4.10",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Presents": {
+     "amounts": [
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00",
+      "230.00"
+     ],
+     "rest": "686.77",
+     "average": "228.92",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Rent": {
+     "amounts": [
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00"
+     ],
+     "rest": "0.00",
+     "average": "0.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Wages": {
+     "amounts": [
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00"
+     ],
+     "rest": "20550.00",
+     "average": "6850.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    }
+   },
+   "one_offs": [
+    {
+     "transaction": 234,
+     "amount": "3250.00",
+     "left_out": true
+    },
+    {
+     "transaction": 252,
+     "amount": "607.77",
+     "left_out": false
+    }
+   ]
+  },
+  {
+   "name": "twelve months",
+   "from": "2025-01",
+   "gap": "",
+   "left_out": true,
+   "season": [
+    "Presents"
+   ],
+   "months": [
+    "2025-01",
+    "2025-02",
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-06",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12"
+   ],
+   "lines": {
+    "Food": {
+     "amounts": [
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00"
+     ],
+     "rest": "4680.63",
+     "average": "390.05",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Furniture": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00"
+     ],
+     "rest": "49.90",
+     "average": "4.16",
+     "left_out": "3250.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Holidays": {
+     "amounts": [
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00"
+     ],
+     "rest": "520.66",
+     "average": "43.39",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Insurance": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "860.25"
+     ],
+     "rest": "90.00",
+     "average": "7.50",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Phone": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00"
+     ],
+     "rest": "49.20",
+     "average": "4.10",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Presents": {
+     "amounts": [
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00"
+     ],
+     "rest": "992.77",
+     "average": "82.73",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Rent": {
+     "amounts": [
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00"
+     ],
+     "rest": "0.00",
+     "average": "0.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Wages": {
+     "amounts": [
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00"
+     ],
+     "rest": "82200.00",
+     "average": "6850.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    }
+   },
+   "one_offs": [
+    {
+     "transaction": 234,
+     "amount": "3250.00",
+     "left_out": true
+    },
+    {
+     "transaction": 252,
+     "amount": "607.77",
+     "left_out": false
+    }
+   ]
+  },
+  {
+   "name": "two years",
+   "from": "2024-01",
+   "gap": "",
+   "left_out": false,
+   "season": [],
+   "months": [
+    "2024-01",
+    "2024-02",
+    "2024-03",
+    "2024-04",
+    "2024-05",
+    "2024-06",
+    "2024-07",
+    "2024-08",
+    "2024-09",
+    "2024-10",
+    "2024-11",
+    "2024-12",
+    "2025-01",
+    "2025-02",
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-06",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12"
+   ],
+   "lines": {
+    "Food": {
+     "amounts": [
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00"
+     ],
+     "rest": "9329.99",
+     "average": "388.75",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Furniture": {
+     "amounts": [
+      "140.00",
+      "140.00",
+      "140.00",
+      "140.00",
+      "140.00",
+      "140.00",
+      "140.00",
+      "140.00",
+      "140.00",
+      "140.00",
+      "140.00",
+      "140.00"
+     ],
+     "rest": "3299.90",
+     "average": "137.50",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Holidays": {
+     "amounts": [
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00"
+     ],
+     "rest": "973.52",
+     "average": "40.56",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": [
+      "452.86",
+      "520.66"
+     ]
+    },
+    "Insurance": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "860.25"
+     ],
+     "rest": "90.00",
+     "average": "3.75",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": [
+      "842.50",
+      "932.50"
+     ]
+    },
+    "Phone": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00"
+     ],
+     "rest": "96.00",
+     "average": "4.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Presents": {
+     "amounts": [
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00"
+     ],
+     "rest": "1977.77",
+     "average": "82.41",
+     "left_out": "0.00",
+     "season": true,
+     "seasonal": false,
+     "trend": null
+    },
+    "Rent": {
+     "amounts": [
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00"
+     ],
+     "rest": "0.00",
+     "average": "0.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Wages": {
+     "amounts": [
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00"
+     ],
+     "rest": "164400.00",
+     "average": "6850.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    }
+   },
+   "one_offs": [
+    {
+     "transaction": 234,
+     "amount": "3250.00",
+     "left_out": false
+    },
+    {
+     "transaction": 252,
+     "amount": "607.77",
+     "left_out": false
+    },
+    {
+     "transaction": 122,
+     "amount": "600.00",
+     "left_out": false
+    }
+   ]
+  },
+  {
+   "name": "two years with a season",
+   "from": "2024-01",
+   "gap": "",
+   "left_out": true,
+   "season": [
+    "Presents",
+    "Food"
+   ],
+   "months": [
+    "2024-01",
+    "2024-02",
+    "2024-03",
+    "2024-04",
+    "2024-05",
+    "2024-06",
+    "2024-07",
+    "2024-08",
+    "2024-09",
+    "2024-10",
+    "2024-11",
+    "2024-12",
+    "2025-01",
+    "2025-02",
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-06",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12"
+   ],
+   "lines": {
+    "Food": {
+     "amounts": [
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00"
+     ],
+     "rest": "9329.99",
+     "average": "388.75",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Furniture": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00"
+     ],
+     "rest": "49.90",
+     "average": "2.08",
+     "left_out": "3250.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Holidays": {
+     "amounts": [
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00"
+     ],
+     "rest": "973.52",
+     "average": "40.56",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": [
+      "452.86",
+      "520.66"
+     ]
+    },
+    "Insurance": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "860.25"
+     ],
+     "rest": "90.00",
+     "average": "3.75",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": [
+      "842.50",
+      "932.50"
+     ]
+    },
+    "Phone": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00"
+     ],
+     "rest": "96.00",
+     "average": "4.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Presents": {
+     "amounts": [
+      "30.00",
+      "30.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "600.00",
+      "30.00",
+      "30.00",
+      "30.00"
+     ],
+     "rest": "1977.77",
+     "average": "82.41",
+     "left_out": "0.00",
+     "season": true,
+     "seasonal": true,
+     "trend": null
+    },
+    "Rent": {
+     "amounts": [
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00"
+     ],
+     "rest": "0.00",
+     "average": "0.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Wages": {
+     "amounts": [
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00"
+     ],
+     "rest": "164400.00",
+     "average": "6850.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    }
+   },
+   "one_offs": [
+    {
+     "transaction": 234,
+     "amount": "3250.00",
+     "left_out": true
+    },
+    {
+     "transaction": 252,
+     "amount": "607.77",
+     "left_out": false
+    },
+    {
+     "transaction": 122,
+     "amount": "600.00",
+     "left_out": false
+    }
+   ]
+  },
+  {
+   "name": "a month is missing",
+   "from": "2024-01",
+   "gap": "2025-06",
+   "left_out": true,
+   "season": [
+    "Presents"
+   ],
+   "months": [
+    "2024-01",
+    "2024-02",
+    "2024-03",
+    "2024-04",
+    "2024-05",
+    "2024-06",
+    "2024-07",
+    "2024-08",
+    "2024-09",
+    "2024-10",
+    "2024-11",
+    "2024-12",
+    "2025-01",
+    "2025-02",
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12"
+   ],
+   "lines": {
+    "Food": {
+     "amounts": [
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00",
+      "390.00"
+     ],
+     "rest": "9019.58",
+     "average": "392.16",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Furniture": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00"
+     ],
+     "rest": "49.90",
+     "average": "2.17",
+     "left_out": "3250.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Holidays": {
+     "amounts": [
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00",
+      "40.00"
+     ],
+     "rest": "956.13",
+     "average": "41.57",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Insurance": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "860.25"
+     ],
+     "rest": "90.00",
+     "average": "3.91",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Phone": {
+     "amounts": [
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00",
+      "10.00"
+     ],
+     "rest": "91.90",
+     "average": "4.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Presents": {
+     "amounts": [
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00",
+      "80.00"
+     ],
+     "rest": "1942.77",
+     "average": "84.47",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Rent": {
+     "amounts": [
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00",
+      "1900.00"
+     ],
+     "rest": "0.00",
+     "average": "0.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    },
+    "Wages": {
+     "amounts": [
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00",
+      "6850.00"
+     ],
+     "rest": "157550.00",
+     "average": "6850.00",
+     "left_out": "0.00",
+     "season": false,
+     "seasonal": false,
+     "trend": null
+    }
+   },
+   "one_offs": [
+    {
+     "transaction": 234,
+     "amount": "3250.00",
+     "left_out": true
+    },
+    {
+     "transaction": 252,
+     "amount": "607.77",
+     "left_out": false
+    },
+    {
+     "transaction": 122,
+     "amount": "600.00",
+     "left_out": false
+    }
+   ]
+  }
+ ]
+}

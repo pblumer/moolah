@@ -123,6 +123,9 @@ type Revision struct {
 	Scale           int
 	Lines           []Line
 	Totals          Totals
+	// Proposal is what a draft was started with, or nil. It does not change with
+	// the lines.
+	Proposal *Proposal
 }
 
 // Store persists budgets. Every change adds an audit event in the same
@@ -135,8 +138,9 @@ type Store interface {
 	BudgetRevision(ctx context.Context, scope space.Scope, id string) (Revision, error)
 	// StartBudget adds a draft and, for a new period, the budget. It returns
 	// ErrDraft, ErrOverlap, or ErrCurrency if the budget has another one than
-	// the lines.
-	StartBudget(ctx context.Context, scope space.Scope, op ledger.Operation, r Revision) (id string, err error)
+	// the lines. The draft in replaces, if any, is deleted at the same time; it
+	// must be one of the same period.
+	StartBudget(ctx context.Context, scope space.Scope, op ledger.Operation, r Revision, replaces Version) (id string, err error)
 	// SaveBudget replaces all lines of a draft. Like DiscardBudget and
 	// AdoptBudget, it returns ErrState unless it is a draft, and
 	// ledger.ErrConflict for an old version.
@@ -152,6 +156,9 @@ type Store interface {
 type Ledger interface {
 	Accounts(ctx context.Context, scope space.Scope) ([]ledger.Account, error)
 	MonthIn(ctx context.Context, scope space.Scope, month, currency string) (ledger.Month, error)
+	History(ctx context.Context, scope space.Scope, from, to ledger.Date, currency string) ([]ledger.HistoryPart, error)
+	Records(ctx context.Context, scope space.Scope) (map[string]ledger.Records, error)
+	Converted(ctx context.Context, scope space.Scope, a money.Amount, day ledger.Date, currency string) (money.Amount, bool, error)
 }
 
 // Spaces knows the currency of a space.
@@ -161,15 +168,16 @@ type Spaces interface {
 
 // Service implements the use cases.
 type Service struct {
-	store  Store
-	ledger Ledger
-	spaces Spaces
-	now    func() time.Time
+	store     Store
+	ledger    Ledger
+	spaces    Spaces
+	recurring Recurring
+	now       func() time.Time
 }
 
 // NewService returns a service on a store.
-func NewService(store Store, accounts Ledger, spaces Spaces) *Service {
-	return &Service{store, accounts, spaces, time.Now}
+func NewService(store Store, accounts Ledger, spaces Spaces, payments Recurring) *Service {
+	return &Service{store, accounts, spaces, payments, time.Now}
 }
 
 // Budgets returns all budgets with their revisions.
@@ -277,7 +285,7 @@ func (s *Service) Start(ctx context.Context, scope space.Scope, operation, first
 			return Revision{}, ErrCurrency
 		}
 	}
-	id, err := s.store.StartBudget(ctx, scope, op, r)
+	id, err := s.store.StartBudget(ctx, scope, op, r, Version{})
 	if err != nil {
 		return Revision{}, err
 	}

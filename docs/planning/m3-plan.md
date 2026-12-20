@@ -71,6 +71,18 @@ Limits: payments without a counterparty or category are not looked at. Neither a
 
 Acceptance: expected proposals calculated separately for 0, 3, 12 and 24 months; the same input gives the same result; no season below 24 months; missing months are never counted as zero.
 
+Done: `internal/budget/propose.go`, page in `web/src/proposal.ts`. `TestProposals` compares seven invented histories (0, 3, 12 and 24 months, with and without a season, and with a missing month) with values that `testdata/proposal.py` calculated separately. The other tests whose names contain `Propos`, `TestSeasonal` and `proposeBudget` in the browser test check the rest. A draft keeps its proposal, also after it was adopted or changed by hand.
+
+Details that ADR-0013 left open:
+
+- The amount of a recurring payment is the last one that was paid, unless a person decided about the payment after it. Then the confirmed amount counts, because the person saw the payments.
+- Average amounts are rounded to ten units, but never to nothing. So a category with 4 francs a month gets 10.
+- A one-off expense is suggested if it is at least a tenth of what is spent in an average month, and at least three times the average month of everything else in its line. All count until a person leaves them out.
+- Without a choice, 12 months are used if only those are complete, so that no season counts twice. Else all complete ones of the last 24.
+- If a main category has own payments, it gets the line, and its subcategories are part of it.
+
+Limits: large one-off income is not suggested for leaving out. A statement without a period (some CSV files) often leaves its first and last month incomplete; the person can choose them. An account that was opened with a balance of zero has no record of that day. Payments of an ended contract still are in the average. Real statements were not tried.
+
 ### M3.6 - Export
 
 - Transactions with categories and tags, and a budget with actual values, as CSV for one space.

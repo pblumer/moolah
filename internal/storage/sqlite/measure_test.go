@@ -13,9 +13,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/recurring"
+	"github.com/pblumer/moolah/internal/space"
 )
 
 // TestMeasure fills one space with 100,000 entries and measures what the pages
@@ -190,6 +192,14 @@ func TestMeasure(t *testing.T) {
 			_, err := recurring.NewService(s, b.Service).Overview(t.Context(), b.scope, "2025-12-31")
 			return err
 		}},
+		{"budget proposal", func() error {
+			proposal, err := budget.NewService(s, b.Service, space.NewService(s), recurring.NewService(s, b.Service)).Propose(t.Context(), b.scope,
+				budget.Settings{Today: "2025-12-31", First: "2026-01"})
+			if err == nil && (len(proposal.Settings.Months) != 24 || len(proposal.Lines) == 0) {
+				err = fmt.Errorf("%d months, %d lines", len(proposal.Settings.Months), len(proposal.Lines))
+			}
+			return err
+		}},
 		{"worth history", func() error { _, err := b.WorthHistory(t.Context(), b.scope, "2025-12-31", 6); return err }},
 	} {
 		var times []time.Duration
@@ -202,6 +212,10 @@ func TestMeasure(t *testing.T) {
 		}
 		slices.Sort(times)
 		t.Logf("%-26s %4d ms (slowest %d ms)", c.name, times[2].Milliseconds(), times[4].Milliseconds())
+		limit := limit
+		if c.name == "budget proposal" { // the target of the M3 plan
+			limit = 5 * time.Second
+		}
 		if times[2] > limit {
 			t.Errorf("%s takes %v, more than %v", c.name, times[2], limit)
 		}

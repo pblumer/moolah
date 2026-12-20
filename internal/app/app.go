@@ -234,7 +234,8 @@ func (a *App) publish(i *instance.Instance) *identity.Service {
 	s := identity.NewService(i.Store())
 	spaces := space.NewService(i.Store())
 	accounts := ledger.NewService(i.Store(), spaces)
-	a.open.Store(&opened{i, s, spaces, accounts, budget.NewService(i.Store(), accounts, spaces), recurring.NewService(i.Store(), accounts)})
+	payments := recurring.NewService(i.Store(), accounts)
+	a.open.Store(&opened{i, s, spaces, accounts, budget.NewService(i.Store(), accounts, spaces, payments), payments})
 	return s
 }
 

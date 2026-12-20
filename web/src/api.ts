@@ -417,6 +417,63 @@ export interface BudgetRevision extends BudgetAbout {
   currency: string;
   lines: (BudgetLine & BudgetYear)[];
   totals: Record<"income" | "expenses" | "sent" | "received" | "left", BudgetYear>;
+  /** What the draft was started with; changes by hand do not change it. */
+  proposal?: BudgetProposal;
+}
+
+/** What a person can choose for a proposal. The server fills in empty lists. */
+export interface ProposalSettings {
+  today: string;
+  first_month: string;
+  accounts: string[];
+  /** 12 or 24 months until the last complete one; 0 lets the server choose. */
+  span: number;
+  months: string[];
+  /** Transactions */
+  left_out: string[];
+  /** Categories */
+  season: string[];
+}
+
+export interface ProposedLine extends BudgetLine {
+  /** Of the used months, without recurring payments and what is left out. */
+  rest: string;
+  average: string;
+  monthly: string;
+  left_out: string;
+  recurring: {
+    id: string;
+    counterparty: string;
+    interval: number;
+    amount: string;
+    times: number;
+    paid?: string;
+  }[];
+  /** Both years have the same pattern. */
+  season: boolean;
+  /** The pattern is used. */
+  seasonal: boolean;
+  trend?: { before: string; recent: string };
+}
+
+/** Calculated from the history, with the reasons for everything. */
+export interface BudgetProposal {
+  settings: ProposalSettings;
+  currency: string;
+  accounts: { id: string; regular: boolean; used: boolean }[];
+  months: { month: string; complete: boolean; recorded: boolean; used: boolean; missing: string[] }[];
+  lines: ProposedLine[];
+  one_offs: {
+    transaction_id: string;
+    date: string;
+    counterparty: string;
+    category_id: string;
+    amount: string;
+    left_out: boolean;
+  }[];
+  undecided_recurring: number;
+  skipped: { reason: "uncategorized" | "closed" | "negative"; category_id: string; amount: string }[];
+  unconverted: { currency: string; count: number }[];
 }
 
 export interface ComparisonValues {
@@ -680,6 +737,24 @@ export const api = {
   /** Copies another revision, if it is not empty. */
   startBudget: (space: string, operation: string, first_month: string, copy_of: string) =>
     call("POST", `spaces/${space}/budgets`, { operation, first_month, copy_of }) as Promise<BudgetRevision>,
+  propose: (space: string, settings: ProposalSettings) =>
+    call("POST", `spaces/${space}/budget-proposal`, settings) as Promise<
+      BudgetProposal & { fingerprint: string }
+    >,
+  /** A draft of the same period is only replaced if it is given. */
+  startProposed: (
+    space: string,
+    operation: string,
+    settings: ProposalSettings,
+    fingerprint: string,
+    replaces?: BudgetAbout,
+  ) =>
+    call("POST", `spaces/${space}/budget-proposal/draft`, {
+      operation,
+      settings,
+      fingerprint,
+      ...(replaces && { replaces: { id: replaces.id, version: replaces.version } }),
+    }) as Promise<BudgetRevision>,
   saveBudget: (space: string, { id, version }: BudgetAbout, lines: BudgetLine[]) =>
     call("PUT", `spaces/${space}/budgets/${id}`, { version, lines }) as Promise<BudgetRevision>,
   discardBudget: (space: string, { id, version }: BudgetAbout) =>
