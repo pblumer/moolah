@@ -146,6 +146,20 @@ func TestMeasure(t *testing.T) {
 	}
 	t.Logf("%d entries in %v", n, time.Since(start).Round(time.Second))
 
+	// A budget for the last year, with a line for every category that was used.
+	budgets := budget.NewService(s, b.Service, space.NewService(s), recurring.NewService(s, b.Service))
+	planned, err := budgets.Start(t.Context(), b.scope, uuid.New().String(), "2025-01", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []budget.LineInput
+	for _, id := range spent {
+		lines = append(lines, each(id, "1000"))
+	}
+	if planned, err = budgets.Save(t.Context(), b.scope, planned.ID, planned.Version, lines); err != nil {
+		t.Fatal(err)
+	}
+
 	search := func(q ledger.Query) func() error {
 		return func() error {
 			_, _, err := b.Search(t.Context(), b.scope, q, nil)
@@ -196,15 +210,25 @@ func TestMeasure(t *testing.T) {
 			return err
 		}},
 		{"budget proposal", func() error {
-			proposal, err := budget.NewService(s, b.Service, space.NewService(s), recurring.NewService(s, b.Service)).Propose(t.Context(), b.scope,
+			proposal, err := budgets.Propose(t.Context(), b.scope,
 				budget.Settings{Today: "2025-12-31", First: "2026-01"})
 			if err == nil && (len(proposal.Settings.Months) != 24 || len(proposal.Lines) == 0) {
 				err = fmt.Errorf("%d months, %d lines", len(proposal.Settings.Months), len(proposal.Lines))
 			}
 			return err
 		}},
+		{"budget comparison of a year", func() error {
+			c, err := budgets.Compare(t.Context(), b.scope, planned.ID, "2025-12")
+			if err == nil && (len(c.Rows) != len(spent) || len(c.Missing) != 0 || slices.ContainsFunc(c.Rows, func(r budget.Row) bool { return r.ToDate.Actual.Sign() <= 0 })) {
+				err = fmt.Errorf("%d rows, %d currencies missing", len(c.Rows), len(c.Missing))
+			}
+			return err
+		}},
+		{"export of a budget", func() error {
+			_, err := export.NewService(s, b.Service, budgets).Budget(t.Context(), b.scope, planned.ID)
+			return err
+		}},
 		{"export of everything", func() error {
-			budgets := budget.NewService(s, b.Service, space.NewService(s), recurring.NewService(s, b.Service))
 			content, err := export.NewService(s, b.Service, budgets).Transactions(t.Context(), b.scope, "", "")
 			if err == nil && bytes.Count(content, []byte("\r\n")) < n*8/10 { // the others are corrected
 				err = errors.New("too few rows")
@@ -222,11 +246,13 @@ func TestMeasure(t *testing.T) {
 			times = append(times, time.Since(start))
 		}
 		slices.Sort(times)
-		t.Logf("%-26s %4d ms (slowest %d ms)", c.name, times[2].Milliseconds(), times[4].Milliseconds())
+		t.Logf("%-28s %4d ms (slowest %d ms)", c.name, times[2].Milliseconds(), times[4].Milliseconds())
 		limit := limit
 		switch c.name {
 		case "budget proposal": // the target of the M3 plan
 			limit = 5 * time.Second
+		case "budget comparison of a year", "export of a budget": // so is this
+			limit = time.Second
 		case "export of everything": // well within the time for an answer
 			limit = 10 * time.Second
 		}

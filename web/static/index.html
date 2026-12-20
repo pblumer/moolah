@@ -654,7 +654,7 @@
 <ul id="proposal-lines" class="list rows sided"></ul>
 </section>
 <form id="start-proposed" data-prepare>
-<p class="hint" data-i18n="proposal.start_hint">You can change the draft afterwards. It counts only when it is adopted.</p>
+<p class="hint" data-i18n="proposal.start_hint">You can change the draft afterwards. It counts only when it is adopted. Check two things in it: contracts that have ended and large one-off income are still part of the averages.</p>
 <p><button type="submit" data-i18n="proposal.start">Make a draft</button></p>
 <div id="confirm-replace" hidden>
 <p id="replace-question" class="notice"></p>
@@ -876,9 +876,9 @@
 <p><button type="submit" data-i18n="export.save">Save the file</button></p>
 </form>
 <details id="export-format"><summary data-i18n="export.format">About the format</summary>
-<p data-i18n="export.format_columns">CSV with semicolons, UTF-8, English column titles, days such as 2026-12-31 and a decimal point. It is the same in every language.</p>
+<p data-i18n="export.format_columns">CSV with semicolons, UTF-8, English column titles, days such as 2026-12-31 and a decimal point. It is the same in every language. If everything ends up in one column, import the file in the spreadsheet and choose the semicolon as separator and the point for decimals.</p>
 <p data-i18n="export.format_rows">A transaction has one row for each category. A transfer has one row for each of its two accounts. So the amounts of an account add up to its balance. Converted amounts are empty if there is no exchange rate.</p>
-<p data-i18n="export.format_text">An apostrophe in front of =, +, - or @ in a text keeps the spreadsheet from running it as a formula.</p>
+<p data-i18n="export.format_text">An apostrophe in front of =, +, - or @ in a text keeps the spreadsheet from running it as a formula. Harmless texts such as +41 44 get one, too.</p>
 </details>
 </div>
 </section>
