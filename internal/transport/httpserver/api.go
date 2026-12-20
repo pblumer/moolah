@@ -55,6 +55,7 @@ type caller struct {
 	recurring *recurring.Service
 	exports   *export.Service
 	forecasts *forecast.Service
+	transfers *recurring.Transfers
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
@@ -141,6 +142,12 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/recurring", space.Post, a.addRecurring)
 	a.space("PUT /api/v1/spaces/{space}/recurring/{recurring}", space.Post, a.changeRecurring)
 	a.space("POST /api/v1/spaces/{space}/recurring/{recurring}/deletion", space.Post, a.deleteRecurring)
+	a.space("GET /api/v1/spaces/{space}/transfers", space.View, a.getTransfers)
+	a.space("POST /api/v1/spaces/{space}/transfers", space.Post, a.addTransfer)
+	a.space("PUT /api/v1/spaces/{space}/transfers/{transfer}", space.Post, a.changeTransfer)
+	a.space("POST /api/v1/spaces/{space}/transfers/{transfer}/deletion", space.Post, a.deleteTransfer)
+	a.space("PUT /api/v1/spaces/{space}/accounts/{account}/limit", space.Post, a.setLimit)
+	a.space("POST /api/v1/spaces/{space}/balances", space.View, a.balances)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -204,7 +211,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts()}, err
+	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts(), a.app.Transfers()}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -503,6 +510,12 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusNotFound, "recurring_not_found")
 	case errors.Is(err, recurring.ErrInvalid):
 		fail(w, http.StatusUnprocessableEntity, "recurring_invalid")
+	case errors.Is(err, recurring.ErrTransferNotFound):
+		fail(w, http.StatusNotFound, "transfer_not_found")
+	case errors.Is(err, recurring.ErrTransferInvalid):
+		fail(w, http.StatusUnprocessableEntity, "transfer_invalid")
+	case errors.Is(err, forecast.ErrLimit):
+		fail(w, http.StatusUnprocessableEntity, "limit_invalid")
 	case errors.As(err, &version):
 		failWith(w, http.StatusUnprocessableEntity, "file_version", map[string]any{"version": version.Name})
 	case errors.Is(err, pdftext.ErrPassword):

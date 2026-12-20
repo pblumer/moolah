@@ -135,6 +135,12 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/budget-proposal":                      `{"today":"2026-03-15","first_month":"{free}"}`,
 	"POST /api/v1/spaces/{space}/budget-proposal/draft":                `{"operation":"{operation}","fingerprint":"{fingerprint}","settings":{proposed}}`,
 	"POST /api/v1/spaces/{space}/forecast":                             `{"today":"2026-03-15","first_month":"2026-01","complete":["2026-02"]}`,
+	"POST /api/v1/spaces/{space}/balances":                             `{"today":"2026-03-15","first_month":"2026-01"}`,
+	"GET /api/v1/spaces/{space}/transfers":                             "",
+	"POST /api/v1/spaces/{space}/transfers":                            `{"operation":"{operation}",` + saving,
+	"PUT /api/v1/spaces/{space}/transfers/{transfer}":                  `{"version":1,` + saving,
+	"POST /api/v1/spaces/{space}/transfers/{transfer}/deletion":        `{"version":1}`,
+	"PUT /api/v1/spaces/{space}/accounts/{account}/limit":              `{"version":0,"amount":"100"}`,
 	"GET /api/v1/spaces/{space}/budgets/{budget}":                      "",
 	"PUT /api/v1/spaces/{space}/budgets/{budget}":                      `{"version":2,"lines":[{"category_id":"{category}","amounts":` + amounts + `}]}`,
 	"POST /api/v1/spaces/{space}/budgets/{budget}/deletion":            `{"version":2}`,
@@ -157,6 +163,8 @@ const spending = `"kind":"expense","date":"2026-01-02","account_id":"{account}",
 	"parts":[{"category_id":"{category}","amount":"5.5"}],"refunds":""}`
 
 const rent = `"state":"confirmed","counterparty":"Landlord","category_id":"{category}","interval":1,"due":"2026-01-31","amount":"1500","currency":"CHF"}`
+
+const saving = `"state":"confirmed","from_id":"{account}","to_id":"{savings}","interval":1,"due":"2026-01-25","amount":"100","currency":"CHF"}`
 
 const amounts = `["1","2","3","4","5","6","7","8","9","10","11","12.05"]`
 
@@ -211,6 +219,16 @@ func (h household) fill(t *testing.T, who string) func(string) string {
 	for _, r := range all["confirmed"].([]any) {
 		if r := r.(map[string]any); r["category_id"] == category["id"] {
 			values = append(values, "{recurring}", r["id"].(string))
+		}
+	}
+	values = append(values, "{savings}", h.newAccount(t))
+	if status, got, _ := h.people["owner"].do("POST", path+"/transfers", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+saving)); status != 204 {
+		t.Fatal(got)
+	}
+	_, transfers, _ := h.people["owner"].do("GET", path+"/transfers", "")
+	for _, one := range transfers["confirmed"].([]any) {
+		if one := one.(map[string]any); one["from_id"] == values[1] {
+			values = append(values, "{transfer}", one["id"].(string))
 		}
 	}
 	values = append(values, "{transaction}", id, "{other}", other,
@@ -338,7 +356,8 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 	}
 	// The owner of both spaces cannot reach content through the wrong one.
 	for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
-		"{rate}": "rate_not_found", "{import}": "import_not_found", "{rule}": "rule_not_found", "{budget}": "budget_not_found", "{recurring}": "recurring_not_found"} {
+		"{rate}": "rate_not_found", "{import}": "import_not_found", "{rule}": "rule_not_found", "{budget}": "budget_not_found", "{recurring}": "recurring_not_found",
+		"{transfer}": "transfer_not_found"} {
 		if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions") && pattern != "POST /api/v1/spaces/{space}/imports") {
 			continue
 		}

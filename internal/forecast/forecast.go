@@ -97,6 +97,7 @@ type Ledger interface {
 	Accounts(ctx context.Context, scope space.Scope) ([]ledger.Account, error)
 	MonthIn(ctx context.Context, scope space.Scope, month, currency string) (ledger.Month, error)
 	Converted(ctx context.Context, scope space.Scope, a money.Amount, day ledger.Date, currency string) (money.Amount, bool, error)
+	ConvertedAll(ctx context.Context, scope space.Scope, amounts []money.Amount, day ledger.Date, currency string) ([]money.Amount, bool, error)
 }
 
 // Budgets knows the plans, and what is usual.
@@ -113,14 +114,16 @@ type Spaces interface {
 
 // Service implements the use cases.
 type Service struct {
-	ledger  Ledger
-	budgets Budgets
-	spaces  Spaces
+	ledger    Ledger
+	budgets   Budgets
+	spaces    Spaces
+	cash      Cash
+	transfers Transfers
 }
 
 // NewService returns a service that reads from others.
-func NewService(accounts Ledger, budgets Budgets, spaces Spaces) *Service {
-	return &Service{accounts, budgets, spaces}
+func NewService(accounts Ledger, budgets Budgets, spaces Spaces, cash Cash, transfers Transfers) *Service {
+	return &Service{accounts, budgets, spaces, cash, transfers}
 }
 
 // due is a recurring payment with the month in which it is due and the one in
@@ -131,6 +134,8 @@ type due struct {
 	month, settled int
 	paid           bool
 	value          money.Amount // of the payment
+	account        string       // that paid last, if known
+	original       money.Amount // in its own currency
 }
 
 // facts are all that a forecast depends on.
@@ -260,8 +265,8 @@ func (s *Service) dues(ctx context.Context, scope space.Scope, f facts, known []
 		if i := slices.IndexFunc(f.accounts, func(a ledger.Account) bool { return a.ID == k.CategoryID }); i < 0 || f.accounts[i].Closed || f.accounts[i].Uncategorized {
 			continue
 		}
-		amount, _ := k.Expects()
-		amount, ok, err := s.ledger.Converted(ctx, scope, amount, f.settings.Today, f.currency)
+		original, _ := k.Expects()
+		amount, ok, err := s.ledger.Converted(ctx, scope, original, f.settings.Today, f.currency)
 		if err != nil {
 			return nil, err
 		}
@@ -269,7 +274,11 @@ func (s *Service) dues(ctx context.Context, scope space.Scope, f facts, known []
 			continue // the basis names it
 		}
 		for _, d := range k.Dates(from, to) {
-			one := due{Due: Due{k.ID, k.Counterparty, d.Due, amount}, category: k.CategoryID, month: slices.Index(f.names, string(d.Due[:7])), settled: -1}
+			one := due{Due: Due{k.ID, k.Counterparty, d.Due, amount}, category: k.CategoryID, month: slices.Index(f.names, string(d.Due[:7])), settled: -1,
+				original: original}
+			if k.Last != nil {
+				one.account = k.Last.AccountID
+			}
 			if d.Paid != nil {
 				one.paid, one.settled = true, slices.Index(f.names, string(d.Paid.Date[:7]))
 				if one.month == one.settled {
@@ -429,24 +438,14 @@ func (f facts) calculate() (Forecast, error) {
 	planned, usual := all && some, f.usual != nil
 	budgeted := !slices.ContainsFunc(f.plans[:], func(p map[string]money.Amount) bool { return p == nil })
 
-	// A main category with a line stands for its subcategories everywhere.
-	main, known, order := map[string]bool{}, map[string]ledger.Account{}, map[string]int{}
-	for _, p := range f.plans {
-		for key := range p {
-			main[key] = true
-		}
-	}
-	for key := range f.usual {
-		main[key] = true
-	}
+	known, order := map[string]ledger.Account{}, map[string]int{}
 	for i, a := range f.accounts {
 		known[a.ID], order[a.ID] = a, i
 	}
+	lineOf := f.lines()
 	rows := map[string]*Row{}
 	row := func(key string) *Row {
-		if p := known[key].ParentID; p != "" && main[p] {
-			key = p
-		}
+		key = lineOf(key)
 		if rows[key] == nil {
 			r := f.row(empty, budgeted, planned, usual)
 			if r.CategoryID = key; key == string(budget.Sent) || key == string(budget.Received) {
@@ -543,6 +542,37 @@ func (f facts) calculate() (Forecast, error) {
 	var err error
 	out.Missing, err = f.missing()
 	return out, err
+}
+
+// lines returns the row of a category or movement. A main category with a line
+// stands for its subcategories everywhere.
+func (f facts) lines() func(string) string {
+	main, parent := map[string]bool{}, map[string]string{}
+	for _, p := range f.plans {
+		for key := range p {
+			main[key] = true
+		}
+	}
+	for key := range f.usual {
+		main[key] = true
+	}
+	for _, a := range f.accounts {
+		parent[a.ID] = a.ParentID
+	}
+	return func(key string) string {
+		if p := parent[key]; p != "" && main[p] {
+			return p
+		}
+		return key
+	}
+}
+
+// key names a row as lines does.
+func (r Row) key() string {
+	if r.Movement != "" {
+		return string(r.Movement)
+	}
+	return r.CategoryID
 }
 
 func (f facts) row(empty budget.Year, budgeted, planned, usual bool) (r Row) {

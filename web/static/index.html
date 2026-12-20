@@ -551,7 +551,7 @@
 <div class="content">
 <p id="no-budgets" data-i18n="budget.none" hidden>No budget yet. Start a draft, enter what you expect, and adopt it when it fits.</p>
 <ul id="budgets" class="list rows"></ul>
-<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
+<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
 <form id="start-budget" hidden>
 <h2 data-i18n="budget.new">New draft</h2>
 <div class="pair">
@@ -748,9 +748,85 @@
 <ul id="forecast-rows" class="list rows"></ul>
 </section>
 </div>
+<p class="links"><a href="#/balances" data-i18n="balances.title">Balances to come</a></p>
 <div id="forecast-missing"></div>
 <details id="forecast-why"><summary data-i18n="forecast.basis">What “as so far” is based on</summary><div id="forecast-basis" class="fields"></div></details>
 </div>
+</div>
+</section>
+
+<section data-page="balances" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/forecast"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="forecast.title">Forecast</span></a>
+<h1 tabindex="-1" data-i18n="balances.title">Balances to come</h1>
+<p id="balances-range"></p>
+</div>
+<div class="content">
+<fieldset id="balances-period" class="segments"><legend class="unseen" data-i18n="comparison.period">Period</legend>
+<label><input type="radio" name="balances_period" value="year" checked /><span data-i18n="forecast.year">Budget year</span></label>
+<label><input type="radio" name="balances_period" value="next" /><span data-i18n="forecast.next">Next twelve months</span></label>
+</fieldset>
+<div id="balances-body" class="fields" hidden>
+<div id="balances-none" hidden><p data-i18n="forecast.none">A forecast needs a budget in force or at least one month that is recorded completely.</p><p><a href="#/budgets" data-i18n="comparison.to_budgets">To the budgets</a></p></div>
+<div id="balances-result" class="fields">
+<p class="hint" data-i18n="balances.hint">Each account starts with its balance on the last recorded day. Recurring payments come on their day, regular transfers and card bills on theirs, and the rest of each category is spread over its month. Within a month this is rough. It is an estimate, not advice.</p>
+<div id="balances-total"></div>
+<section>
+<h2 data-i18n="balances.accounts">By account</h2>
+<ul id="balances-accounts" class="list rows"></ul>
+</section>
+<div id="balances-unplaced"></div>
+</div>
+<p class="links"><a href="#/transfers" data-i18n="transfers.title">Regular transfers</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
+</div>
+</div>
+</section>
+
+<section data-page="transfers" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/balances"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="balances.title">Balances to come</span></a>
+<h1 id="transfers-title" tabindex="-1" data-i18n="transfers.title">Regular transfers</h1>
+</div>
+<div class="content">
+<p class="hint" data-i18n="transfers.hint">Transfers between your own accounts and the payment of card bills. Moolah proposes what comes back regularly. Only what you confirm counts for the balances to come. It makes no payments.</p>
+<section>
+<h2 id="transfers-candidates-title" data-i18n="recurring.candidates">Proposals</h2>
+<p id="no-transfer-candidates" class="hint" hidden data-i18n="transfers.no_candidates">No proposals. They need at least three transfers between the same two accounts at a regular interval.</p>
+<ul id="transfers-candidates" class="list rows sided"></ul>
+</section>
+<section>
+<h2 data-i18n="recurring.list">Confirmed</h2>
+<p id="no-transfers" hidden data-i18n="recurring.none">Nothing confirmed yet.</p>
+<ul id="transfers-confirmed" class="list rows sided"></ul>
+<p data-change><a href="#/transfer/new" data-i18n="transfers.new">Enter by hand</a></p>
+</section>
+<details id="rejected-transfers" hidden><summary data-i18n="transfers.rejected">Rejected</summary>
+<p class="hint" data-i18n="transfers.rejected_hint">Moolah does not propose these transfers again unless you undo the decision.</p>
+<ul id="transfers-rejected" class="list rows sided"></ul>
+</details>
+</div>
+</section>
+
+<section data-page="transfer" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/transfers"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="transfers.title">Regular transfers</span></a>
+<h1 id="transfer-title" tabindex="-1" data-i18n="transfers.new">Enter by hand</h1>
+</div>
+<div class="content sheet">
+<form id="transfer-form">
+<label><span data-i18n="transfers.from">From</span><select name="from_id" required></select></label>
+<label><span data-i18n="transfers.to">To</span><select name="to_id" required></select></label>
+<label id="transfer-bill-choice" class="check" hidden><input name="bill" type="checkbox" /><span data-i18n="transfers.pays_bill">Pays what the card owed at the end of the month before</span></label>
+<div class="pair">
+<label id="transfer-amount"><span data-i18n="field.amount">Amount</span><input name="amount" inputmode="decimal" autocomplete="off" required /></label>
+<label><span data-i18n="recurring.interval">How often</span><select name="interval" required><option value="1" data-i18n="recurring.every_1">Every month</option><option value="2" data-i18n="recurring.every_2">Every two months</option><option value="3" data-i18n="recurring.every_3">Every three months</option><option value="6" data-i18n="recurring.every_6">Every six months</option><option value="12" data-i18n="recurring.every_12">Every year</option></select></label>
+<label><span data-i18n="recurring.due_day">Due on</span><input name="due" type="date" required /></label>
+</div>
+<p class="hint" data-i18n="transfers.due_hint">A day on which the transfer is or was due. Both accounts need the same currency.</p>
+<button data-i18n="action.save" type="submit">Save</button>
+<p id="transfer-changed" class="hint" hidden></p>
+<p id="transfer-actions" class="actions"><button id="end-transfer" type="button" class="secondary" data-i18n="transfers.end">No longer happens</button></p>
+</form>
 </div>
 </section>
 

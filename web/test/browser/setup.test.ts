@@ -1240,6 +1240,70 @@ async function seeForecast(page: Page): Promise<void> {
   await page.waitFor(`${ready} && ${range} === ${JSON.stringify(year)}`);
 }
 
+/** Confirms a card bill as a regular transfer and chooses a limit. */
+async function seeBalances(page: Page): Promise<void> {
+  await page.evaluate(`(async () => {
+    const call = async (method, path, body) => {
+      const answer = await fetch("/api/v1/spaces/" + document.querySelector("#space").value + path, {
+        method, ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: crypto.randomUUID(), ...body }) }),
+      });
+      if (!answer.ok) throw new Error(path + answer.status);
+      return answer.status === 204 ? undefined : answer.json();
+    };
+    const household = (await call("GET", "/accounts")).find((a) => a.name === "Household");
+    const card = await call("POST", "/accounts", { kind: "card", currency: "CHF", name: "Visa", institution: "", reference: "",
+      opening_balance: "0", opening_date: "2020-01-01" });
+    const { id } = await call("POST", "/categories", { type: "expense", name: "Outings", parent_id: "" });
+    for (const ago of [4, 3, 2, 1]) {
+      const now = new Date();
+      const day = (d) => new Date(Date.UTC(now.getFullYear(), now.getMonth() - ago, d)).toISOString().slice(0, 10);
+      await call("POST", "/transactions", { kind: "expense", date: day(5), account_id: card.id, parts: [{ category_id: id, amount: "80" }] });
+      await call("POST", "/transactions", { kind: "transfer", date: day(20), account_id: household.id, to_account_id: card.id, amount: "80" });
+    }
+  })()`);
+  const ready = `${isOpen("balances")} && document.querySelector("#balances-body").checkVisibility() && !document.querySelector("#balances-body").ariaBusy`;
+  const entry = (name: string) =>
+    `[...document.querySelectorAll("#balances-accounts > li")].find((e) => e.querySelector("h3").innerText === "${name}")`;
+  await openPage(page, "budgets");
+  await tabTo(page, `a[href="#/balances"]`);
+  await page.press("Enter");
+  await page.waitFor(`${ready} && ${entry("Visa")} !== undefined`);
+  assert.equal(await page.evaluate(`${entry("Visa")}.querySelector("summary").innerText.length > 0`), true);
+  await arrive(page, "signed_in");
+
+  // The card bill is proposed, and confirmed with the keyboard alone.
+  await tabTo(page, `a[href="#/transfers"]`);
+  await page.press("Enter");
+  const candidates = "#transfers-candidates > li";
+  await page.waitFor(`${isOpen("transfers")} && ${count(candidates, 1)}`);
+  await arrive(page, "signed_in");
+  await tabTo(page, "#transfers-candidates button");
+  await page.press("Enter");
+  await page.waitFor(`${count(candidates, 0)} && ${count("#transfers-confirmed li", 1)}`);
+  await page.idle();
+  assert.equal(await page.evaluate("document.activeElement.id"), "transfers-candidates-title");
+  await openPage(page, "budgets");
+  await tabTo(page, `a[href="#/balances"]`);
+  await page.press("Enter");
+  await page.waitFor(ready);
+
+  // A limit far above the balance warns, and the usual one comes back.
+  const household = entry("Household");
+  await page.evaluate(`${household}.querySelector("details[data-change]").open = true`);
+  await page.evaluate(`${household}.querySelector("input[name=limit]").focus()`);
+  await page.type("1000000");
+  await page.press("Enter");
+  await page.waitFor(
+    `${ready} && !${household}.querySelector("details[data-change] button.secondary").hidden`,
+  );
+  assert.equal(await page.evaluate(`${household}.querySelector(".estimates strong") !== null`), true);
+  await arrive(page, "signed_in");
+  await page.evaluate(`${household}.querySelector("details[data-change] button.secondary").click()`);
+  await page.waitFor(
+    `${ready} && ${household}.querySelector("details[data-change] button.secondary").hidden`,
+  );
+}
+
 /** Makes a draft from the payments of decideRecurring and a large purchase. */
 async function proposeBudget(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
@@ -1728,6 +1792,7 @@ describe("setup", { concurrency: true }, () => {
       await decideRecurring(page);
       await proposeBudget(page);
       await seeForecast(page);
+      await seeBalances(page);
       await exportFiles(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
