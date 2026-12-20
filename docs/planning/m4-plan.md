@@ -1,0 +1,106 @@
+# M4 implementation plan
+
+Status: proposed on 2026-12-20, together with [ADR-0014](../adr/0014-forecast-scenarios-goals.md). Scope is work package M4 of the [beta program](beta-program.md).
+
+## Outcome
+
+During the year, a person sees how it will probably end, whether an account will fall too low on the way, and how much of the money is already meant for bills and goals. They can try out changes without touching the ledger or the budget. The program points out unusual transactions and says why.
+
+## Delivery order
+
+Eight narrow PRs. Each leaves `main` usable.
+
+| PR | Content | Depends on |
+| --- | --- | --- |
+| M4.1 | How the year will end, by category | ADR-0014 accepted |
+| M4.2 | Regular transfers, card payments and the balance of each account | M4.1 |
+| M4.3 | Reserves for bills that are not monthly | M4.2 |
+| M4.4 | Unusual transactions | - |
+| M4.5 | Scenarios | M4.2 |
+| M4.6 | Saving goals | M4.3 |
+| M4.7 | Trends, and forecasts compared with what happened | M4.2 |
+| M4.8 | Measurements and gate evidence | All |
+
+### M4.1 - How the year will end
+
+- Package `internal/forecast` with a pure calculation. It gets facts and settings and returns, for each category and month, what happened and what is expected.
+- Both calculations beside the plan: "as planned" and "as so far". Each number shows its parts.
+- Until the end of the budget year, or the next twelve months.
+
+Acceptance: expected values from a separate script for a year with and without a budget, in the middle of a month, with missing statements, overspent categories and a missing exchange rate. The same input gives the same result.
+
+### M4.2 - Balance of each account
+
+- Regular transfers between own accounts and the payment of card bills: suggested, confirmed, changed or entered by hand. Recurring payments get an account.
+- The expected balance per account and for all together, with the lowest point and the day until which the account is recorded. A limit per account.
+
+Acceptance: the changes of all accounts add up to the expected income and expenses; a card bill and a transfer count once; separate script for daily balances; browser test on a phone.
+
+### M4.3 - Reserves
+
+- Per bill and in total: what to set aside each month and what should be there today, beside the actual day of payment.
+
+Acceptance: a yearly bill appears once with its full amount in the balance and never also as a reserve; separate calculation for all intervals.
+
+### M4.4 - Unusual transactions
+
+- The four kinds of the ADR with their reasons, a list, and a number on the overview. Mark as fine, or go to the transaction.
+
+Acceptance: invented households with planted cases. Found, missed and false ones are counted and reported, not promised. The limits are chosen with other households than those that count.
+
+### M4.5 - Scenarios
+
+- Create, change, copy and delete; compare with the forecast by month, year end and lowest balance; make a budget draft of it.
+
+Acceptance: ledger, budgets and recurring payments are the same before and after, byte by byte; the difference of both results equals the sum of the changes, calculated separately.
+
+### M4.6 - Saving goals
+
+- Goals with a whole account or with assigned amounts, progress, amount per month, and what is left of the money after reserves and goals.
+
+Acceptance: assigning changes no balance, expense or net worth; amounts assigned twice are refused or named; browser test in both languages.
+
+### M4.7 - Trends and kept forecasts
+
+- A category, or all income and expenses, over the last two years, with the same month of the year before.
+- Keep a forecast and compare it later with what happened.
+
+Acceptance: sums agree with the monthly reports; a kept forecast does not change when transactions or the program change.
+
+### M4.8 - Measurements and gate evidence
+
+With 100,000 entries on the CI runner: forecast within 2 seconds, comparison of a scenario within 3 seconds, unusual transactions within 1 second. How far the forecasts are from the actual year is measured in invented households and reported. Updated threat model, user texts and export where useful.
+
+## Exit gate evidence to collect
+
+| Gate requirement | Evidence |
+| --- | --- |
+| Forecasts are reproducible from recorded assumptions and cutoff | M4.1, M4.7 |
+| Changed inputs change the forecast | M4.1, M4.2 |
+| A simulation never changes actual values | M4.5 |
+| Missing history and exchange rates are visible | M4.1, M4.2 |
+| Limits of accuracy are explained, no advice and no payments | M4.7, M4.8; review of all texts |
+
+## Not in M4
+
+- Probabilities, AI, messages by e-mail or push.
+- Budgets over several years, investments, loans with interest.
+- A common view of several spaces (M6). A goal and a forecast belong to one space.
+- Agent access (M5).
+
+## Risks
+
+- **Old statements.** If an account is recorded until October, its forecast starts in October. The page shows the day and asks for newer statements.
+- **Few confirmed payments.** Without them, "as so far" is an average, and the balance misses the large bills.
+- **Cash.** Withdrawals are transfers. Without a regular one, a cash account would fall below zero; the page names this instead of warning.
+- **Too many hints.** If most unusual transactions are fine, people stop looking. Better few kinds and high limits.
+
+## Decisions needed
+
+| Decision | Proposal |
+| --- | --- |
+| ADR-0014 as a whole | Accept |
+| What is expected for the rest of the year | Two calculations side by side: as planned, and as so far |
+| How a goal is filled | Whole account, or amounts assigned by hand; never a transaction |
+| Who may do what | Reviewers prepare scenarios; owners and editors do the rest |
+| Order | Forecast first, then unusual transactions, scenarios and goals |
