@@ -137,10 +137,9 @@ async function createAccounts(
   await page.waitFor(`document.querySelector("#account-title").innerText === "Main account"`);
   await arrive(page, "signed_in");
   await page.evaluate(`document.querySelector("#account-settings").open = true`);
-  await page.evaluate(`document.querySelector("#toggle-account").click()`);
-  await page.waitFor(`document.querySelector("#confirm-close").checkVisibility()`);
-  await page.waitFor(`!document.querySelector("#confirm-close").disabled`);
-  await page.evaluate(`document.querySelector("#confirm-close").click()`);
+  // The buttons are disabled while the overview of the step before still loads.
+  await click(page, "#toggle-account");
+  await click(page, "#confirm-close");
   await page.waitFor(`document.querySelector("#account-closed").checkVisibility()`);
   await page.waitFor(`!document.querySelector("#toggle-account").disabled`);
   await page.evaluate(`document.querySelector("#toggle-account").click()`);
