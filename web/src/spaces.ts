@@ -106,6 +106,7 @@ function fillPages(): void {
   find<HTMLElement>("#space-role").dataset["i18n"] = `role.${space.role}`;
   const { name, currency, fiscal_year_start_month, keep_originals } = space;
   fillForm(editForm, { name, currency, fiscal_year_start_month, keep_originals });
+  find<HTMLElement>("#to-export").hidden = !mayPost(space);
   find<HTMLElement>("#stored-files").hidden = space.role !== "owner";
   askDeletion(false);
   for (const field of editForm.elements) {

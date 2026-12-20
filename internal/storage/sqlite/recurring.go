@@ -147,9 +147,11 @@ func (s *Store) PaymentParts(ctx context.Context, scope space.Scope, from, to le
 	return out, rows.Err()
 }
 
+// LastDays names the scale, of which an account has only one, so that the index
+// leads straight to the day.
 func (s *Store) LastDays(ctx context.Context, scope space.Scope, until ledger.Date) (map[string]ledger.Date, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT a.id, coalesce((SELECT max(date) FROM posting WHERE space_id = a.space_id AND account_id = a.id
-		AND currency = a.currency AND date <= ?), '') FROM account a WHERE a.space_id = ? AND a.kind IN ('bank', 'cash', 'card')`, until, scope.SpaceID())
+		AND currency = a.currency AND scale = (SELECT scale FROM posting WHERE space_id = a.space_id AND account_id = a.id LIMIT 1) AND date <= ?), '') FROM account a WHERE a.space_id = ? AND a.kind IN ('bank', 'cash', 'card')`, until, scope.SpaceID())
 	if err != nil {
 		return nil, err
 	}

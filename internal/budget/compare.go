@@ -143,10 +143,50 @@ func (s *Service) Compare(ctx context.Context, scope space.Scope, id, month stri
 	if err != nil {
 		return Comparison{}, err
 	}
-	categories, err := s.categories(ctx, scope)
+	categories, reports, err := s.happened(ctx, scope, r, months)
 	if err != nil {
 		return Comparison{}, err
 	}
+	return compare(r, categories, months, reports)
+}
+
+// Months compares each month of the budget.
+func (s *Service) Months(ctx context.Context, scope space.Scope, id string) ([]Comparison, error) {
+	r, err := s.store.BudgetRevision(ctx, scope, id)
+	if err != nil {
+		return nil, err
+	}
+	months := monthsFrom(r.First, Months)
+	categories, reports, err := s.happened(ctx, scope, r, months)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Comparison, len(months))
+	for i := range months {
+		if out[i], err = compare(r, categories, months[:i+1], reports[:i+1]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// happened loads the categories and the report of each month.
+func (s *Service) happened(ctx context.Context, scope space.Scope, r Revision, months []string) (map[string]ledger.Account, []ledger.Month, error) {
+	categories, err := s.categories(ctx, scope)
+	if err != nil {
+		return nil, nil, err
+	}
+	reports := make([]ledger.Month, len(months))
+	for i, name := range months {
+		if reports[i], err = s.ledger.MonthIn(ctx, scope, name, r.Currency); err != nil {
+			return nil, nil, err
+		}
+	}
+	return categories, reports, nil
+}
+
+// compare looks at the last of the months, and at all of them together.
+func compare(r Revision, categories map[string]ledger.Account, months []string, reports []ledger.Month) (Comparison, error) {
 	zero, err := money.Restore(0, r.Currency, r.Scale)
 	if err != nil {
 		return Comparison{}, err
@@ -177,12 +217,8 @@ func (s *Service) Compare(ctx context.Context, scope space.Scope, id, month stri
 	}
 	budgeted := slices.Collect(maps.Keys(rows))
 	missing := map[string]*missed{}
-	for i, name := range months {
+	for i, report := range reports {
 		last := i == len(months)-1
-		report, err := s.ledger.MonthIn(ctx, scope, name, r.Currency)
-		if err != nil {
-			return Comparison{}, err
-		}
 		for _, part := range report.Categories {
 			if err := happened(part.CategoryID, part.Amount, last); err != nil {
 				return Comparison{}, err
@@ -203,7 +239,7 @@ func (s *Service) Compare(ctx context.Context, scope space.Scope, id, month stri
 		}
 	}
 
-	out := Comparison{First: r.First, Month: month, Currency: r.Currency}
+	out := Comparison{First: r.First, Month: months[len(months)-1], Currency: r.Currency}
 	totals := [4]*sides{empty(), empty(), empty(), empty()} // income, expenses, sent, received
 	left := empty()
 	for _, key := range append(budgeted, slices.Collect(maps.Keys(rows))...) {

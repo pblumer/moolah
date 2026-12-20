@@ -566,7 +566,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call(method: string, path: string, body?: unknown): Promise<unknown> {
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api/v1/${path}`, {
@@ -578,12 +578,23 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
   } catch {
     throw new ApiError("network");
   }
-  if (response.status === 204) return undefined;
-  const result = (await response.json().catch(() => ({}))) as {
+  if (response.ok) return response;
+  const { error } = (await response.json().catch(() => ({}))) as {
     error?: { code?: string } & ErrorDetails;
   };
-  if (!response.ok) throw new ApiError(result.error?.code ?? "internal", result.error);
-  return result;
+  throw new ApiError(error?.code ?? "internal", error);
+}
+
+async function call(method: string, path: string, body?: unknown): Promise<unknown> {
+  const response = await send(method, path, body);
+  return response.status === 204 ? undefined : response.json().catch(() => ({}));
+}
+
+async function download(path: string, body: unknown): Promise<Blob> {
+  const response = await send("POST", path, body);
+  return response.blob().catch(() => {
+    throw new ApiError("network");
+  });
 }
 
 export const api = {
@@ -771,4 +782,8 @@ export const api = {
   deleteRecurring: (space: string, { id, version }: Recurring) =>
     call("POST", `spaces/${space}/recurring/${id}/deletion`, { version }),
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
+  /** Empty days do not restrict. */
+  exportTransactions: (space: string, from: string, to: string) =>
+    download(`spaces/${space}/transactions/export`, { from, to }),
+  exportBudget: (space: string, id: string) => download(`spaces/${space}/budgets/${id}/export`, {}),
 };

@@ -153,6 +153,12 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 `TestSeasonal` counts how often chance looks like a season: 48 of 2000 times with very uneven spending, else at most twice. Presents in December and heating costs are always recognized.
 
+## Export
+
+`Effects` in `internal/ledger/export.go` turns each entry into rows, and `internal/export` writes them as CSV. Every text from a person or a bank has to go through `harmless`; only numbers, days, IDs and words of the program do not. Add a new text column to `TestExportFormulas`.
+
+The column titles and the words in `kind`, `status` and `type` are a format that people may build on. Add columns at the end, and do not rename any.
+
 ## Statement parsers
 
 `internal/importer` returns rows, balances and codes for problems. A row with a problem cannot be booked as it is; a remark is only information. Errors concern the whole file and never quote it. Positive amounts raise the balance of the account, so a card purchase is negative.

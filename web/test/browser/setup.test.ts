@@ -2,7 +2,7 @@
 // same settings. Runs against the finished executable; see "make browser".
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, type TestContext, test } from "node:test";
@@ -1197,7 +1197,6 @@ async function sortPayments(page: Page, folder: string): Promise<void> {
   await page.idle();
 }
 
-/** Confirms, adjusts, rejects and ends recurring payments of the last months. */
 /** Makes a draft from the payments of decideRecurring and a large purchase. */
 async function proposeBudget(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
@@ -1328,6 +1327,51 @@ async function proposeBudget(page: Page): Promise<void> {
   assert.notEqual(await page.evaluate("location.hash"), first);
 }
 
+/** Saves both files, as a person would find them in the downloads. */
+async function exportFiles(page: Page): Promise<void> {
+  const folder = mkdtempSync(join(tmpdir(), "downloads-"));
+  try {
+    await page.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: folder });
+    const saved = async (name: RegExp): Promise<string[]> => {
+      for (let i = 0; i < 100; i++) {
+        const file = readdirSync(folder).find((one) => name.test(one));
+        const content = file ? readFileSync(join(folder, file), "utf8") : "";
+        if (content) return content.split("\r\n");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error(`no file like ${name}: ${readdirSync(folder)}`);
+    };
+    await openPage(page, "budgets");
+    await openPage(page, "export");
+    await page.waitFor(`document.querySelector("#export-budget").checkVisibility()`);
+    await page.evaluate(`document.querySelector("#export-format").open = true`);
+    await arrive(page, "signed_in");
+    const until = (date: string) =>
+      page.evaluate(`document.querySelector("#export-transactions [name=to]").value = "${date}"`);
+    await until("1950-01-02");
+    await click(page, "#export-transactions button");
+    await page.waitFor(hasError);
+    assert.equal(readdirSync(folder).length, 0);
+    await page.idle();
+    await until("");
+    await click(page, "#export-transactions button");
+    const all = await saved(/^transactions-\d{4}-\d\d-\d\d\.csv$/);
+    assert.match(all[0] ?? "", /^\uFEFF?date;kind;account;/);
+    assert.ok(all.some((row) => /;Contracts;;-4000\.00;CHF;.*;Sofa <b>;/.test(row)));
+    await page.idle();
+    await click(page, "#export-budget button");
+    const budget = await saved(/^budget-\d{4}-\d\d-\d+\.csv$/);
+    assert.match(budget[0] ?? "", /^\uFEFF?month;status;type;/);
+    assert.ok(budget.length > 12);
+    await page.waitFor(`document.querySelector("#saved").innerText !== ""`);
+    await arrive(page, "signed_in");
+    await page.idle();
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** Confirms, adjusts, rejects and ends recurring payments of the last months. */
 async function decideRecurring(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
     const call = async (method, path, body) => {
@@ -1640,6 +1684,7 @@ describe("setup", { concurrency: true }, () => {
       await sortPayments(page, root);
       await decideRecurring(page);
       await proposeBudget(page);
+      await exportFiles(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
     });

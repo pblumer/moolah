@@ -2,6 +2,7 @@ import { describeAccounts } from "./accounts.ts";
 import { ApiError, api, type Owner, type State } from "./api.ts";
 import { useAppearance } from "./appearance.ts";
 import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts";
+import "./export.ts";
 import { isLocale, type Locale, type Messages, negotiate } from "./i18n.ts";
 import "./imports.ts";
 import "./inbox.ts";

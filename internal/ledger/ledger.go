@@ -199,6 +199,10 @@ type Store interface {
 	AccountEntries(ctx context.Context, scope space.Scope, accountID string, after *Cursor, deleted bool, limit int) ([]Entry, []money.Amount, error)
 	// CategorySums adds up income and expenses of a period.
 	CategorySums(ctx context.Context, scope space.Scope, from, to Date) (map[string][]money.Amount, error)
+	// EntryIDs lists the entries between two days that count, by day and transaction.
+	EntryIDs(ctx context.Context, scope space.Scope, from, to Date) ([]string, error)
+	// Entries returns them in the order of the IDs.
+	Entries(ctx context.Context, scope space.Scope, ids []string) ([]Entry, error)
 	// HistoryParts returns parts in their own currency, oldest first.
 	HistoryParts(ctx context.Context, scope space.Scope, from, to Date) ([]HistoryPart, error)
 	// Records has every account that holds money and has something recorded or

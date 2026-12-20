@@ -1,8 +1,10 @@
 package sqlite
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -14,6 +16,7 @@ import (
 	"uuid"
 
 	"github.com/pblumer/moolah/internal/budget"
+	"github.com/pblumer/moolah/internal/export"
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/recurring"
@@ -200,6 +203,14 @@ func TestMeasure(t *testing.T) {
 			}
 			return err
 		}},
+		{"export of everything", func() error {
+			budgets := budget.NewService(s, b.Service, space.NewService(s), recurring.NewService(s, b.Service))
+			content, err := export.NewService(s, b.Service, budgets).Transactions(t.Context(), b.scope, "", "")
+			if err == nil && bytes.Count(content, []byte("\r\n")) < n*8/10 { // the others are corrected
+				err = errors.New("too few rows")
+			}
+			return err
+		}},
 		{"worth history", func() error { _, err := b.WorthHistory(t.Context(), b.scope, "2025-12-31", 6); return err }},
 	} {
 		var times []time.Duration
@@ -213,8 +224,11 @@ func TestMeasure(t *testing.T) {
 		slices.Sort(times)
 		t.Logf("%-26s %4d ms (slowest %d ms)", c.name, times[2].Milliseconds(), times[4].Milliseconds())
 		limit := limit
-		if c.name == "budget proposal" { // the target of the M3 plan
+		switch c.name {
+		case "budget proposal": // the target of the M3 plan
 			limit = 5 * time.Second
+		case "export of everything": // well within the time for an answer
+			limit = 10 * time.Second
 		}
 		if times[2] > limit {
 			t.Errorf("%s takes %v, more than %v", c.name, times[2], limit)
