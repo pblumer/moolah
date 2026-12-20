@@ -120,6 +120,28 @@ func (k Known) Expects() (a money.Amount, paid bool) {
 	return k.Amount, false
 }
 
+// Dated is a due day with the payment that settled it, if there is one.
+type Dated struct {
+	Due  ledger.Date
+	Paid *Payment
+}
+
+// Dates lists the due days including both limits. Each payment settles the one
+// that is closest to it, so it can be early or late.
+func (k Known) Dates(from, to ledger.Date) (out []Dated) {
+	r, settled := k.rhythm(), map[int]*Payment{}
+	for _, p := range k.Paid {
+		step, _ := r.nearest(read(p.Date))
+		if day := r.at(step); settled[day] == nil {
+			settled[day] = &p
+		}
+	}
+	for _, day := range k.Between(from, to) {
+		out = append(out, Dated{day, settled[read(day).number]})
+	}
+	return out
+}
+
 // Expected is a day on which a confirmed payment is due.
 type Expected struct {
 	RecurringID string

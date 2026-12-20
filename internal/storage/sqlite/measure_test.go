@@ -17,6 +17,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/export"
+	"github.com/pblumer/moolah/internal/forecast"
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/recurring"
@@ -224,6 +225,13 @@ func TestMeasure(t *testing.T) {
 			}
 			return err
 		}},
+		{"forecast", func() error {
+			f, err := forecast.NewService(b.Service, budgets, space.NewService(s)).Year(t.Context(), b.scope, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
+			if err == nil && (len(f.Rows) != len(spent) || f.Totals.Expenses.Usual == nil) {
+				err = fmt.Errorf("%d rows", len(f.Rows))
+			}
+			return err
+		}},
 		{"export of a budget", func() error {
 			_, err := export.NewService(s, b.Service, budgets).Budget(t.Context(), b.scope, planned.ID)
 			return err
@@ -253,6 +261,8 @@ func TestMeasure(t *testing.T) {
 			limit = 5 * time.Second
 		case "budget comparison of a year", "export of a budget": // so is this
 			limit = time.Second
+		case "forecast": // the target of the M4 plan
+			limit = 2 * time.Second
 		case "export of everything": // well within the time for an answer
 			limit = 10 * time.Second
 		}

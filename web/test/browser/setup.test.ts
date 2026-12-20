@@ -1197,6 +1197,49 @@ async function sortPayments(page: Page, folder: string): Promise<void> {
   await page.idle();
 }
 
+/** Looks at the estimates, with and without a month called complete. */
+async function seeForecast(page: Page): Promise<void> {
+  const ready = `${isOpen("forecast")} && document.querySelector("#forecast-body").checkVisibility() && !document.querySelector("#forecast-body").ariaBusy`;
+  const total = `document.querySelector("#forecast-totals .estimates dd").innerText`;
+  await openPage(page, "budgets");
+  await tabTo(page, `a[href="#/forecast"]`);
+  await page.press("Enter");
+  await page.waitFor(`${ready} && document.querySelectorAll("#forecast-rows > li").length > 0`);
+  await arrive(page, "signed_in");
+  // This year has a budget and a history, so both estimates are possible.
+  const contracts = `[...document.querySelectorAll("#forecast-rows > li")].find((e) => e.innerText.includes("Contracts"))`;
+  assert.equal(await page.evaluate(`${contracts}.querySelectorAll(".estimates > div").length`), 2);
+  await page.evaluate(`${contracts}.querySelector("details").open = true`);
+  assert.equal(await page.evaluate(`${contracts}.querySelector("table").checkVisibility()`), true);
+  await page.evaluate(`document.querySelector("#forecast-why").open = true`);
+  await arrive(page, "signed_in");
+
+  // The records begin during the year, so something is expected before that, too.
+  const boxes = "#forecast-open input";
+  const before = await page.evaluate<string>(total);
+  if (await page.evaluate(`document.querySelector("${boxes}") !== null`)) {
+    await page.evaluate(`document.querySelector("${boxes}").focus()`);
+    await page.evaluate(`document.querySelector("${boxes}").click()`);
+    await page.waitFor(
+      `${ready} && document.querySelector("${boxes}").checked && ${total} !== ${JSON.stringify(before)}`,
+    );
+    assert.equal(await page.evaluate(`document.activeElement === document.querySelector("${boxes}")`), true);
+    assert.equal(await page.evaluate(`${contracts}.querySelector("details").open`), true, "stays open");
+    await page.evaluate(`document.querySelector("${boxes}").click()`);
+    await page.waitFor(
+      `${ready} && !document.querySelector("${boxes}").checked && ${total} === ${JSON.stringify(before)}`,
+    );
+  }
+  const range = `document.querySelector("#forecast-range").innerText`;
+  const year = await page.evaluate<string>(range);
+  await page.evaluate(`document.querySelector("#forecast-period [value=next]").click()`);
+  await page.waitFor(`${ready} && ${range} !== ${JSON.stringify(year)}`);
+  assert.equal(await page.evaluate(`document.querySelector("#forecast-open-area").checkVisibility()`), false);
+  await arrive(page, "signed_in");
+  await page.evaluate(`document.querySelector("#forecast-period [value=year]").click()`);
+  await page.waitFor(`${ready} && ${range} === ${JSON.stringify(year)}`);
+}
+
 /** Makes a draft from the payments of decideRecurring and a large purchase. */
 async function proposeBudget(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
@@ -1684,6 +1727,7 @@ describe("setup", { concurrency: true }, () => {
       await sortPayments(page, root);
       await decideRecurring(page);
       await proposeBudget(page);
+      await seeForecast(page);
       await exportFiles(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
