@@ -1377,6 +1377,10 @@
     display: none;
   }
 
+  #export-format p {
+    margin-block-start: 0.75rem;
+  }
+
   #proposal-sums {
     margin-block: 0.75rem;
   }

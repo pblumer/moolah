@@ -551,7 +551,7 @@
 <div class="content">
 <p id="no-budgets" data-i18n="budget.none" hidden>No budget yet. Start a draft, enter what you expect, and adopt it when it fits.</p>
 <ul id="budgets" class="list rows"></ul>
-<p class="links"><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
+<p class="links"><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
 <form id="start-budget" hidden>
 <h2 data-i18n="budget.new">New draft</h2>
 <div class="pair">
@@ -848,7 +848,38 @@
 <button id="confirm-originals" type="button" data-i18n="original.delete_all_confirm" hidden>Yes, delete all</button>
 </div>
 </section>
+          <p id="to-export"><a href="#/export" data-i18n="export.link">Export as a file</a></p>
           <p><a href="#/new-space" data-i18n="space.new">Create a space</a></p>
+</div>
+</section>
+
+<section data-page="export" data-section="space" hidden>
+<div class="hero">
+<a class="back" href="#/space"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="nav.space">Space</span></a>
+<h1 tabindex="-1" data-i18n="export.title">Export</h1>
+</div>
+<div class="content sheet">
+<p class="hint" data-i18n="export.hint">These files are for spreadsheets such as Excel or LibreOffice. They are not encrypted: whoever has them can read everything in them. The export is recorded in the audit trail, without its content.</p>
+<form id="export-transactions" data-change>
+<h2 data-i18n="export.transactions">Transactions</h2>
+<p class="hint" data-i18n="export.transactions_hint">With accounts, categories, tags and notes. Without days, everything is included.</p>
+<div class="pair">
+<label><span data-i18n="search.from">From</span><input name="from" type="date" /></label>
+<label><span data-i18n="search.to">Until</span><input name="to" type="date" /></label>
+</div>
+<p><button type="submit" data-i18n="export.save">Save the file</button></p>
+</form>
+<form id="export-budget" hidden>
+<h2 data-i18n="export.budget">Budget with actual values</h2>
+<p class="hint" data-i18n="export.budget_hint">Each category and month with the planned amount, the actual amount and the difference.</p>
+<label><span data-i18n="export.revision">Which budget</span><select name="budget" required></select></label>
+<p><button type="submit" data-i18n="export.save">Save the file</button></p>
+</form>
+<details id="export-format"><summary data-i18n="export.format">About the format</summary>
+<p data-i18n="export.format_columns">CSV with semicolons, UTF-8, English column titles, days such as 2026-12-31 and a decimal point. It is the same in every language.</p>
+<p data-i18n="export.format_rows">A transaction has one row for each category. A transfer has one row for each of its two accounts. So the amounts of an account add up to its balance. Converted amounts are empty if there is no exchange rate.</p>
+<p data-i18n="export.format_text">An apostrophe in front of =, +, - or @ in a text keeps the spreadsheet from running it as a formula.</p>
+</details>
 </div>
 </section>
 

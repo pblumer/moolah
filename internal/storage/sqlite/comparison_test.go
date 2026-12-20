@@ -3,8 +3,11 @@ package sqlite
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -107,6 +110,34 @@ func TestComparison(t *testing.T) {
 
 	check := func() {
 		t.Helper()
+		file := p.exportedBudget(t, r.ID)
+		for month, expected := range want.Months {
+			for name, e := range expected.Rows {
+				for status, budgeted := range map[string]bool{"budgeted": true, "not_budgeted": false} {
+					key := month + " " + status + " " + name + " CHF"
+					// What happened in an earlier month only is left out.
+					if got := file[key]; e.Budgeted == budgeted && (got != nil || budgeted || e.Month[1] != "0.00") && !reflect.DeepEqual(got, e.Month) {
+						t.Errorf("exported %s: %v, want %v", key, got, e.Month)
+					}
+					delete(file, key)
+				}
+			}
+			for currency, flows := range expected.Missing {
+				for name, amounts := range flows {
+					key := month + " no_rate " + strings.TrimSuffix(name, "s") + " " + currency
+					if amounts[0] != "0.00" && !reflect.DeepEqual(file[key], []string{"", amounts[0], ""}) {
+						t.Errorf("exported %s: %v, want %v", key, file[key], amounts[0])
+					}
+					delete(file, key)
+				}
+			}
+		}
+		for key := range file {
+			if want.Months[key[:7]].Rows != nil {
+				t.Error("exported too much:", key, file[key])
+			}
+		}
+		p.exported(t, slices.Collect(maps.Keys(want.Months))...)
 		for month, expected := range want.Months {
 			c := p.compare(t, r.ID, month)
 			if c.Currency != "CHF" || c.First != want.First || c.Month != month || len(c.Rows) != len(expected.Rows) {

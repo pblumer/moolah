@@ -3726,6 +3726,120 @@
         }
       }
     },
+    "/api/v1/spaces/{space}/transactions/export": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "post": {
+        "summary": "Export transactions",
+        "description": "Only for those who may book. Has a row for each account and category of every transaction that counts. The amounts of an account add up to its balance, the converted amounts of a category to the monthly reports. Texts that a spreadsheet could run as a formula get an apostrophe. The export is recorded in the audit trail. If nothing was recorded, the error is export_empty.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "description": "First day, or empty"
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "Last day, or empty"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A CSV file: UTF-8 with a byte order mark, semicolons, English column titles",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/budgets/{budget}/export": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "budget",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "ID of a revision of a budget."
+        }
+      ],
+      "post": {
+        "summary": "Export a budget with actual values",
+        "description": "Only for those who may book. Has a row for each month and category, with the values of the comparison. What has no exchange rate has the status no_rate and its own currency. The export is recorded in the audit trail.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A CSV file: UTF-8 with a byte order mark, semicolons, English column titles",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/spaces/{space}/recurring": {
       "parameters": [
         {

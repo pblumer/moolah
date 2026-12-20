@@ -139,6 +139,8 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/budgets/{budget}/deletion":            `{"version":2}`,
 	"GET /api/v1/spaces/{space}/budgets/{budget}/comparison/{until}":   "",
 	"POST /api/v1/spaces/{space}/budgets/{budget}/adoption":            `{"operation":"{operation}","version":2}`,
+	"POST /api/v1/spaces/{space}/budgets/{budget}/export":              `{}`,
+	"POST /api/v1/spaces/{space}/transactions/export":                  `{"from":"2026-01-01","to":""}`,
 	"GET /api/v1/spaces/{space}/recurring":                             "",
 	"POST /api/v1/spaces/{space}/recurring":                            `{"operation":"{operation}","payments":["{transaction}"],` + rent,
 	"PUT /api/v1/spaces/{space}/recurring/{recurring}":                 `{"version":1,` + rent,

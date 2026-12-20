@@ -91,6 +91,12 @@ Limits: large one-off income is not suggested for leaving out. A statement witho
 
 Acceptance: sums of the exported file agree with the reports; formulas in every text field; nothing from other spaces.
 
+Done: `internal/export`, page in `web/src/export.ts`. `TestExportedTransactions` and `TestComparison` add up the files again and compare them with balances, monthly reports and the values that `testdata/comparison.py` calculated. `TestExportFormulas` reads them with semicolons, commas and tabs. The browser test saves both files.
+
+Decisions: one format for all languages, with semicolons, English column titles, a decimal point and a byte order mark for Excel. A transaction has a row for each category, a transfer one for each account, so that the amounts of an account add up to its balance. Only what counts is exported, not corrected or deleted versions. Exports are `POST` requests, because they leave a trace.
+
+Limits: a spreadsheet that is set to commas or a decimal comma asks how to read the file, or shows everything in one column. No real spreadsheet program was tried, only their rules. The apostrophe stays visible in the text, also for a harmless one such as "+41 44". The file is not encrypted. Changes of names or labels while the file is made can be in some rows only.
+
 ### M3.7 - Measurements and gate evidence
 
 With 100,000 entries on the CI runner: proposal within 5 seconds, comparison of a year within 1 second. Updated threat model and user texts.
