@@ -12,6 +12,7 @@ import (
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/export"
 	"github.com/pblumer/moolah/internal/forecast"
+	"github.com/pblumer/moolah/internal/goal"
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/instance"
 	"github.com/pblumer/moolah/internal/ledger"
@@ -56,6 +57,7 @@ type opened struct {
 	forecasts *forecast.Service
 	transfers *recurring.Transfers
 	unusual   *unusual.Service
+	goals     *goal.Service
 }
 
 // New takes over a locked directory; Close releases it.
@@ -123,6 +125,14 @@ func (a *App) Exports() *export.Service {
 func (a *App) Unusual() *unusual.Service {
 	if o := a.open.Load(); o != nil {
 		return o.unusual
+	}
+	return nil
+}
+
+// Goals returns nil until the instance is open.
+func (a *App) Goals() *goal.Service {
+	if o := a.open.Load(); o != nil {
+		return o.goals
 	}
 	return nil
 }
@@ -276,8 +286,9 @@ func (a *App) publish(i *instance.Instance) *identity.Service {
 	payments := recurring.NewService(i.Store(), accounts)
 	budgets := budget.NewService(i.Store(), accounts, spaces, payments)
 	transfers := recurring.NewTransfers(i.Store(), accounts)
+	forecasts := forecast.NewService(accounts, budgets, spaces, i.Store(), transfers, i.Store())
 	a.open.Store(&opened{i, s, spaces, accounts, budgets, payments, export.NewService(i.Store(), accounts, budgets),
-		forecast.NewService(accounts, budgets, spaces, i.Store(), transfers, i.Store()), transfers, unusual.NewService(i.Store(), payments)})
+		forecasts, transfers, unusual.NewService(i.Store(), payments), goal.NewService(i.Store(), accounts, forecasts, payments, spaces)})
 	return s
 }
 

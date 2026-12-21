@@ -1383,6 +1383,39 @@ async function seeScenario(page: Page): Promise<void> {
   await page.waitFor(`document.querySelector("#scenarios-list").innerText.includes("Bike <b>")`);
 }
 
+/** Saves for something with amounts assigned by hand; no balance changes. */
+async function saveForGoal(page: Page): Promise<void> {
+  const total = () =>
+    page.evaluate<string>(`(async () => {
+      const path = "/api/v1/spaces/" + document.querySelector("#space").value;
+      return JSON.stringify((await (await fetch(path + "/accounts")).json()).map((a) => [a.id, a.balance]));
+    })()`);
+  const before = await total();
+  assert.match(before, /Household|\d/);
+  await openPage(page, "budgets");
+  await openPage(page, "goals");
+  await tabTo(page, `#goals-none ~ p a[href="#/goal/new"]`);
+  await page.press("Enter");
+  await page.waitFor(`${isOpen("goal")} && document.querySelector("#goal-parts > li") !== null`);
+  await page.evaluate(`(() => {
+    const form = document.querySelector("#goal-form");
+    form.elements.name.value = "Boat <b>";
+    form.elements.amount.value = "1000";
+    form.querySelector("[name=how][value=parts]").click();
+    const part = document.querySelector("#goal-parts > li");
+    const account = part.querySelector("select");
+    account.value = account.options[1].value; // an account in the currency of the space
+    part.querySelector("input").value = "100";
+  })()`);
+  await tabTo(page, `#goal-form button[type=submit]`);
+  await page.press("Enter");
+  const entry = `[...document.querySelectorAll("#goals-list > li")].find((e) => e.innerText.includes("Boat <b>"))`;
+  await page.waitFor(`${isOpen("goals")} && ${entry} !== undefined`);
+  assert.match(await page.evaluate(`${entry}.innerText`), /100[.,]00/);
+  await arrive(page, "signed_in");
+  assert.equal(await total(), before);
+}
+
 /** Makes a draft from the payments of decideRecurring and a large purchase. */
 async function proposeBudget(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
@@ -1875,6 +1908,7 @@ describe("setup", { concurrency: true }, () => {
       await seeReserves(page);
       await seeUnusual(page);
       await seeScenario(page);
+      await saveForGoal(page);
       await exportFiles(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);

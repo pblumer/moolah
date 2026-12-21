@@ -18,6 +18,7 @@ import (
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/export"
 	"github.com/pblumer/moolah/internal/forecast"
+	"github.com/pblumer/moolah/internal/goal"
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/recurring"
@@ -264,6 +265,14 @@ func TestMeasure(t *testing.T) {
 			}
 			return err
 		}},
+		{"saving goals", func() error {
+			forecasts := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s)
+			o, err := goal.NewService(s, b.Service, forecasts, recurring.NewService(s, b.Service), space.NewService(s)).List(t.Context(), b.scope, "2025-12-31")
+			if err == nil && o.Money.Sign() == 0 {
+				err = errors.New("no money")
+			}
+			return err
+		}},
 		{"export of a budget", func() error {
 			_, err := export.NewService(s, b.Service, budgets).Budget(t.Context(), b.scope, planned.ID)
 			return err
@@ -293,7 +302,7 @@ func TestMeasure(t *testing.T) {
 			limit = 5 * time.Second
 		case "budget comparison of a year", "export of a budget", "unusual transactions": // so is this
 			limit = time.Second
-		case "forecast", "balances of all accounts", "scenario comparison": // the target of the M4 plan
+		case "forecast", "balances of all accounts", "scenario comparison", "saving goals": // the target of the M4 plan
 			limit = 2 * time.Second
 		case "export of everything": // well within the time for an answer
 			limit = 10 * time.Second

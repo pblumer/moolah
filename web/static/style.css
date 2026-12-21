@@ -2000,3 +2000,12 @@
 #scenario-changes fieldset {
   min-width: 0;
 }
+
+#goals-list progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+#goal-parts > li {
+  align-items: end;
+}

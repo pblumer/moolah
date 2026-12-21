@@ -5,6 +5,7 @@ import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts"
 import "./export.ts";
 import "./balances.ts";
 import "./reserves.ts";
+import "./goals.ts";
 import "./scenarios.ts";
 import "./unusual.ts";
 import "./forecast.ts";

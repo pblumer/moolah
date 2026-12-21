@@ -497,6 +497,43 @@ export interface ForecastRow extends ForecastEstimate {
   due: { recurring_id: string; counterparty: string; date: string; amount: string }[];
 }
 
+export interface GoalInput {
+  name: string;
+  amount: string;
+  currency: string;
+  /** YYYY-MM-DD, or empty. */
+  due: string;
+  /** The whole balance counts; empty for amounts by hand. */
+  account_id: string;
+  parts: { account_id: string; amount: string }[];
+}
+
+export interface Goal extends GoalInput {
+  id: string;
+  version: number;
+  changed_by: string;
+  changed_at: string;
+  saved: string;
+  missing: string;
+  months: number;
+  per_month: string | null;
+}
+
+export interface Goals {
+  today: string;
+  currency: string;
+  goals: Goal[];
+  over: { account_id: string; assigned: string; balance: string }[];
+  money: string;
+  left_out: string[];
+  reserved: string;
+  assigned: string;
+  free: string;
+  per_month: string;
+  left: string | null;
+  estimate: "planned" | "usual" | "";
+}
+
 export interface ScenarioChange {
   kind: "once" | "regular" | "instead" | "recurring";
   category_id: string;
@@ -988,6 +1025,14 @@ export const api = {
     call("PUT", `spaces/${space}/accounts/${account}/limit`, { version, amount }),
   balances: (space: string, settings: { today: string; first_month: string; complete: string[] }) =>
     call("POST", `spaces/${space}/balances`, settings) as Promise<Balances>,
+  goals: (space: string, today: string) =>
+    call("GET", `spaces/${space}/goals?${new URLSearchParams({ today })}`) as Promise<Goals>,
+  addGoal: (space: string, operation: string, one: GoalInput) =>
+    call("POST", `spaces/${space}/goals`, { operation, ...one }) as Promise<{ id: string }>,
+  changeGoal: (space: string, id: string, version: number, one: GoalInput) =>
+    call("PUT", `spaces/${space}/goals/${id}`, { version, ...one }),
+  deleteGoal: (space: string, id: string, version: number) =>
+    call("POST", `spaces/${space}/goals/${id}/deletion`, { version }),
   scenarios: (space: string) => call("GET", `spaces/${space}/scenarios`) as Promise<Scenario[]>,
   addScenario: (space: string, operation: string, one: ScenarioInput) =>
     call("POST", `spaces/${space}/scenarios`, { operation, ...one }) as Promise<{ id: string }>,

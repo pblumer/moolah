@@ -4874,6 +4874,230 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/goals": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "List the goals with their progress",
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "required": false,
+            "description": "YYYY-MM-DD; by default the day of the server.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goals"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a goal",
+        "description": "Nothing changes a balance. An account that another goal counts as a whole, or that is assigned by hand and wanted as a whole, is refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoalInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "operation"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/goals/{goal}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "goal",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change a goal",
+        "description": "Replaces what is assigned.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoalInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "version"
+                    ],
+                    "properties": {
+                      "version": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/goals/{goal}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "goal",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Delete a goal",
+        "description": "The money stays where it is.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8554,6 +8778,210 @@
                 }
               }
             }
+          }
+        }
+      },
+      "GoalInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "amount",
+          "currency",
+          "due",
+          "account_id",
+          "parts"
+        ],
+        "description": "A goal counts either the whole balance of one bank or cash account in its currency, or amounts of such accounts assigned by hand. Assigning is not a transaction and not an expense.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "amount": {
+            "type": "string",
+            "description": "The target, above zero."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string",
+            "description": "YYYY-MM-DD, or empty without a day."
+          },
+          "account_id": {
+            "type": "string",
+            "description": "The account whose whole balance counts; empty for amounts by hand."
+          },
+          "parts": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": [
+                "account_id",
+                "amount"
+              ],
+              "properties": {
+                "account_id": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Goal": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/GoalInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "version",
+              "changed_by",
+              "changed_at",
+              "saved",
+              "missing",
+              "months",
+              "per_month"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "changed_by": {
+                "type": "string"
+              },
+              "changed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "saved": {
+                "type": "string",
+                "description": "The balance, or what is assigned."
+              },
+              "missing": {
+                "type": "string",
+                "description": "Never below zero."
+              },
+              "months": {
+                "type": "integer",
+                "description": "Until the month of the day, at least one; 0 without a day."
+              },
+              "per_month": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What is missing divided by the months, rounded up; null without a day."
+              }
+            }
+          }
+        ]
+      },
+      "Goals": {
+        "type": "object",
+        "required": [
+          "today",
+          "currency",
+          "goals",
+          "over",
+          "money",
+          "left_out",
+          "reserved",
+          "assigned",
+          "free",
+          "per_month",
+          "left",
+          "estimate"
+        ],
+        "description": "Amounts beside the goals are in the currency of the space.",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Goal"
+            }
+          },
+          "over": {
+            "type": "array",
+            "description": "Accounts with more assigned than they have.",
+            "items": {
+              "type": "object",
+              "required": [
+                "account_id",
+                "assigned",
+                "balance"
+              ],
+              "properties": {
+                "account_id": {
+                  "type": "string"
+                },
+                "assigned": {
+                  "type": "string"
+                },
+                "balance": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "money": {
+            "type": "string",
+            "description": "Bank, cash and card accounts in the currency of the space."
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Accounts in other currencies."
+          },
+          "reserved": {
+            "type": "string",
+            "description": "What should be set aside today for bills that are not monthly."
+          },
+          "assigned": {
+            "type": "string",
+            "description": "What goals in the currency of the space count."
+          },
+          "free": {
+            "type": "string",
+            "description": "Money less reserved and assigned."
+          },
+          "per_month": {
+            "type": "string",
+            "description": "What goals in the currency of the space need each month."
+          },
+          "left": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the forecast leaves on average in the open months from this one on; null if unknown."
+          },
+          "estimate": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "usual",
+              ""
+            ]
           }
         }
       }
