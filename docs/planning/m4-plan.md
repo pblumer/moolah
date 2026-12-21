@@ -115,6 +115,20 @@ Limits: the rules know nothing about a counterparty that is written differently 
 
 Acceptance: ledger, budgets and recurring payments are the same before and after, byte by byte; the difference of both results equals the sum of the changes, calculated separately.
 
+Done: `internal/forecast/scenario.go`, migration 0022, routes under `/scenarios` and the pages in `web/src/scenarios.ts`, linked from the forecast and the budgets. `TestScenario` adds a scenario with a one-off amount, a regular amount, a recurring payment that becomes dearer, another salary and an amount after the twelve months. It compares the tables of the ledger, budgets, recurring payments, transfers and limits before and after adding, comparing, changing, copying and deleting: they are the same, row by row. In each month, what is left changes by exactly the amounts calculated by hand in the test, and the balance of all accounts at the end by their sum. Without the scenario, the result equals the forecast.
+
+Details:
+
+- Four kinds of change: an amount once; an amount each month from one month to another; another whole amount of a category from one month on, never less than what already happened in a month; another amount, or an end, for a confirmed recurring payment. Amounts are in the currency of the space and go in the direction of the category; a negative one means less.
+- Changes apply only to months that are still open, like every estimate. Both estimates, as planned and as so far, are compared; the balance is that of all accounts together.
+- Both results are calculated from the same facts, which are read once.
+- The draft starts a new revision of the budget in force for the twelve months and adds what the scenario changes as planned, never below zero. Somebody still has to adopt it. It fails while the budget already has a draft.
+- Viewers see and compare; reviewers, editors and owners create, change, delete and make drafts, as decided.
+
+The comparison calculates the forecast and the balances twice; with 100,000 entries its limit is two seconds, like the forecast (measured).
+
+Limits: a payment in another currency than the space keeps its amount. A change to a category that has a main category with a budget line goes to that line. A copy starts with the changes on the page, not with what is stored.
+
 ### M4.6 - Saving goals
 
 - Goals with a whole account or with assigned amounts, progress, amount per month, and what is left of the money after reserves and goals.

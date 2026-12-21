@@ -1982,3 +1982,21 @@
 :is(#unusual-list, #unusual-fine-list) > li > p {
   grid-column: 1 / -1;
 }
+
+/* Scenarios: three amounts in a row, and fields that fit their change. */
+#scenario-sums dd {
+  font-size: 1.125rem;
+}
+
+#scenario-changes :is(select, input) {
+  width: 100%;
+  min-width: 0;
+}
+
+#scenario-changes > li + li {
+  margin-top: 1.5rem;
+}
+
+#scenario-changes fieldset {
+  min-width: 0;
+}

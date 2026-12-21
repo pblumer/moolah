@@ -4533,6 +4533,347 @@
           "$ref": "#/components/parameters/Space"
         }
       ]
+    },
+    "/api/v1/spaces/{space}/scenarios": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "List the scenarios",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Scenario"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a scenario",
+        "description": "Only the changes are stored. Nothing changes the ledger, a budget or a recurring payment. Reviewers may prepare scenarios.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ScenarioInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "operation"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/scenarios/{scenario}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "scenario",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "summary": "Change a scenario",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ScenarioInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "version"
+                    ],
+                    "properties": {
+                      "version": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/scenarios/{scenario}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "scenario",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Delete a scenario",
+        "description": "Nothing else changes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/scenarios/{scenario}/comparison": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "scenario",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Compare the forecast without and with a scenario",
+        "description": "Calculates only; nothing is stored. The changes are applied to the open months of the current forecast each time.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForecastSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioComparison"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/scenarios/{scenario}/draft": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "scenario",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Make a budget draft of a scenario",
+        "description": "Starts a new draft of the adopted budget of the twelve months, with what the scenario changes in the planned estimate, never below zero. Somebody still has to adopt it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ForecastSettings"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "operation"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7869,6 +8210,350 @@
           },
           "fine": {
             "type": "boolean"
+          }
+        }
+      },
+      "ScenarioChange": {
+        "type": "object",
+        "required": [
+          "kind",
+          "category_id",
+          "recurring_id",
+          "from",
+          "to",
+          "amount",
+          "note"
+        ],
+        "description": "Amounts are in the currency of the space and go in the direction of the category: more expense, or more income. once: an amount more in the month from, or less if negative. regular: an amount more in each month from one to another. instead: another whole amount of a category in each month from one on, not less than what already happened. recurring: another amount from the month from on, or an end after the month to, for a confirmed recurring payment.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "once",
+              "regular",
+              "instead",
+              "recurring"
+            ]
+          },
+          "category_id": {
+            "type": "string",
+            "description": "Empty for recurring."
+          },
+          "recurring_id": {
+            "type": "string",
+            "description": "Only for recurring."
+          },
+          "from": {
+            "type": "string",
+            "description": "YYYY-MM"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last month of regular, or the last month in which a recurring payment comes; otherwise empty."
+          },
+          "amount": {
+            "type": "string",
+            "description": "Empty only for a recurring payment that ends."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "ScenarioInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "changes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ScenarioChange"
+            }
+          }
+        }
+      },
+      "Scenario": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ScenarioInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "version",
+              "changed_by",
+              "changed_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "changed_by": {
+                "type": "string"
+              },
+              "changed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "ScenarioComparison": {
+        "type": "object",
+        "required": [
+          "scenario",
+          "settings",
+          "currency",
+          "months",
+          "open",
+          "planned",
+          "usual"
+        ],
+        "properties": {
+          "scenario": {
+            "$ref": "#/components/schemas/Scenario"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ForecastSettings"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            }
+          },
+          "planned": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Null if the estimate is not possible.",
+            "required": [
+              "without",
+              "with",
+              "lines"
+            ],
+            "properties": {
+              "without": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "left",
+                  "low",
+                  "end"
+                ],
+                "properties": {
+                  "left": {
+                    "$ref": "#/components/schemas/BudgetYear"
+                  },
+                  "low": {
+                    "type": "object",
+                    "required": [
+                      "date",
+                      "amount"
+                    ],
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "end": {
+                    "type": "string"
+                  }
+                },
+                "description": "Left: income less expenses and movements by month. Low and end: all accounts together; null if they cannot be calculated."
+              },
+              "with": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "left",
+                  "low",
+                  "end"
+                ],
+                "properties": {
+                  "left": {
+                    "$ref": "#/components/schemas/BudgetYear"
+                  },
+                  "low": {
+                    "type": "object",
+                    "required": [
+                      "date",
+                      "amount"
+                    ],
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "end": {
+                    "type": "string"
+                  }
+                }
+              },
+              "lines": {
+                "type": "array",
+                "description": "What the scenario changed, by category or movement and month.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "by"
+                  ],
+                  "properties": {
+                    "category_id": {
+                      "type": "string"
+                    },
+                    "movement": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "$ref": "#/components/schemas/BudgetYear"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "usual": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Null if the estimate is not possible.",
+            "required": [
+              "without",
+              "with",
+              "lines"
+            ],
+            "properties": {
+              "without": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "left",
+                  "low",
+                  "end"
+                ],
+                "properties": {
+                  "left": {
+                    "$ref": "#/components/schemas/BudgetYear"
+                  },
+                  "low": {
+                    "type": "object",
+                    "required": [
+                      "date",
+                      "amount"
+                    ],
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "end": {
+                    "type": "string"
+                  }
+                },
+                "description": "Left: income less expenses and movements by month. Low and end: all accounts together; null if they cannot be calculated."
+              },
+              "with": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "left",
+                  "low",
+                  "end"
+                ],
+                "properties": {
+                  "left": {
+                    "$ref": "#/components/schemas/BudgetYear"
+                  },
+                  "low": {
+                    "type": "object",
+                    "required": [
+                      "date",
+                      "amount"
+                    ],
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "end": {
+                    "type": "string"
+                  }
+                }
+              },
+              "lines": {
+                "type": "array",
+                "description": "What the scenario changed, by category or movement and month.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "by"
+                  ],
+                  "properties": {
+                    "category_id": {
+                      "type": "string"
+                    },
+                    "movement": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "$ref": "#/components/schemas/BudgetYear"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

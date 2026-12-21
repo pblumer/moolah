@@ -277,7 +277,7 @@ func (a *App) publish(i *instance.Instance) *identity.Service {
 	budgets := budget.NewService(i.Store(), accounts, spaces, payments)
 	transfers := recurring.NewTransfers(i.Store(), accounts)
 	a.open.Store(&opened{i, s, spaces, accounts, budgets, payments, export.NewService(i.Store(), accounts, budgets),
-		forecast.NewService(accounts, budgets, spaces, i.Store(), transfers), transfers, unusual.NewService(i.Store(), payments)})
+		forecast.NewService(accounts, budgets, spaces, i.Store(), transfers, i.Store()), transfers, unusual.NewService(i.Store(), payments)})
 	return s
 }
 

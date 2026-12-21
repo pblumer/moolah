@@ -1358,6 +1358,31 @@ async function seeUnusual(page: Page): Promise<void> {
   assert.equal(await page.evaluate("document.activeElement.id"), "unusual-title");
 }
 
+/** Asks what if, with a phone in hand: nothing but the scenario is stored. */
+async function seeScenario(page: Page): Promise<void> {
+  await openPage(page, "budgets");
+  await openPage(page, "scenarios");
+  await tabTo(page, `#scenarios-none ~ p a[href="#/scenario/new"]`);
+  await page.press("Enter");
+  await page.waitFor(`${isOpen("scenario")} && document.querySelector("#scenario-changes > li") !== null`);
+  await page.evaluate(`(() => {
+    const form = document.querySelector("#scenario-form");
+    form.elements.name.value = "Bike <b>";
+    const change = document.querySelector("#scenario-changes > li");
+    const category = change.querySelector("[name=category_id]");
+    category.value = [...category.options].find((o) => o.text.includes("Contracts")).value;
+    change.querySelector("[name=amount]").value = "900";
+  })()`);
+  await tabTo(page, `#scenario-form button[type=submit]`);
+  await page.press("Enter");
+  await page.waitFor(
+    `document.querySelector("#scenario-title").innerText === "Bike <b>" && document.querySelector("#scenario-result").checkVisibility()`,
+  );
+  await arrive(page, "signed_in");
+  await openPage(page, "scenarios");
+  await page.waitFor(`document.querySelector("#scenarios-list").innerText.includes("Bike <b>")`);
+}
+
 /** Makes a draft from the payments of decideRecurring and a large purchase. */
 async function proposeBudget(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
@@ -1849,6 +1874,7 @@ describe("setup", { concurrency: true }, () => {
       await seeBalances(page);
       await seeReserves(page);
       await seeUnusual(page);
+      await seeScenario(page);
       await exportFiles(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);

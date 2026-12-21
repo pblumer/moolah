@@ -104,6 +104,8 @@ type Ledger interface {
 type Budgets interface {
 	Budgets(ctx context.Context, scope space.Scope) ([]budget.Budget, error)
 	Revision(ctx context.Context, scope space.Scope, id string) (budget.Revision, error)
+	Start(ctx context.Context, scope space.Scope, operation, first, copyID string) (budget.Revision, error)
+	Save(ctx context.Context, scope space.Scope, id string, version int64, in []budget.LineInput) (budget.Revision, error)
 	Usual(ctx context.Context, scope space.Scope, in budget.Settings, currency string) (budget.Usual, error)
 }
 
@@ -119,11 +121,12 @@ type Service struct {
 	spaces    Spaces
 	cash      Cash
 	transfers Transfers
+	scenarios Scenarios
 }
 
 // NewService returns a service that reads from others.
-func NewService(accounts Ledger, budgets Budgets, spaces Spaces, cash Cash, transfers Transfers) *Service {
-	return &Service{accounts, budgets, spaces, cash, transfers}
+func NewService(accounts Ledger, budgets Budgets, spaces Spaces, cash Cash, transfers Transfers, scenarios Scenarios) *Service {
+	return &Service{accounts, budgets, spaces, cash, transfers, scenarios}
 }
 
 // due is a recurring payment with the month in which it is due and the one in
@@ -149,8 +152,12 @@ type facts struct {
 	reports  []ledger.Month
 	plans    [budget.Months]map[string]money.Amount // by line; nil without a budget
 	usual    map[string]budget.Year                 // by line; nil if unknown
-	basis    budget.Proposal
-	dues     []due
+	scenario []effect                               // applied to open months
+	// changed collects what the scenario changed, by line, for the planned and
+	// the usual estimate.
+	changed map[string]*[2]budget.Year
+	basis   budget.Proposal
+	dues    []due
 }
 
 // Year calculates the forecast of twelve months. It records nothing.
@@ -481,7 +488,7 @@ func (f facts) calculate() (Forecast, error) {
 		for key, year := range f.usual {
 			before[key] = year[i]
 		}
-		for _, e := range []struct {
+		for kind, e := range []struct {
 			possible bool
 			lines    map[string]money.Amount
 			to       func(*Row) *budget.Year
@@ -496,6 +503,18 @@ func (f facts) calculate() (Forecast, error) {
 				}
 				if result, err = f.estimate(i, e.lines, happened); err != nil {
 					return Forecast{}, err
+				}
+				if len(f.scenario) > 0 {
+					changed, err := f.apply(i, result, happened)
+					if err != nil {
+						return Forecast{}, err
+					}
+					for line, by := range changed {
+						if f.changed[line] == nil {
+							f.changed[line] = &[2]budget.Year{empty, empty}
+						}
+						f.changed[line][kind][i] = by
+					}
 				}
 			}
 			if err := fill(i, result, e.to); err != nil {

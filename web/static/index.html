@@ -480,6 +480,23 @@
 <label><span data-i18n="field.tags_input">Tags, separated by commas</span><input name="tags" list="tags" autocomplete="off" /></label>
 </template>
 <datalist id="counterparties"></datalist><datalist id="tags"></datalist>
+<template id="scenario-change"><li><fieldset class="fields"><legend></legend>
+<label><span data-i18n="scenario.kind">What changes</span><select name="kind">
+<option value="once" data-i18n="scenario.once">An amount once</option>
+<option value="regular" data-i18n="scenario.regular">An amount each month for a while</option>
+<option value="instead" data-i18n="scenario.instead">Another amount each month</option>
+<option value="recurring" data-i18n="scenario.recurring">A recurring payment</option>
+</select></label>
+<label class="category"><span data-i18n="field.category">Category</span><select name="category_id"></select></label>
+<label class="recurring"><span data-i18n="scenario.recurring_payment">Recurring payment</span><select name="recurring_id"></select></label>
+<div class="pair">
+<label><span data-i18n="scenario.from">From</span><input name="from" type="month" pattern="[0-9]{4}-[0-9]{2}" placeholder="2027-03" required /></label>
+<label class="to"><span class="to-regular" data-i18n="scenario.to">Until</span><span class="to-recurring" data-i18n="scenario.last">Last one in, if it ends</span><input name="to" type="month" pattern="[0-9]{4}-[0-9]{2}" placeholder="2027-12" /></label>
+</div>
+<label><span class="amount-once" data-i18n="scenario.amount">Amount</span><span class="amount-regular" data-i18n="scenario.amount_regular">Amount more each month</span><span class="amount-instead" data-i18n="scenario.amount_instead">Whole amount each month</span><span class="amount-recurring" data-i18n="scenario.amount_recurring">New amount, if it changes</span><input name="amount" inputmode="decimal" autocomplete="off" /></label>
+<label><span data-i18n="field.note">Note</span><input name="note" maxlength="200" autocomplete="off" /></label>
+<button type="button" class="secondary" data-i18n="action.remove">Remove</button>
+</fieldset></li></template>
 <template id="part"><div class="part fields">
 <label class="big"><span><span data-i18n="field.amount">Amount</span> <span class="code"></span></span><input name="part_amount" inputmode="decimal" autocomplete="off" required /></label>
 <fieldset class="quick"><legend class="unseen" data-i18n="category.frequent">Frequent categories</legend><span></span></fieldset>
@@ -552,7 +569,7 @@
 <div class="content">
 <p id="no-budgets" data-i18n="budget.none" hidden>No budget yet. Start a draft, enter what you expect, and adopt it when it fits.</p>
 <ul id="budgets" class="list rows"></ul>
-<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/unusual" data-i18n="unusual.title">Unusual transactions</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
+<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/scenarios" data-i18n="scenario.list">Scenarios</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/unusual" data-i18n="unusual.title">Unusual transactions</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
 <form id="start-budget" hidden>
 <h2 data-i18n="budget.new">New draft</h2>
 <div class="pair">
@@ -749,7 +766,7 @@
 <ul id="forecast-rows" class="list rows"></ul>
 </section>
 </div>
-<p class="links"><a href="#/balances" data-i18n="balances.title">Balances to come</a></p>
+<p class="links"><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/scenarios" data-i18n="scenario.list">Scenarios</a></p>
 <div id="forecast-missing"></div>
 <details id="forecast-why"><summary data-i18n="forecast.basis">What “as so far” is based on</summary><div id="forecast-basis" class="fields"></div></details>
 </div>
@@ -780,6 +797,51 @@
 </div>
 <p class="links"><a href="#/reserves" data-i18n="reserves.title">Reserves</a><a href="#/transfers" data-i18n="transfers.title">Regular transfers</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
 </div>
+</div>
+</section>
+
+<section data-page="scenarios" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/forecast"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="forecast.title">Forecast</span></a>
+<h1 tabindex="-1" data-i18n="scenario.list">Scenarios</h1>
+</div>
+<div class="content">
+<p class="hint" data-i18n="scenario.hint">A scenario asks “what if”: a new car, a raise, a contract that ends. Only its changes are kept, and each time they are applied to the current forecast. Your transactions, budgets and recurring payments stay as they are.</p>
+<p id="scenarios-none" hidden data-i18n="scenario.none">No scenario yet.</p>
+<ul id="scenarios-list" class="list rows"></ul>
+<p data-prepare><a class="button" href="#/scenario/new" data-i18n="scenario.new">New scenario</a></p>
+</div>
+</section>
+
+<section data-page="scenario" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/scenarios"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="scenario.list">Scenarios</span></a>
+<h1 id="scenario-title" tabindex="-1"><span data-i18n="scenario.new">New scenario</span></h1>
+</div>
+<div class="content">
+<section id="scenario-result" class="fields" hidden>
+<h2 data-i18n="scenario.compared">Without and with the scenario</h2>
+<fieldset id="scenario-estimate" class="segments"><legend class="unseen" data-i18n="scenario.estimate">Estimate</legend>
+<label><input type="radio" name="scenario_estimate" value="planned" checked /><span data-i18n="forecast.planned">As planned</span></label>
+<label><input type="radio" name="scenario_estimate" value="usual" /><span data-i18n="forecast.usual">As so far</span></label>
+</fieldset>
+<p id="scenario-range" class="hint"></p>
+<dl id="scenario-sums" class="sums"></dl>
+<section class="scroller" data-i18n-label="forecast.by_month"><table id="scenario-months"></table></section>
+<p id="scenario-not-possible" class="hint" hidden data-i18n="scenario.not_possible">This estimate is not possible for these months.</p>
+<p class="actions" data-prepare><button id="scenario-draft" type="button" class="secondary" data-i18n="scenario.draft">Make a budget draft of it</button>
+<button id="scenario-copy" type="button" class="secondary" data-i18n="scenario.copy">Copy</button></p>
+<p class="hint" data-i18n="scenario.draft_hint">The draft is a new version of the budget in force, with what the scenario changes as planned. Somebody still has to adopt it.</p>
+</section>
+<form id="scenario-form" class="fields">
+<label><span data-i18n="scenario.name">Name</span><input name="name" maxlength="64" required autocomplete="off" /></label>
+<p class="hint" data-i18n="scenario.amount_hint">Amounts go in the direction of the category: more expense, or more income. A negative amount means less.</p>
+<ol id="scenario-changes" class="list"></ol>
+<p><button id="scenario-add" type="button" class="secondary" data-i18n="scenario.add">Add a change</button></p>
+<p data-prepare><button type="submit" data-i18n="action.save">Save</button></p>
+<p id="scenario-actions" class="actions" data-prepare hidden><button data-i18n="action.delete" id="delete-scenario" type="button" class="secondary">Delete</button>
+<button data-i18n="action.delete_confirm" id="confirm-delete-scenario" type="button" hidden>Yes, delete</button></p>
+</form>
 </div>
 </section>
 
