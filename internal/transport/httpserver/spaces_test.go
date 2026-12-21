@@ -185,10 +185,14 @@ var budgetYears atomic.Int64
 // rateDays makes sure that every rate has its own day.
 var rateDays atomic.Int64
 
-// fill replaces the placeholders with new content of the shared space.
-func (h household) fill(t *testing.T, who string) func(string) string {
+// fill replaces the placeholders with new content of the shared space. It
+// adds only what the placeholders in need ask for, so that each route is
+// checked quickly.
+func (h household) fill(t *testing.T, who, need string) func(string) string {
 	t.Helper()
-	other := h.ownSpace(t, who)
+	needs := func(names ...string) bool {
+		return slices.ContainsFunc(names, func(name string) bool { return strings.Contains(need, name) })
+	}
 	path := "/api/v1/spaces/" + h.shared
 	_, category, _ := h.people["owner"].do("POST", path+"/categories", `{"operation":"`+uuid.New().String()+`","type":"expense","name":"X","parent_id":""}`)
 	values := []string{"{account}", h.newAccount(t), "{category}", category["id"].(string), "{month}", "2026-01", "{operation}", uuid.New().String()}
@@ -198,77 +202,100 @@ func (h household) fill(t *testing.T, who string) func(string) string {
 	if !ok {
 		t.Fatal(created)
 	}
-	day := func() string {
-		return time.Date(2000, 1, int(rateDays.Add(1)), 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	values = append(values, "{transaction}", id)
+	if needs("{rate}", "{day}") {
+		day := func() string {
+			return time.Date(2000, 1, int(rateDays.Add(1)), 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+		}
+		rate := h.post(t, "owner", path+"/rates", `{"operation":"{operation}","date":"`+day()+`","base":"EUR","quote":"CHF","value":"0.9","source":"Bank"}`)
+		values = append(values, "{rate}", rate["id"].(string), "{day}", day())
 	}
-	rate := h.post(t, "owner", path+"/rates", `{"operation":"{operation}","date":"`+day()+`","base":"EUR","quote":"CHF","value":"0.9","source":"Bank"}`)
-	values = append(values, "{rate}", rate["id"].(string), "{day}", day())
-	draft := h.post(t, "owner", path+"/imports", strings.ReplaceAll(statementFile, "{account}", h.newAccount(t)))
-	var rules []map[string]any
-	h.list(t, "owner", path+"/rules", `{"operation":"`+uuid.New().String()+`","enabled":true,"text":"x","category_id":"`+category["id"].(string)+`"}`, &rules)
-	ids := []string{}
-	for _, r := range rules {
-		ids = append(ids, r["id"].(string))
+	if needs("{import}", "{review}") {
+		draft := h.post(t, "owner", path+"/imports", strings.ReplaceAll(statementFile, "{account}", h.newAccount(t)))
+		values = append(values, "{import}", draft["id"].(string), "{review}", draft["review"].(string))
 	}
-	order, err := json.Marshal(ids)
-	if err != nil {
-		t.Fatal(err)
+	if needs("{rule}", "{rules}") {
+		var rules []map[string]any
+		h.list(t, "owner", path+"/rules", `{"operation":"`+uuid.New().String()+`","enabled":true,"text":"x","category_id":"`+category["id"].(string)+`"}`, &rules)
+		ids := []string{}
+		for _, r := range rules {
+			ids = append(ids, r["id"].(string))
+		}
+		order, err := json.Marshal(ids)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values = append(values, "{rule}", ids[0], "{rules}", string(order))
 	}
-	values = append(values, "{rule}", ids[0], "{rules}", string(order))
-	values = append(values, "{import}", draft["id"].(string), "{review}", draft["review"].(string))
 	year := func() string { return fmt.Sprintf("%d-04", 2000+budgetYears.Add(1)) }
-	first := year()
-	budget := h.post(t, "owner", path+"/budgets", `{"operation":"{operation}","first_month":"`+first+`"}`)["id"].(string)
-	if status, got, _ := h.people["owner"].do("PUT", path+"/budgets/"+budget, `{"version":1,"lines":[{"movement":"sent","amounts":`+amounts+`}]}`); status != 200 {
-		t.Fatal(got)
+	if needs("{budget}", "{until}", "{free}") {
+		first := year()
+		budget := h.post(t, "owner", path+"/budgets", `{"operation":"{operation}","first_month":"`+first+`"}`)["id"].(string)
+		if status, got, _ := h.people["owner"].do("PUT", path+"/budgets/"+budget, `{"version":1,"lines":[{"movement":"sent","amounts":`+amounts+`}]}`); status != 200 {
+			t.Fatal(got)
+		}
+		values = append(values, "{budget}", budget, "{until}", first, "{free}", year())
 	}
-	values = append(values, "{budget}", budget, "{until}", first, "{free}", year())
-	if status, got, _ := h.people["owner"].do("POST", path+"/recurring", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+rent)); status != 204 {
-		t.Fatal(got)
-	}
-	_, all, _ := h.people["owner"].do("GET", path+"/recurring", "")
-	for _, r := range all["confirmed"].([]any) {
-		if r := r.(map[string]any); r["category_id"] == category["id"] {
-			values = append(values, "{recurring}", r["id"].(string))
+	if needs("{recurring}") {
+		if status, got, _ := h.people["owner"].do("POST", path+"/recurring", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+rent)); status != 204 {
+			t.Fatal(got)
+		}
+		_, all, _ := h.people["owner"].do("GET", path+"/recurring", "")
+		for _, r := range all["confirmed"].([]any) {
+			if r := r.(map[string]any); r["category_id"] == category["id"] {
+				values = append(values, "{recurring}", r["id"].(string))
+			}
 		}
 	}
-	values = append(values, "{savings}", h.newAccount(t))
-	if status, got, _ := h.people["owner"].do("POST", path+"/transfers", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+saving)); status != 204 {
-		t.Fatal(got)
-	}
-	_, transfers, _ := h.people["owner"].do("GET", path+"/transfers", "")
-	for _, one := range transfers["confirmed"].([]any) {
-		if one := one.(map[string]any); one["from_id"] == values[1] {
-			values = append(values, "{transfer}", one["id"].(string))
+	if needs("{savings}", "{transfer}") {
+		values = append(values, "{savings}", h.newAccount(t))
+		if status, got, _ := h.people["owner"].do("POST", path+"/transfers", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+saving)); status != 204 {
+			t.Fatal(got)
+		}
+		_, transfers, _ := h.people["owner"].do("GET", path+"/transfers", "")
+		for _, one := range transfers["confirmed"].([]any) {
+			if one := one.(map[string]any); one["from_id"] == values[1] {
+				values = append(values, "{transfer}", one["id"].(string))
+			}
 		}
 	}
-	scenario := h.post(t, "owner", path+"/scenarios", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+bike))
-	adopted := year()
-	plan := h.post(t, "owner", path+"/budgets", `{"operation":"{operation}","first_month":"`+adopted+`"}`)["id"].(string)
-	if status, got, _ := h.people["owner"].do("PUT", path+"/budgets/"+plan, `{"version":1,"lines":[{"movement":"sent","amounts":`+amounts+`}]}`); status != 200 {
-		t.Fatal(got)
+	if needs("{scenario}") {
+		scenario := h.post(t, "owner", path+"/scenarios", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+bike))
+		values = append(values, "{scenario}", scenario["id"].(string))
 	}
-	if status, got, _ := h.people["owner"].do("POST", path+"/budgets/"+plan+"/adoption", `{"operation":"`+uuid.New().String()+`","version":2}`); status >= 300 {
-		t.Fatal(got)
+	if needs("{adopted}") {
+		adopted := year()
+		plan := h.post(t, "owner", path+"/budgets", `{"operation":"{operation}","first_month":"`+adopted+`"}`)["id"].(string)
+		if status, got, _ := h.people["owner"].do("PUT", path+"/budgets/"+plan, `{"version":1,"lines":[{"movement":"sent","amounts":`+amounts+`}]}`); status != 200 {
+			t.Fatal(got)
+		}
+		if status, got, _ := h.people["owner"].do("POST", path+"/budgets/"+plan+"/adoption", `{"operation":"`+uuid.New().String()+`","version":2}`); status >= 300 {
+			t.Fatal(got)
+		}
+		values = append(values, "{adopted}", adopted)
 	}
-	values = append(values, "{scenario}", scenario["id"].(string), "{adopted}", adopted)
-	// The same expense twice, from the same account.
-	twice := strings.NewReplacer(append([]string{"{account}", h.newAccount(t)}, values[2:]...)...).Replace(spending)
-	for range 2 {
-		h.post(t, "owner", path+"/transactions", `{"operation":"`+uuid.New().String()+`",`+twice)
-	}
-	_, unusual, _ := h.people["owner"].do("GET", path+"/unusual?today=2026-01-20", "")
-	for _, one := range unusual["findings"].([]any) {
-		if one := one.(map[string]any); one["kind"] == "duplicate" {
-			values = append(values, "{duplicate}", one["subject"].(string))
+	if needs("{duplicate}") { // the same expense twice, from the same account
+		twice := strings.NewReplacer(append([]string{"{account}", h.newAccount(t)}, values[2:]...)...).Replace(spending)
+		for range 2 {
+			h.post(t, "owner", path+"/transactions", `{"operation":"`+uuid.New().String()+`",`+twice)
+		}
+		_, unusual, _ := h.people["owner"].do("GET", path+"/unusual?today=2026-01-20", "")
+		for _, one := range unusual["findings"].([]any) {
+			if one := one.(map[string]any); one["kind"] == "duplicate" {
+				values = append(values, "{duplicate}", one["subject"].(string))
+			}
 		}
 	}
-	values = append(values, "{transaction}", id, "{other}", other,
-		"{movement}", h.movement(t, "owner", h.shared, "sent"), "{counterpart}", h.movement(t, who, other, "received"))
-	// Last, because anything new changes the proposal.
-	proposed := `{"today":"2026-03-15","first_month":"` + year() + `","accounts":["` + created["account_id"].(string) + `"],"months":["2026-01"]}`
-	fingerprint := h.post(t, "owner", path+"/budget-proposal", proposed)["fingerprint"].(string)
-	values = append(values, "{proposed}", proposed, "{fingerprint}", fingerprint)
+	if needs("{other}", "{movement}", "{counterpart}") {
+		other := h.ownSpace(t, who)
+		values = append(values, "{other}", other,
+			"{movement}", h.movement(t, "owner", h.shared, "sent"), "{counterpart}", h.movement(t, who, other, "received"))
+	}
+	if needs("{proposed}", "{fingerprint}") { // last, because anything new changes the proposal
+		proposed := `{"today":"2026-03-15","first_month":"` + year() + `","accounts":["` + created["account_id"].(string) + `"],"months":["2026-01"]}`
+		fingerprint := h.post(t, "owner", path+"/budget-proposal", proposed)["fingerprint"].(string)
+		values = append(values, "{proposed}", proposed, "{fingerprint}", fingerprint)
+	}
 	return strings.NewReplacer(values...).Replace
 }
 
@@ -345,7 +372,11 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 		path = strings.Replace(path, "{transaction}", "{movement}", 1)
 	}
 	request := func(who, id string) (int, map[string]any) {
-		fill := h.fill(t, who)
+		need := path + body
+		if strings.Contains(body, "{unsorted}") {
+			need += "{import}"
+		}
+		fill := h.fill(t, who, need)
 		if strings.HasSuffix(path, "/undoing") {
 			h.post(t, "owner", "/api/v1/spaces/"+h.shared+"/imports/"+fill("{import}")+"/booking", fill(`{"operation":"{operation}","review":"{review}"}`))
 			fill = strings.NewReplacer("{import}", fill("{import}"), "{operation}", uuid.New().String()).Replace
