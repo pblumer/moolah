@@ -1,0 +1,119 @@
+# M5 implementation plan
+
+Status: approved by the product owner on 2026-12-21, together with [ADR-0015](../adr/0015-agents-and-mcp.md). Scope is work package M5 of the [beta program](beta-program.md).
+
+## Outcome
+
+A person lets an agent of their choice, such as Claude, read the finances of one space and do routine bookkeeping in it: enter a receipt, split a payment, fix a category, reverse a mistake. The agent can do only what the person allowed, within amounts and categories the person chose; what is beyond them waits for the person's approval. Every call is audited, and the person can stop the agent at any moment. No agent can move real money, because the program cannot.
+
+## Delivery order
+
+Eight narrow PRs. Each leaves `main` usable.
+
+| PR | Content | Depends on |
+| --- | --- | --- |
+| M5.1 | Spike: MCP version, library, transport, size of the binary | ADR-0015 accepted |
+| M5.2 | Agents, tokens, expiry, revocation; the agent as a principal in every service | M5.1 |
+| M5.3 | Read tools over MCP, with limits against copying everything | M5.2 |
+| M5.4 | Booking tools with limits per grant | M5.3 |
+| M5.5 | Proposals and approvals | M5.4 |
+| M5.6 | `moolah mcp` for stdio clients, and a sample agent | M5.3 |
+| M5.7 | Category suggestions from a local language model | M5.2 |
+| M5.8 | Measurements, attacks and gate evidence | All |
+
+### M5.1 - Spike
+
+- Check the official Go SDK of MCP: license, dependencies, build without CGO on the six release targets, size of the binary, support of protocol version 2026-07-28 without sessions.
+- A tool that answers with the program version, served at `/mcp` on 127.0.0.1 and called by the SDK's own client in a test. Requests with an `Origin` header and without a token are refused.
+- Record the result in ADR-0015: SDK pinned, or a small implementation of tools only.
+
+Acceptance: the release builds of CI stay without CGO; the size of the binary and the licenses are recorded; the test calls the tool and is refused without a token.
+
+### M5.2 - Agents
+
+- Tables for agents, their grants per space and their tokens; migration and triggers like those of the other tables.
+- Page "Agents" in the settings: an owner creates an agent for spaces they own, chooses read, propose or book, the accounts and categories, the largest amount and the number a day, and the expiry. The token is shown once. Revoke, renew, change the grant, see the last use.
+- `space.Scope` gets the agent as principal. Every service that checks a capability works unchanged; a new check rejects an agent where only a person may act (members, settings, exports, imports, budgets, approvals).
+- The REST API refuses agent tokens; `/mcp` refuses sessions.
+- Audit: created, changed, renewed, revoked, every call with its outcome.
+
+Acceptance: an expired, revoked or renewed token is refused at once; an agent whose person lost the role is refused; an agent cannot reach a route of the REST API; every refusal is audited. Route test for the new pages.
+
+### M5.3 - Read tools
+
+- `list_spaces`, `list_accounts`, `list_categories`, `get_balances`, `search_transactions`, `get_month`, `get_budget_comparison`, `get_forecast`, `list_unusual`, `list_recurring`. Inputs and outputs have JSON schemas; amounts are decimal strings with their currency, never numbers.
+- Pages of at most 100 rows; at most 2,000 rows a day per agent and space, then a clear error until the next day. Texts that came from banks are marked as such in the output, so that an agent can tell data from instructions.
+- Errors name a code and never reveal whether something exists in another space.
+
+Acceptance: every tool in a space without a grant answers the same as for something that does not exist; IDs of another space, aggregates and search find nothing there; the daily limit stops a loop that pages through 100,000 entries; the outputs agree with the REST API for the same request.
+
+### M5.4 - Booking tools
+
+- `record_transaction` (with several parts, so also a split), `categorize_transaction`, `reverse_transaction`. Every call needs an operation ID; the expected version where something is changed.
+- The limits of the grant are checked in the application service, not in the adapter: allowed accounts and categories, the largest amount (converted with the rate of the day if the account has another currency; without a rate it is beyond the limit), and the number a day.
+- Answers: `booked`, `replayed`, `refused` with a reason, `conflict`.
+
+Acceptance: each limit refuses one step above it and allows the step at it; the same operation ID with the same input books once, with another input it is refused; two calls at the same time with the same ID book once; a refused call changes no table (compared row by row).
+
+### M5.5 - Proposals and approvals
+
+- `propose_transaction` and `propose_categorization`, and booking beyond a limit that the grant allows as a proposal. `get_operation` tells an agent what became of its operation.
+- A proposal stores the tool, space, agent, operation ID, normalized input, its hash and the versions. It expires after 7 days.
+- Page "To approve" with the exact content, who proposed it and why; approve or refuse. Approving checks everything again and books with the stored operation ID.
+- No tool approves. An approval cannot be reused for another input.
+
+Acceptance: approve, refuse, expired, approved after the grant was narrowed (refused), approved after the transaction changed (conflict), approved twice (booked once), input changed after the proposal (refused); the agent sees the right state each time. The browser test approves a proposal on a phone.
+
+### M5.6 - stdio and a sample agent
+
+- `moolah mcp` reads the address and the token from the environment or a file with private permissions, forwards messages to the instance and opens no database.
+- A sample agent in the tests: it reads the fixture statements of `testdata/statements`, records only the transactions its grant allows, proposes the others, and then reads the committed state back. It runs against a real instance through `moolah mcp`.
+- Instructions for Claude Desktop and Claude Code in the documentation.
+
+Acceptance: the sample agent books exactly the allowed fixture transactions and proposes the rest; after approval it sees them booked; with a revoked token it gets nothing; the launch test on three systems starts `moolah mcp`.
+
+### M5.7 - Category suggestions from a local model
+
+- Off by default. The owner of a space enters the address of a model on 127.0.0.1; other addresses are refused. The page lists what is sent.
+- For a transaction without a category: date, amount, currency, counterparty, text and the names of the categories. The answer must be one of the sent categories, by its number in the list; anything else is ignored. It is a suggestion in the inbox, never a booking.
+- Time limit and size limit for the answer; the program works the same when the model is missing.
+
+Acceptance: a fake model in the test that answers with instructions, unknown categories, too much text, too late, or nothing at all: each time no booking and no other category than one that was sent. A transaction text that tries to instruct the model cannot reach a category of another space. No request leaves 127.0.0.1.
+
+### M5.8 - Measurements and gate evidence
+
+With 100,000 entries on the CI runner: a read tool within 300 ms, a booking within 300 ms, the daily limit within 1 second of the first refused page. Attacks from the security design as tests: payload substitution, replay, approval after a change, an agent of another person, a token in a URL or with a browser origin. Updated threat model and user texts.
+
+## Exit gate evidence to collect
+
+| Gate requirement | Evidence |
+| --- | --- |
+| Denied, approved, replayed, expired and conflict flows show no way around the checks | M5.4, M5.5, M5.8 |
+| Negative tests for other spaces and for copying many rows | M5.3, M5.8 |
+| A sample agent records only allowed fixture transactions and sees committed state | M5.6 |
+| No real bank transaction is exposed | ADR-0015; the tools list; M5.8 |
+| Authenticated remote MCP strictly opt-in | Only 127.0.0.1 in M5; remote access needs M6 and its own decision |
+
+## Not in M5
+
+- Remote access to MCP, OAuth, and agents on another computer (M6).
+- Tools for imports, budgets, goals, scenarios, rules, exports, members or settings.
+- Language models on other computers, and any use of a model other than a category suggestion.
+- Agents that act in several spaces with one call.
+
+## Risks
+
+- **Instructions in data.** A text from a bank or a receipt can tell an agent to do something. The program cannot stop an agent from following it; it can make sure the agent cannot do more than its grant, and mark which texts came from outside.
+- **Too generous grants.** If people allow everything, the limits protect nothing. The page starts with read only and small limits, and says what each choice allows.
+- **Approval fatigue.** If every receipt needs an approval, people approve without reading. Limits that fit everyday purchases, and the exact content on the approval page.
+- **The library moves fast.** MCP changed its core in 2026. The SDK is pinned, and the tools are a thin layer over the services, so a change of library touches only the adapter.
+
+## Decided on 2026-12-21
+
+| Decision | Result |
+| --- | --- |
+| ADR-0015 as a whole | Accepted |
+| Library | Official Go SDK if the spike confirms it; otherwise own implementation of tools only |
+| Who creates an agent | Owners of the space only |
+| What an agent may do in M5 | Read, propose, and book within limits; no other tools |
+| Language model | In M5 only a local one, only for category suggestions; external providers later |
