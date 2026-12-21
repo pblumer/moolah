@@ -212,7 +212,7 @@ Limits: one account in francs, no transfers, card bills, late statements, confir
 
 ## Exit gate evidence
 
-All tests named here ran in CI run 50828971277 for PR #47, on Linux, macOS (arm64) and Windows (amd64), except the browser test and the measurements, which ran on Linux only. Their data is invented.
+All tests named here ran in CI run 50840690743 for PR #47, on Linux, macOS (arm64) and Windows (amd64), except the browser test and the measurements, which ran on Linux only. Their data is invented.
 
 | Gate requirement | Evidence |
 | --- | --- |
@@ -228,14 +228,14 @@ Measured on the CI runner with 100,000 entries (`make measure`, same run). The v
 
 | Task | Time | Limit |
 | --- | --- | --- |
-| Forecast of the year | 883 ms | 2 s |
-| Balances of all accounts | 1086 ms | 2 s |
-| Comparison of a scenario | 1081 ms | 2 s |
-| Saving goals | 1078 ms | 2 s |
-| Trend of all income and expenses | 486 ms | 2 s |
-| Kept forecast compared | 440 ms | 2 s |
-| Unusual transactions | 355 ms | 1 s |
-| Reserves | 203 ms | 300 ms |
+| Forecast of the year | 1115 ms | 2 s |
+| Balances of all accounts | 1395 ms | 2 s |
+| Comparison of a scenario | 1389 ms | 2 s |
+| Saving goals | 1370 ms | 2 s |
+| Trend of all income and expenses | 616 ms | 2 s |
+| Kept forecast compared | 560 ms | 2 s |
+| Unusual transactions | 442 ms | 1 s |
+| Reserves | 250 ms | 300 ms |
 
 The measurement calls the services directly, without HTTP and browser. The plan allowed 3 seconds for the comparison of a scenario; the test holds it to 2.
 
