@@ -531,6 +531,32 @@ export interface TransferCandidate extends Omit<TransferInput, "state"> {
   payments: RecurringPayment[];
 }
 
+/** Something that may be wrong, with its reason in numbers. */
+export interface Finding {
+  kind: "high" | "new" | "duplicate" | "changed" | "missing";
+  subject: string;
+  transaction_id: string;
+  recurring_id: string;
+  date: string;
+  account_id: string;
+  counterparty: string;
+  category_id: string;
+  amount: string;
+  currency: string;
+  usual: string | null;
+  low: string | null;
+  count: number;
+  other: string;
+  recorded: string;
+}
+
+export interface Unusual {
+  today: string;
+  window: number;
+  findings: Finding[];
+  fine: Finding[];
+}
+
 /** What to set aside for an expense that comes less often than monthly. */
 export interface Reserve {
   recurring_id: string;
@@ -899,6 +925,10 @@ export const api = {
     call("PUT", `spaces/${space}/recurring/${id}`, { version, ...one }),
   deleteRecurring: (space: string, { id, version }: Recurring) =>
     call("POST", `spaces/${space}/recurring/${id}/deletion`, { version }),
+  unusual: (space: string, today: string) =>
+    call("GET", `spaces/${space}/unusual?${new URLSearchParams({ today })}`) as Promise<Unusual>,
+  setFine: (space: string, today: string, one: Pick<Finding, "kind" | "subject">, fine: boolean) =>
+    call("POST", `spaces/${space}/unusual/fine`, { today, kind: one.kind, subject: one.subject, fine }),
   reserves: (space: string, today: string) =>
     call("GET", `spaces/${space}/reserves?${new URLSearchParams({ today })}`) as Promise<Reserves>,
   transfers: (space: string, today: string) =>

@@ -22,6 +22,7 @@ import (
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/recurring"
 	"github.com/pblumer/moolah/internal/space"
+	"github.com/pblumer/moolah/internal/unusual"
 )
 
 // TestMeasure fills one space with 100,000 entries and measures what the pages
@@ -210,6 +211,10 @@ func TestMeasure(t *testing.T) {
 			_, err := recurring.NewService(s, b.Service).Overview(t.Context(), b.scope, "2025-12-31")
 			return err
 		}},
+		{"unusual transactions", func() error {
+			_, err := unusual.NewService(s, recurring.NewService(s, b.Service)).List(t.Context(), b.scope, "2025-12-31")
+			return err
+		}},
 		{"reserves", func() error {
 			_, err := recurring.NewService(s, b.Service).Reserves(t.Context(), b.scope, "2025-12-31")
 			return err
@@ -270,7 +275,7 @@ func TestMeasure(t *testing.T) {
 		switch c.name {
 		case "budget proposal": // the target of the M3 plan
 			limit = 5 * time.Second
-		case "budget comparison of a year", "export of a budget": // so is this
+		case "budget comparison of a year", "export of a budget", "unusual transactions": // so is this
 			limit = time.Second
 		case "forecast", "balances of all accounts": // the target of the M4 plan
 			limit = 2 * time.Second

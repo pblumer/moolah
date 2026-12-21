@@ -1328,6 +1328,36 @@ async function seeReserves(page: Page): Promise<void> {
   await arrive(page, "signed_in");
 }
 
+/** Finds a payment made twice, from the overview, and marks it as fine. */
+async function seeUnusual(page: Page): Promise<void> {
+  await page.evaluate(`(async () => {
+    const path = "/api/v1/spaces/" + document.querySelector("#space").value;
+    const accounts = await (await fetch(path + "/accounts")).json();
+    const categories = await (await fetch(path + "/categories")).json();
+    for (const _ of [1, 2]) {
+      const answer = await fetch(path + "/transactions", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ operation: crypto.randomUUID(), kind: "expense", labels: { counterparty: "Twice <i>" },
+          date: new Date().toISOString().slice(0, 10), account_id: accounts.find((a) => a.name === "Household").id,
+          parts: [{ category_id: categories.find((c) => c.name === "Contracts").id, amount: "72.40" }] }) });
+      if (!answer.ok) throw new Error(answer.status);
+    }
+  })()`);
+  await openPage(page, "overview");
+  await page.waitFor(`document.querySelector("#unusual-notice").checkVisibility()`);
+  await tabTo(page, `#unusual-notice a`);
+  await page.press("Enter");
+  const entry = `[...document.querySelectorAll("#unusual-list > li")].find((e) => e.innerText.includes("Twice <i>"))`;
+  await page.waitFor(`${isOpen("unusual")} && ${entry} !== undefined`);
+  assert.match(await page.evaluate(`${entry}.innerText`), /72[.,]40/);
+  await arrive(page, "signed_in");
+  await page.evaluate(`${entry}.querySelector("button").dataset.wanted = ""`);
+  await tabTo(page, "#unusual-list button[data-wanted]");
+  await page.press("Enter");
+  await page.waitFor(`${entry} === undefined && document.querySelector("#unusual-fine").checkVisibility()`);
+  await page.idle();
+  assert.equal(await page.evaluate("document.activeElement.id"), "unusual-title");
+}
+
 /** Makes a draft from the payments of decideRecurring and a large purchase. */
 async function proposeBudget(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
@@ -1818,6 +1848,7 @@ describe("setup", { concurrency: true }, () => {
       await seeForecast(page);
       await seeBalances(page);
       await seeReserves(page);
+      await seeUnusual(page);
       await exportFiles(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);

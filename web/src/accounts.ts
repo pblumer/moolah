@@ -28,6 +28,7 @@ import { go, onEveryPage, onPage } from "./pages.ts";
 import { describeUse } from "./rates.ts";
 import { currentSpace, onForget } from "./spaces.ts";
 import { showTransactions, whenRecorded } from "./transactions.ts";
+import { showUnusualCount } from "./unusual.ts";
 
 const newAccount = find<HTMLFormElement>("#new-account");
 const editAccount = find<HTMLFormElement>("#edit-account");
@@ -95,7 +96,7 @@ onPage("overview", async () => {
   find<HTMLElement>("#closed").hidden = closed.childElementCount === 0;
   allowChanges();
   render();
-  if (accounts.length > 0) await showThisMonth();
+  if (accounts.length > 0) await Promise.all([showThisMonth(), showUnusualCount()]);
   await showThisBudget();
 });
 
