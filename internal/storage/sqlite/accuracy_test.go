@@ -268,9 +268,6 @@ func measureHousehold(t *testing.T, h family, seed uint64) []miss {
 	return out
 }
 
-// accuracySeeds is how many times each family lives through its year.
-const accuracySeeds = 8
-
 // TestAccuracy measures how far kept forecasts were from the year that
 // followed, in invented families. The limits are those that the program
 // reached when it was measured first, with a little room, so that a change

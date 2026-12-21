@@ -185,7 +185,7 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 ## Accuracy of forecasts
 
-`TestAccuracy` in `internal/storage/sqlite/accuracy_test.go` lets invented households live through a year and compares kept forecasts with it; `make accuracy` prints the table. Each household has a `limit` for the miss of its expenses. If a change makes forecasts worse, do not raise the limit without saying why in the PR; if it makes them better, lower it and update the table in the M4 plan.
+`TestAccuracy` in `internal/storage/sqlite/accuracy_test.go` lets invented households live through a year and compares kept forecasts with it; `make accuracy` prints the table. Under the race detector, as in `make test`, each household lives through its year twice instead of eight times, so that the package stays within the time limit of `go test`. Each household has a `limit` for the miss of its expenses. If a change makes forecasts worse, do not raise the limit without saying why in the PR; if it makes them better, lower it and update the table in the M4 plan.
 
 ## Export
 
