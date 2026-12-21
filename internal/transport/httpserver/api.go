@@ -15,6 +15,7 @@ import (
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/export"
 	"github.com/pblumer/moolah/internal/forecast"
+	"github.com/pblumer/moolah/internal/goal"
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
@@ -58,6 +59,7 @@ type caller struct {
 	forecasts *forecast.Service
 	transfers *recurring.Transfers
 	unusual   *unusual.Service
+	goals     *goal.Service
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
@@ -159,6 +161,10 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/scenarios/{scenario}/deletion", space.Prepare, a.deleteScenario)
 	a.space("POST /api/v1/spaces/{space}/scenarios/{scenario}/comparison", space.View, a.compareScenario)
 	a.space("POST /api/v1/spaces/{space}/scenarios/{scenario}/draft", space.Prepare, a.draftScenario)
+	a.space("GET /api/v1/spaces/{space}/goals", space.View, a.getGoals)
+	a.space("POST /api/v1/spaces/{space}/goals", space.Post, a.addGoal)
+	a.space("PUT /api/v1/spaces/{space}/goals/{goal}", space.Post, a.changeGoal)
+	a.space("POST /api/v1/spaces/{space}/goals/{goal}/deletion", space.Post, a.deleteGoal)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -222,7 +228,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts(), a.app.Transfers(), a.app.Unusual()}, err
+	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals()}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -527,6 +533,12 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusNotFound, "transfer_not_found")
 	case errors.Is(err, recurring.ErrTransferInvalid):
 		fail(w, http.StatusUnprocessableEntity, "transfer_invalid")
+	case errors.Is(err, goal.ErrNotFound):
+		fail(w, http.StatusNotFound, "goal_not_found")
+	case errors.Is(err, goal.ErrInvalid):
+		fail(w, http.StatusUnprocessableEntity, "goal_invalid")
+	case errors.Is(err, goal.ErrTaken):
+		fail(w, http.StatusConflict, "goal_account_taken")
 	case errors.Is(err, forecast.ErrScenarioNotFound):
 		fail(w, http.StatusNotFound, "scenario_not_found")
 	case errors.Is(err, forecast.ErrScenarioInvalid):

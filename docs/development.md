@@ -175,6 +175,10 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 `facts.apply` in `internal/forecast/scenario.go` changes the estimate of an open month, and `rescheduled` changes the recurring payments for the balances. `Compare` reads the facts once and calculates twice. A new kind of change needs a case in `TestScenario` whose effect is calculated by hand, and the tables in `planner.dump` must stay the same.
 
+## Saving goals
+
+`internal/goal` calculates progress without the database apart from its `Store`. That an account counts only once is checked by the service and again in `placeGoal` in the same transaction, with the unique index `goal_whole` behind it. `TestGoal` must keep comparing the ledger with `planner.dump`.
+
 ## Export
 
 `Effects` in `internal/ledger/export.go` turns each entry into rows, and `internal/export` writes them as CSV. Every text from a person or a bank has to go through `harmless`; only numbers, days, IDs and words of the program do not. Add a new text column to `TestExportFormulas`.

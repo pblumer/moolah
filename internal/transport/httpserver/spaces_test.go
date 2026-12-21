@@ -160,8 +160,14 @@ var spaceCases = map[string]string{
 	"PUT /api/v1/spaces/{space}/scenarios/{scenario}":                  `{"version":1,` + bike,
 	"POST /api/v1/spaces/{space}/scenarios/{scenario}/deletion":        `{"version":1}`,
 	"POST /api/v1/spaces/{space}/scenarios/{scenario}/comparison":      `{"today":"2026-03-15","first_month":"2026-01"}`,
+	"GET /api/v1/spaces/{space}/goals":                                 "",
+	"POST /api/v1/spaces/{space}/goals":                                `{"operation":"{operation}",` + car,
+	"PUT /api/v1/spaces/{space}/goals/{goal}":                          `{"version":1,` + car,
+	"POST /api/v1/spaces/{space}/goals/{goal}/deletion":                `{"version":1}`,
 	"POST /api/v1/spaces/{space}/scenarios/{scenario}/draft":           `{"operation":"{operation}","today":"{adopted}-15","first_month":"{adopted}"}`,
 }
+
+const car = `"name":"Car","amount":"20000","currency":"CHF","due":"2027-06-30","account_id":"","parts":[{"account_id":"{account}","amount":"10"}]}`
 
 const bike = `"name":"Bike","changes":[{"kind":"once","category_id":"{category}","from":"2026-05","amount":"900","note":"Secret"}]}`
 
@@ -262,6 +268,10 @@ func (h household) fill(t *testing.T, who, need string) func(string) string {
 	if needs("{scenario}") {
 		scenario := h.post(t, "owner", path+"/scenarios", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+bike))
 		values = append(values, "{scenario}", scenario["id"].(string))
+	}
+	if needs("{goal}") {
+		one := h.post(t, "owner", path+"/goals", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+car))
+		values = append(values, "{goal}", one["id"].(string))
 	}
 	if needs("{adopted}") {
 		adopted := year()
@@ -420,7 +430,7 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 	// The owner of both spaces cannot reach content through the wrong one.
 	for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
 		"{rate}": "rate_not_found", "{import}": "import_not_found", "{rule}": "rule_not_found", "{budget}": "budget_not_found", "{recurring}": "recurring_not_found",
-		"{transfer}": "transfer_not_found", "{scenario}": "scenario_not_found"} {
+		"{transfer}": "transfer_not_found", "{scenario}": "scenario_not_found", "{goal}": "goal_not_found"} {
 		if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions") && pattern != "POST /api/v1/spaces/{space}/imports") {
 			continue
 		}

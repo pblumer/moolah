@@ -135,6 +135,20 @@ Limits: a payment in another currency than the space keeps its amount. A change 
 
 Acceptance: assigning changes no balance, expense or net worth; amounts assigned twice are refused or named; browser test in both languages.
 
+Done: `internal/goal`, migration 0023, routes under `/goals` and the pages in `web/src/goals.ts`, linked from the budgets. `TestGoal` adds goals with a whole account and with amounts by hand, changes and deletes them, and compares the tables of the ledger, budgets and recurring payments row by row, the net worth and the month with its expenses before and after: all the same. A second goal on the same whole account, an assigned amount from an account that counts as a whole, and a whole account that has amounts assigned are refused (`goal_account_taken`), also by the database. More assigned than an account has is named with both amounts. The browser test adds a goal by hand on a phone in both languages and checks that no balance changed.
+
+Details:
+
+- A goal has a name, an amount, a currency and, if wanted, a day. It counts a bank or cash account in its currency, or amounts of such accounts; never a card.
+- Saved is the balance at the end of today, or what is assigned. Missing never goes below zero. Per month is what is missing divided by the months until the month of the day, at least one, rounded up to the cent, so that the months reach the goal.
+- What is left of the money: the balance of all bank, cash and card accounts in the currency of the space, less what should be set aside today for bills that are not monthly (M4.3), less what goals count. Accounts in other currencies are named, not converted.
+- Whether the forecast leaves that much: the average of what is left in the open months of the twelve from this one, as planned if possible, else as so far, compared with what all goals need per month.
+- Everybody sees goals; owners and editors change them, as decided. Each change is audited.
+
+The overview reads the balances, the reserves and the forecast; its limit is two seconds like the forecast (measured).
+
+Limits: a goal in another currency than the space is not in the totals. The forecast's average already contains bills in the month they are due, so it can look better or worse in a single month than the reserves suggest.
+
 ### M4.7 - Trends and kept forecasts
 
 - A category, or all income and expenses, over the last two years, with the same month of the year before.

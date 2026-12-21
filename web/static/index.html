@@ -569,7 +569,7 @@
 <div class="content">
 <p id="no-budgets" data-i18n="budget.none" hidden>No budget yet. Start a draft, enter what you expect, and adopt it when it fits.</p>
 <ul id="budgets" class="list rows"></ul>
-<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/scenarios" data-i18n="scenario.list">Scenarios</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/unusual" data-i18n="unusual.title">Unusual transactions</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
+<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/scenarios" data-i18n="scenario.list">Scenarios</a><a href="#/goals" data-i18n="goal.list">Saving goals</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/unusual" data-i18n="unusual.title">Unusual transactions</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
 <form id="start-budget" hidden>
 <h2 data-i18n="budget.new">New draft</h2>
 <div class="pair">
@@ -844,6 +844,56 @@
 </form>
 </div>
 </section>
+
+<section data-page="goals" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/budgets"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="budget.title">Budget</span></a>
+<h1 id="goals-title" tabindex="-1" data-i18n="goal.list">Saving goals</h1>
+</div>
+<div id="goals-body" class="content fields">
+<p class="hint" data-i18n="goal.hint">A goal counts the whole balance of one account, or amounts that you assign to it. Assigning is not a transaction: no balance and no expense changes.</p>
+<div id="goals-over"></div>
+<dl id="goals-sums" class="sums"></dl>
+<p id="goals-month" hidden></p>
+<p id="goals-none" hidden data-i18n="goal.none">No goal yet.</p>
+<ul id="goals-list" class="list rows"></ul>
+<p data-change><a class="button" href="#/goal/new" data-i18n="goal.new">New goal</a></p>
+<p class="links"><a href="#/reserves" data-i18n="reserves.title">Reserves</a><a href="#/forecast" data-i18n="forecast.title">Forecast</a></p>
+</div>
+</section>
+
+<section data-page="goal" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/goals"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="goal.list">Saving goals</span></a>
+<h1 id="goal-title" tabindex="-1"><span data-i18n="goal.new">New goal</span></h1>
+</div>
+<div class="content">
+<form id="goal-form" class="fields">
+<label><span data-i18n="goal.name">Name</span><input name="name" maxlength="64" required autocomplete="off" /></label>
+<div class="pair">
+<label><span data-i18n="goal.amount">Amount to save</span><input name="amount" inputmode="decimal" required autocomplete="off" /></label>
+<label><span data-i18n="field.currency_account">Currency</span><select name="currency" required></select></label>
+</div>
+<label><span data-i18n="goal.due">By, if there is a day</span><input name="due" type="date" /></label>
+<fieldset id="goal-how" class="segments"><legend class="unseen" data-i18n="goal.how">What counts</legend>
+<label><input type="radio" name="how" value="whole" checked /><span data-i18n="goal.whole">A whole account</span></label>
+<label><input type="radio" name="how" value="parts" /><span data-i18n="goal.parts">Amounts I assign</span></label>
+</fieldset>
+<label id="goal-whole"><span data-i18n="goal.account">Account</span><select name="account_id"></select></label>
+<div id="goal-parts-area" class="fields" hidden>
+<ol id="goal-parts" class="list"></ol>
+<p><button id="goal-add-part" type="button" class="secondary" data-i18n="goal.add_part">Assign from another account</button></p>
+</div>
+<p data-change><button type="submit" data-i18n="action.save">Save</button></p>
+<p id="goal-actions" class="actions" data-change hidden><button data-i18n="action.delete" id="delete-goal" type="button" class="secondary">Delete</button>
+<button data-i18n="action.delete_confirm" id="confirm-delete-goal" type="button" hidden>Yes, delete</button></p>
+</form>
+</div>
+</section>
+
+<template id="goal-part"><li class="pair"><label><span data-i18n="goal.account">Account</span><select name="part_account" required></select></label>
+<label><span data-i18n="goal.assigned">Amount</span><input name="part_amount" inputmode="decimal" required autocomplete="off" /></label>
+<button type="button" class="secondary" data-i18n="action.remove">Remove</button></li></template>
 
 <section data-page="unusual" data-section="budgets" hidden>
 <div class="hero">
