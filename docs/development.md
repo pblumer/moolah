@@ -167,6 +167,10 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 `Known.Reserve` in `internal/recurring/reserve.go` calculates one reserve without the database, so most cases are tested in `TestReserve`. To change them, edit `testdata/reserves.py` and run it in its folder.
 
+## Unusual transactions
+
+`Find` in `internal/unusual` works without the database. To change a limit, choose it with `go test -v -run TestHouseholds ./internal/unusual`, which lists every mistake, looking only at the households of the set "tune"; then write the report with `UPDATE=1` and say in the PR how the set "count" changed. To change the households, edit `testdata/households.py` and run it in its folder.
+
 ## Export
 
 `Effects` in `internal/ledger/export.go` turns each entry into rows, and `internal/export` writes them as CSV. Every text from a person or a bank has to go through `harmless`; only numbers, days, IDs and words of the program do not. Add a new text column to `TestExportFormulas`.

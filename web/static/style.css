@@ -1978,3 +1978,7 @@
   width: 100%;
   accent-color: var(--accent);
 }
+
+:is(#unusual-list, #unusual-fine-list) > li > p {
+  grid-column: 1 / -1;
+}

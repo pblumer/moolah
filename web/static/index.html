@@ -150,6 +150,7 @@
 </div>
 <div class="content columns">
 <section>
+<p id="unusual-notice" class="notice" hidden><a href="#/unusual"><span id="unusual-count" data-i18n="unusual.title">Unusual transactions</span></a></p>
 <div class="heading"><h2 data-i18n="accounts.title">Accounts</h2><a href="#/new-account" data-change data-i18n="account.new">Create an account</a></div>
 <ul id="accounts" class="list accounts"></ul>
 <details id="closed" hidden><summary data-i18n="accounts.closed">Closed accounts</summary><ul id="closed-accounts" class="list accounts"></ul></details>
@@ -551,7 +552,7 @@
 <div class="content">
 <p id="no-budgets" data-i18n="budget.none" hidden>No budget yet. Start a draft, enter what you expect, and adopt it when it fits.</p>
 <ul id="budgets" class="list rows"></ul>
-<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
+<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/unusual" data-i18n="unusual.title">Unusual transactions</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
 <form id="start-budget" hidden>
 <h2 data-i18n="budget.new">New draft</h2>
 <div class="pair">
@@ -779,6 +780,21 @@
 </div>
 <p class="links"><a href="#/reserves" data-i18n="reserves.title">Reserves</a><a href="#/transfers" data-i18n="transfers.title">Regular transfers</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a></p>
 </div>
+</div>
+</section>
+
+<section data-page="unusual" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/budgets"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="budget.title">Budget</span></a>
+<h1 id="unusual-title" tabindex="-1" data-i18n="unusual.title">Unusual transactions</h1>
+</div>
+<div class="content">
+<p class="hint" data-i18n="unusual.hint">Moolah looks at the last 90 days for amounts far above the usual ones, large payments to someone new, possible duplicates and recurring payments that changed or did not arrive. Many are fine; mark those, and they do not come back for this reason. Nothing is blocked or changed.</p>
+<p id="unusual-none" hidden data-i18n="unusual.none">Nothing unusual found.</p>
+<ul id="unusual-list" class="list rows sided"></ul>
+<details id="unusual-fine" hidden><summary data-i18n="unusual.fine_list">Marked as fine</summary>
+<ul id="unusual-fine-list" class="list rows sided"></ul>
+</details>
 </div>
 </section>
 

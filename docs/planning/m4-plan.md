@@ -84,6 +84,31 @@ Limits: the page cannot know whether the money is really set aside. Statements t
 
 Acceptance: invented households with planted cases. Found, missed and false ones are counted and reported, not promised. The limits are chosen with other households than those that count.
 
+Done: `internal/unusual`, migration 0021, page in `web/src/unusual.ts` and a number on the overview. `testdata/households.py` invents 30 households over two years: everyday shopping, a bakery paid the same amount several times a week, new web shops, varying bills, and planted cases in the last 90 days. The limits were chosen with the 10 households of the set "tune" and then not changed; the 20 of the set "count" give, from `testdata/report.txt`:
+
+| Kind | Found | Missed | Pointed out for nothing |
+| --- | --- | --- | --- |
+| Far above the usual | 25 | 16 | 7 |
+| Large, to someone new | 19 | 0 | 6 |
+| Possibly twice | 14 | 4 | 0 |
+| Recurring payment changed | 12 | 0 | 2 |
+| Recurring payment missing | 12 | 0 | 0 |
+
+Planted amounts far above the usual range from 2.5 to 10 times a single purchase, so many below the limit are missed on purpose. "For nothing" includes large purchases at a new shop, which the households made on purpose and which are exactly what the second kind points out. Duplicates at a bakery are missed, because it is often paid the same amount twice. These are invented households; real ones will differ. `TestRules`, `TestRecurringRules` and `TestUnusual` check the rules one by one, the reading from the ledger, the decisions and who may make them. Every error that was introduced on purpose was found, except two that change nothing: the second of a pair can never be above all earlier ones or new, and an account is never recorded beyond today.
+
+Details:
+
+- The ADR's fourth kind has two reasons, "changed" and "missing", which can be marked as fine separately.
+- Far above the usual: at least four times the middle amount of the counterparty in two years and above all of its earlier ones, with at least three; without a counterparty, five times the category with at least six.
+- Large, to someone new: no payment to the counterparty in two years, and more than twice the amount that 99% of the expenses of the year before were not above, without recurring payments, with at least 20.
+- Possibly twice: same account, counterparty, category and amount within three days, unless that happened twice before with the counterparty.
+- Changed: more than 10% outside the amounts of the last twelve payments. Missing: seven days after the due day, if the account that paid last is recorded until then.
+- Only expenses; a transfer, refund or income is never pointed out. A finding is marked as fine for its kind; if the same transaction is found for another reason, it shows again.
+
+The search reads two years and the recurring payments each time; with 100,000 entries it may take up to one second (measured), and the overview shows its number when it is ready.
+
+Limits: the rules know nothing about a counterparty that is written differently in two statements. A late statement can hide a missing payment, and a confirmed payment that is entered by hand without payments is never reported as missing.
+
 ### M4.5 - Scenarios
 
 - Create, change, copy and delete; compare with the forecast by month, year end and lowest balance; make a budget draft of it.

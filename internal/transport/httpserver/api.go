@@ -24,6 +24,7 @@ import (
 	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/space"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
+	"github.com/pblumer/moolah/internal/unusual"
 	"github.com/pblumer/moolah/internal/vault"
 )
 
@@ -56,6 +57,7 @@ type caller struct {
 	exports   *export.Service
 	forecasts *forecast.Service
 	transfers *recurring.Transfers
+	unusual   *unusual.Service
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
@@ -143,6 +145,8 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("PUT /api/v1/spaces/{space}/recurring/{recurring}", space.Post, a.changeRecurring)
 	a.space("POST /api/v1/spaces/{space}/recurring/{recurring}/deletion", space.Post, a.deleteRecurring)
 	a.space("GET /api/v1/spaces/{space}/reserves", space.View, a.reserves)
+	a.space("GET /api/v1/spaces/{space}/unusual", space.View, a.getUnusual)
+	a.space("POST /api/v1/spaces/{space}/unusual/fine", space.Post, a.setFine)
 	a.space("GET /api/v1/spaces/{space}/transfers", space.View, a.getTransfers)
 	a.space("POST /api/v1/spaces/{space}/transfers", space.Post, a.addTransfer)
 	a.space("PUT /api/v1/spaces/{space}/transfers/{transfer}", space.Post, a.changeTransfer)
@@ -212,7 +216,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts(), a.app.Transfers()}, err
+	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts(), a.app.Transfers(), a.app.Unusual()}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -511,6 +515,8 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusNotFound, "recurring_not_found")
 	case errors.Is(err, recurring.ErrInvalid):
 		fail(w, http.StatusUnprocessableEntity, "recurring_invalid")
+	case errors.Is(err, unusual.ErrNotFound):
+		fail(w, http.StatusNotFound, "unusual_not_found")
 	case errors.Is(err, recurring.ErrTransferNotFound):
 		fail(w, http.StatusNotFound, "transfer_not_found")
 	case errors.Is(err, recurring.ErrTransferInvalid):

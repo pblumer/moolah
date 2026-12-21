@@ -4456,6 +4456,83 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/unusual": {
+      "get": {
+        "summary": "Transactions and recurring payments of the last 90 days that may be wrong",
+        "description": "Four kinds, each with its reason in numbers: far above the usual amount (high), a large payment to a new counterparty (new), a possible duplicate (duplicate), and a recurring payment that changed (changed) or did not arrive although its account is recorded beyond its day (missing). Nothing is blocked, changed or sent.",
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            },
+            "description": "The day of the person; otherwise that of the computer."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unusual"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ]
+    },
+    "/api/v1/spaces/{space}/unusual/fine": {
+      "post": {
+        "summary": "Marks a finding as fine, or takes that back",
+        "description": "Only for something that is found on the day. It does not come back for this reason.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Fine"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ]
     }
   },
   "components": {
@@ -7645,6 +7722,153 @@
                 }
               }
             }
+          }
+        }
+      },
+      "Finding": {
+        "type": "object",
+        "required": [
+          "kind",
+          "subject",
+          "transaction_id",
+          "recurring_id",
+          "date",
+          "account_id",
+          "counterparty",
+          "category_id",
+          "amount",
+          "currency",
+          "usual",
+          "low",
+          "count",
+          "other",
+          "recorded"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "high",
+              "new",
+              "duplicate",
+              "changed",
+              "missing"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "The transaction, or for a missing payment the recurring payment and its day."
+          },
+          "transaction_id": {
+            "type": "string",
+            "description": "Empty for a missing payment."
+          },
+          "recurring_id": {
+            "type": "string"
+          },
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "account_id": {
+            "type": "string"
+          },
+          "counterparty": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "usual": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Median before (high), the amount 99% of the expenses of the year were not above (new), the highest amount before (changed) or the expected one (missing)."
+          },
+          "low": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The lowest amount before (changed)."
+          },
+          "count": {
+            "type": "integer",
+            "description": "How many payments usual is based on."
+          },
+          "other": {
+            "type": "string",
+            "description": "The earlier transaction of a duplicate."
+          },
+          "recorded": {
+            "type": "string",
+            "description": "The last recorded day of the account of a missing payment."
+          }
+        }
+      },
+      "Unusual": {
+        "type": "object",
+        "required": [
+          "today",
+          "window",
+          "findings",
+          "fine"
+        ],
+        "properties": {
+          "today": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "window": {
+            "type": "integer",
+            "description": "Days looked at"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            }
+          },
+          "fine": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "description": "Found, but marked as fine."
+          }
+        }
+      },
+      "Fine": {
+        "type": "object",
+        "required": [
+          "kind",
+          "subject",
+          "fine"
+        ],
+        "properties": {
+          "today": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "high",
+              "new",
+              "duplicate",
+              "changed",
+              "missing"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "fine": {
+            "type": "boolean"
           }
         }
       }

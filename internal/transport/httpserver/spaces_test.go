@@ -136,6 +136,8 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/budget-proposal/draft":                `{"operation":"{operation}","fingerprint":"{fingerprint}","settings":{proposed}}`,
 	"POST /api/v1/spaces/{space}/forecast":                             `{"today":"2026-03-15","first_month":"2026-01","complete":["2026-02"]}`,
 	"POST /api/v1/spaces/{space}/balances":                             `{"today":"2026-03-15","first_month":"2026-01"}`,
+	"GET /api/v1/spaces/{space}/unusual":                               "",
+	"POST /api/v1/spaces/{space}/unusual/fine":                         `{"today":"2026-01-20","kind":"duplicate","subject":"{duplicate}","fine":true}`,
 	"GET /api/v1/spaces/{space}/transfers":                             "",
 	"POST /api/v1/spaces/{space}/transfers":                            `{"operation":"{operation}",` + saving,
 	"PUT /api/v1/spaces/{space}/transfers/{transfer}":                  `{"version":1,` + saving,
@@ -230,6 +232,17 @@ func (h household) fill(t *testing.T, who string) func(string) string {
 	for _, one := range transfers["confirmed"].([]any) {
 		if one := one.(map[string]any); one["from_id"] == values[1] {
 			values = append(values, "{transfer}", one["id"].(string))
+		}
+	}
+	// The same expense twice, from the same account.
+	twice := strings.NewReplacer(append([]string{"{account}", h.newAccount(t)}, values[2:]...)...).Replace(spending)
+	for range 2 {
+		h.post(t, "owner", path+"/transactions", `{"operation":"`+uuid.New().String()+`",`+twice)
+	}
+	_, unusual, _ := h.people["owner"].do("GET", path+"/unusual?today=2026-01-20", "")
+	for _, one := range unusual["findings"].([]any) {
+		if one := one.(map[string]any); one["kind"] == "duplicate" {
+			values = append(values, "{duplicate}", one["subject"].(string))
 		}
 	}
 	values = append(values, "{transaction}", id, "{other}", other,

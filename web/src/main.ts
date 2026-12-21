@@ -5,6 +5,7 @@ import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts"
 import "./export.ts";
 import "./balances.ts";
 import "./reserves.ts";
+import "./unusual.ts";
 import "./forecast.ts";
 import { isLocale, type Locale, type Messages, negotiate } from "./i18n.ts";
 import "./imports.ts";
