@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M4.6 (2026-12-21). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M4.7 (2026-12-21). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -48,6 +48,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | A hint is taken for a verdict, or an absent hint for safety | Each hint gives its reason in numbers; the page says that many are fine and nothing is blocked; the counts of found, missed and false hints are published as invented, not promised | `TestHouseholds`, `TestRules`, `TestUnusual`, browser test | Real households differ from the invented ones |
 | Money that is set aside for a goal is taken for spent, or counts twice | Assigning is no transaction and changes no balance or expense; an account counts as a whole for one goal or by hand, refused in the service and the database; more assigned than an account has is named | `TestGoal`, browser test | None known |
 | A simulation is taken for what happened, or changes it | A scenario stores only its changes; nothing touches the ledger, a budget or a recurring payment; a draft from it still has to be adopted; the page says that it is an estimate | `TestScenario` compares the tables row by row, route test | None known |
+| A kept forecast is changed afterwards, or made with knowledge of what came after, so that forecasts look better than they are | The server calculates it with its own day; it is stored once and never calculated again or changed, only deleted by owners and editors with an audit entry; the comparison takes only months that are over and recorded | `TestKeptForecast`, route test | Somebody can delete a forecast that turned out badly; the audit trail shows it |
 | Somebody hides a transaction by marking it as fine | Only owners and editors may, it is audited, and it applies to one kind and transaction only | `TestUnusual`, route test | None known |
 | A reserve is taken for money that is set aside | The page says it is only a view and not advice; the bill still counts in full on its day in the balances | `TestReserves`, `TestReserve`, browser test | A late statement makes a paid bill look due |
 | A regular transfer moves money | It is only a decision that the forecast uses; nothing is posted or sent | `TestTransfers`, `TestRefusedTransfers`, triggers in migration 0020 | None known |

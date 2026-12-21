@@ -26,7 +26,7 @@ func (p planner) forecast(t *testing.T, in forecast.Settings) forecast.Forecast 
 }
 
 func (p planner) forecasts() *forecast.Service {
-	return forecast.NewService(p.book.Service, p.Service, space.NewService(p.s), p.s, recurring.NewTransfers(p.s, p.book.Service), p.s)
+	return forecast.NewService(p.book.Service, p.Service, space.NewService(p.s), p.s, recurring.NewTransfers(p.s, p.book.Service), p.s, p.s)
 }
 
 func (p planner) repeat(t *testing.T, party, category string, interval int, due, amount string) {

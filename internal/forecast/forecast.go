@@ -98,6 +98,7 @@ type Ledger interface {
 	MonthIn(ctx context.Context, scope space.Scope, month, currency string) (ledger.Month, error)
 	Converted(ctx context.Context, scope space.Scope, a money.Amount, day ledger.Date, currency string) (money.Amount, bool, error)
 	ConvertedAll(ctx context.Context, scope space.Scope, amounts []money.Amount, day ledger.Date, currency string) ([]money.Amount, bool, error)
+	Records(ctx context.Context, scope space.Scope) (map[string]ledger.Records, error)
 }
 
 // Budgets knows the plans, and what is usual.
@@ -122,11 +123,12 @@ type Service struct {
 	cash      Cash
 	transfers Transfers
 	scenarios Scenarios
+	archive   Archive
 }
 
 // NewService returns a service that reads from others.
-func NewService(accounts Ledger, budgets Budgets, spaces Spaces, cash Cash, transfers Transfers, scenarios Scenarios) *Service {
-	return &Service{accounts, budgets, spaces, cash, transfers, scenarios}
+func NewService(accounts Ledger, budgets Budgets, spaces Spaces, cash Cash, transfers Transfers, scenarios Scenarios, archive Archive) *Service {
+	return &Service{accounts, budgets, spaces, cash, transfers, scenarios, archive}
 }
 
 // due is a recurring payment with the month in which it is due and the one in

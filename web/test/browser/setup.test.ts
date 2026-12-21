@@ -1416,6 +1416,50 @@ async function saveForGoal(page: Page): Promise<void> {
   assert.equal(await total(), before);
 }
 
+/**
+ * Reads two years as the monthly reports have them, then keeps the forecast of
+ * today and opens it beside what happened.
+ */
+async function seeTrendsAndKeep(page: Page): Promise<void> {
+  await openPage(page, "budgets");
+  await openPage(page, "trends");
+  const rows = `document.querySelectorAll("#trend-table tbody tr").length`;
+  await page.waitFor(`document.querySelector("#trend-body").checkVisibility() && ${rows} === 24`);
+  // The last twelve months that are over, as the monthly reports have them.
+  const [shown, reported] = await page.evaluate<[number, number]>(`(async () => {
+    const path = "/api/v1/spaces/" + document.querySelector("#space").value;
+    const trend = await (await fetch(path + "/trend")).json();
+    let sum = 0;
+    for (const month of trend.months.slice(11, 23))
+      sum += Number((await (await fetch(path + "/months/" + month)).json()).expenses);
+    return [Math.round(Number(trend.lines.find((l) => l.key === "expenses").year) * 100), Math.round(sum * 100)];
+  })()`);
+  assert.ok(reported > 0);
+  assert.equal(shown, reported);
+  const sums = `document.querySelector("#trend-sums").innerText`;
+  const all = await page.evaluate<string>(sums);
+  await page.evaluate(`(() => {
+    const choice = document.querySelector("#trend-category");
+    choice.value = [...choice.options].find((o) => o.text.includes("Contracts")).value;
+    choice.dispatchEvent(new Event("change"));
+  })()`);
+  await page.waitFor(`${sums} !== ${JSON.stringify(all)} && ${rows} === 24`);
+
+  await openPage(page, "budgets");
+  await openPage(page, "forecast");
+  await page.waitFor(
+    `document.querySelector("#keep-form").checkVisibility() && !document.querySelector("#forecast-body").ariaBusy`,
+  );
+  await page.evaluate(`document.querySelector("#keep-form").elements.note.value = "Spring <b>"`);
+  await tabTo(page, `#keep-form button[type=submit]`);
+  await page.press("Enter");
+  await page.waitFor(`${isOpen("kept-forecast")} && document.querySelector("#kept-body").checkVisibility()`);
+  assert.match(await page.evaluate<string>(`document.querySelector("#kept-about").innerText`), /Spring <b>/);
+  await arrive(page, "signed_in");
+  await openPage(page, "kept");
+  await page.waitFor(`document.querySelector("#kept-list").innerText.includes("Spring <b>")`);
+}
+
 /** Makes a draft from the payments of decideRecurring and a large purchase. */
 async function proposeBudget(page: Page): Promise<void> {
   await page.evaluate(`(async () => {
@@ -1909,6 +1953,7 @@ describe("setup", { concurrency: true }, () => {
       await seeUnusual(page);
       await seeScenario(page);
       await saveForGoal(page);
+      await seeTrendsAndKeep(page);
       await exportFiles(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);

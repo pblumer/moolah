@@ -6,6 +6,8 @@ import "./export.ts";
 import "./balances.ts";
 import "./reserves.ts";
 import "./goals.ts";
+import "./kept.ts";
+import "./trends.ts";
 import "./scenarios.ts";
 import "./unusual.ts";
 import "./forecast.ts";

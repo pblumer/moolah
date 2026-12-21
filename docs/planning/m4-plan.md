@@ -156,6 +156,17 @@ Limits: a goal in another currency than the space is not in the totals. The fore
 
 Acceptance: sums agree with the monthly reports; a kept forecast does not change when transactions or the program change.
 
+Done: `Trend` in `internal/forecast/trend.go`, keeping and comparing in `internal/forecast/kept.go`, migration 0024, pages in `web/src/trends.ts` and `web/src/kept.ts`. `TestTrend` compares every month and the month a year before with the monthly report, including subcategories, a month without a rate and categories of other spaces. `TestKeptForecast` keeps a forecast, adds transactions, a new category and a new budget revision, and checks that the stored text stays byte for byte the same; it also reads a kept forecast written by hand in the first format, as an older program would have. The browser test checks the trend against the monthly reports and keeps a forecast on a phone.
+
+Details:
+
+- A trend has 24 months up to the current one, each beside the same month a year before, and the twelve months before the current one beside the twelve before them. Only the amounts of the monthly reports in the currency of the space; no average and no line through the months. A category includes its subcategories. The current month is marked as not over.
+- Keeping calculates the forecast on the server with the day of the server, so that nobody keeps a forecast that knew what came after. It is written with a format number, the version of the program, the method, the settings, the months, all rows and totals, and the accounts that decide whether a month is complete. It is never calculated again; a later program reads each older format. Without the explanation of what is usual and without the due payments, to keep it small. At most 120 per space.
+- The comparison counts months that were open when the forecast was kept and are over and recorded completely now. A person can say that nothing is missing, as in the forecast. What happened comes from the monthly reports in the currency of the forecast; a main category stands for its subcategories as in the forecast, and categories that the forecast did not have get their own line.
+- Everybody sees trends and kept forecasts; owners and editors keep and delete them, as decided. Each is audited.
+
+Limits: a trend in another currency than that of the space is not possible. Late statements change what happened in a month, and therefore the comparison; the kept forecast itself does not change. The difference is shown in money, not in percent, because a percent of a small category says little.
+
 ### M4.8 - Measurements and gate evidence
 
 With 100,000 entries on the CI runner: forecast within 2 seconds, comparison of a scenario within 3 seconds, unusual transactions within 1 second. How far the forecasts are from the actual year is measured in invented households and reported. Updated threat model, user texts and export where useful.

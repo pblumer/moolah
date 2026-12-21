@@ -176,6 +176,7 @@ func TestMeasure(t *testing.T) {
 		}
 	}
 	var scenario string // added once, compared each time
+	var kept string     // the same
 	for _, c := range []struct {
 		name string
 		do   func() error
@@ -237,21 +238,21 @@ func TestMeasure(t *testing.T) {
 			return err
 		}},
 		{"forecast", func() error {
-			f, err := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s).Year(t.Context(), b.scope, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
+			f, err := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s, s).Year(t.Context(), b.scope, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
 			if err == nil && (len(f.Rows) != len(spent) || f.Totals.Expenses.Usual == nil) {
 				err = fmt.Errorf("%d rows", len(f.Rows))
 			}
 			return err
 		}},
 		{"balances of all accounts", func() error {
-			f, err := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s).Balances(t.Context(), b.scope, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
+			f, err := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s, s).Balances(t.Context(), b.scope, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
 			if err == nil && (len(f.Accounts) == 0 || f.Total.Usual == nil || len(f.Unplaced) > 0) {
 				err = fmt.Errorf("%d accounts, unplaced %v", len(f.Accounts), f.Unplaced)
 			}
 			return err
 		}},
 		{"scenario comparison", func() error {
-			service := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s)
+			service := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s, s)
 			if scenario == "" {
 				var err error
 				if scenario, err = service.Add(t.Context(), b.scope, uuid.New().String(), forecast.ScenarioInput{Name: "Measured",
@@ -266,10 +267,31 @@ func TestMeasure(t *testing.T) {
 			return err
 		}},
 		{"saving goals", func() error {
-			forecasts := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s)
+			forecasts := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s, s)
 			o, err := goal.NewService(s, b.Service, forecasts, recurring.NewService(s, b.Service), space.NewService(s)).List(t.Context(), b.scope, "2025-12-31")
 			if err == nil && o.Money.Sign() == 0 {
 				err = errors.New("no money")
+			}
+			return err
+		}},
+		{"trend of all", func() error {
+			trend, err := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s, s).Trend(t.Context(), b.scope, "", "2025-12-31")
+			if err == nil && (len(trend.Lines) != 3 || trend.Lines[1].Year.Sign() <= 0) {
+				err = errors.New("no expenses")
+			}
+			return err
+		}},
+		{"kept forecast compared", func() error {
+			service := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s, s)
+			if kept == "" {
+				var err error
+				if kept, err = service.Keep(t.Context(), b.scope, uuid.New().String(), "", forecast.Settings{Today: "2025-06-15", First: "2025-02"}); err != nil {
+					return err
+				}
+			}
+			c, err := service.CheckKept(t.Context(), b.scope, kept, "2026-02-01", nil)
+			if err == nil && (len(c.Rows) < len(spent) || c.Totals.Expenses.Sums.Happened.Sign() <= 0) {
+				err = fmt.Errorf("%d rows", len(c.Rows))
 			}
 			return err
 		}},
@@ -302,7 +324,7 @@ func TestMeasure(t *testing.T) {
 			limit = 5 * time.Second
 		case "budget comparison of a year", "export of a budget", "unusual transactions": // so is this
 			limit = time.Second
-		case "forecast", "balances of all accounts", "scenario comparison", "saving goals": // the target of the M4 plan
+		case "forecast", "balances of all accounts", "scenario comparison", "saving goals", "trend of all", "kept forecast compared": // the target of the M4 plan
 			limit = 2 * time.Second
 		case "export of everything": // well within the time for an answer
 			limit = 10 * time.Second
