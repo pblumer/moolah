@@ -171,15 +171,81 @@ Limits: a trend in another currency than that of the space is not possible. Late
 
 With 100,000 entries on the CI runner: forecast within 2 seconds, comparison of a scenario within 3 seconds, unusual transactions within 1 second. How far the forecasts are from the actual year is measured in invented households and reported. Updated threat model, user texts and export where useful.
 
-## Exit gate evidence to collect
+Done: `TestAccuracy` in `internal/storage/sqlite/accuracy_test.go`, `make accuracy`, a text on the forecast page about what a forecast cannot know, and the evidence below.
+
+How far the forecasts were from the year: five invented households pay and earn for three years. At the turn of the third year, each adopts the budget proposal as it is. Forecasts are kept on 1 February, 1 May, 1 September and 1 November, and compared with what happened in the rest of the year. Each household lives through its year eight times with different chance; the table has the middle miss and, in brackets, the largest. A miss of income and expenses is in percent of what happened in the whole year, because the forecast says how the year will end; what is left is in francs.
+
+| Household | Kept on | Months | Expenses as planned | Expenses as so far | Income as planned | Income as so far | Left as planned (CHF) | Left as so far (CHF) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| steady | 2096-02-01 | 11 | 0.7 % (2.0 %) | 0.7 % (2.0 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 256 (715) | 256 (715) |
+| steady | 2096-05-01 | 8 | 0.4 % (1.4 %) | 0.5 % (1.4 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 148 (502) | 171 (502) |
+| steady | 2096-09-01 | 4 | 0.5 % (0.8 %) | 0.3 % (0.8 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 195 (290) | 122 (290) |
+| steady | 2096-11-01 | 2 | 0.2 % (0.4 %) | 0.2 % (0.2 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 86 (129) | 64 (89) |
+| seasonal | 2096-02-01 | 11 | 1.1 % (2.4 %) | 1.1 % (2.4 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 482 (1053) | 482 (1053) |
+| seasonal | 2096-05-01 | 8 | 1.1 % (2.9 %) | 1.3 % (2.7 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 472 (1278) | 552 (1198) |
+| seasonal | 2096-09-01 | 4 | 0.4 % (1.3 %) | 0.3 % (1.5 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 156 (555) | 120 (635) |
+| seasonal | 2096-11-01 | 2 | 0.2 % (1.2 %) | 0.1 % (1.3 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 74 (491) | 64 (531) |
+| rising | 2096-02-01 | 11 | 7.4 % (7.7 %) | 7.4 % (7.8 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 2924 (3087) | 2924 (3121) |
+| rising | 2096-05-01 | 8 | 6.6 % (6.6 %) | 6.1 % (6.6 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 2617 (2651) | 2422 (2651) |
+| rising | 2096-09-01 | 4 | 3.2 % (3.9 %) | 2.5 % (3.2 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 1282 (1553) | 1002 (1273) |
+| rising | 2096-11-01 | 2 | 1.5 % (1.8 %) | 1.1 % (1.3 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 613 (733) | 453 (517) |
+| self-employed | 2096-02-01 | 11 | 0.9 % (1.6 %) | 1.1 % (1.6 %) | 17.1 % (86.2 %) | 23.2 % (85.3 %) | 9677 (33151) | 11893 (30841) |
+| self-employed | 2096-05-01 | 8 | 0.9 % (1.6 %) | 1.1 % (1.6 %) | 23.4 % (71.3 %) | 26.1 % (75.0 %) | 14687 (25186) | 15102 (26546) |
+| self-employed | 2096-09-01 | 4 | 2.4 % (3.0 %) | 2.6 % (3.1 %) | 18.3 % (53.5 %) | 18.8 % (49.1 %) | 8760 (21856) | 9219 (21136) |
+| self-employed | 2096-11-01 | 2 | 1.1 % (1.4 %) | 1.1 % (1.4 %) | 13.8 % (28.8 %) | 7.4 % (26.5 %) | 5794 (10975) | 5478 (11955) |
+| one-offs | 2096-02-01 | 11 | 3.0 % (5.7 %) | 3.3 % (5.7 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 1212 (2356) | 1322 (2351) |
+| one-offs | 2096-05-01 | 8 | 4.5 % (7.4 %) | 4.7 % (7.6 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 1818 (3095) | 1898 (3175) |
+| one-offs | 2096-09-01 | 4 | 2.4 % (3.8 %) | 3.9 % (4.8 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 938 (1513) | 1609 (1913) |
+| one-offs | 2096-11-01 | 2 | 1.3 % (1.9 %) | 1.3 % (1.6 %) | 0.0 % (0.0 %) | 0.0 % (0.0 %) | 498 (737) | 528 (637) |
+
+- **steady**: salary, rent, insurance, phone every month; groceries and leisure vary.
+- **seasonal**: also heating in winter, holidays in July, gifts and a thirteenth salary in December. The person chooses that these lines follow the last two years.
+- **rising**: from April of the third year a dearer flat and dearer groceries, which nobody put into the plan.
+- **self-employed**: none to three invoices a month of varying size, and taxes every quarter.
+- **one-offs**: a large repair in each year, in a different month. The proposal keeps the earlier ones in the average, because nobody left them out.
+
+What it shows: regular households are within a few percent of their year, and later forecasts are closer. A change that is not planned, like the new flat, stays wrong until the person changes the plan; "as so far" catches up only slowly, because it averages two years. Irregular income cannot be forecast: the middle miss is about a fifth of the year's income, the largest more than four fifths. Each household has a limit for the expenses (`limit` in the test), so a change that makes forecasts worse fails.
+
+The test also checks that what happened, as the comparison of the kept forecast says, is exactly the sum of the invented payments of the compared months. Because the chance has fixed seeds, the table is the same on every computer.
+
+Limits: one account in francs, no transfers, card bills, late statements, confirmed recurring payments or scenarios; the households are invented and simple. How far forecasts are from real years is not known yet. A person can measure it for their own data with kept forecasts.
+
+## Exit gate evidence
+
+All tests named here ran in CI run 50828971277 for PR #47, on Linux, macOS (arm64) and Windows (amd64), except the browser test and the measurements, which ran on Linux only. Their data is invented.
 
 | Gate requirement | Evidence |
 | --- | --- |
-| Forecasts are reproducible from recorded assumptions and cutoff | M4.1, M4.7 |
-| Changed inputs change the forecast | M4.1, M4.2 |
-| A simulation never changes actual values | M4.5 |
-| Missing history and exchange rates are visible | M4.1, M4.2 |
-| Limits of accuracy are explained, no advice and no payments | M4.7, M4.8; review of all texts |
+| Forecasts are reproducible from recorded assumptions and cutoff | `TestForecast` calculates 13 situations with a fixed day and compares them with `testdata/forecast.py`; `TestBalances` the same for 7 with `testdata/balances.py`. A kept forecast stores its settings, day, method and program version and stays byte for byte the same (`TestKeptForecast`); the server's own day is used for keeping |
+| Changed inputs change the forecast | `TestForecastInputs` (new transactions, months called complete, recurring payments, a closed category, a payment without a rate), `TestForecastSources` (budgets in force and drafts, payments of other spaces), `TestBalancePayers`, `TestTransfers`; `TestScenario` checks that each change moves what is left by exactly its amount |
+| A simulation never changes actual values | `TestScenario` and `TestGoal` compare the tables of the ledger, budgets, recurring payments, transfers and limits row by row before and after; the browser test checks the balances after adding a goal |
+| Missing history and exchange rates are visible | `TestForecast` (incomplete months, a missing rate, skipped categories), `TestBalanceCurrencies`, `TestTrend` (a month without a rate), `TestKeptForecast` (incomplete months are not compared) |
+| Unusual transactions are explained and can be dismissed | `TestHouseholds` in `internal/unusual` with 30 invented households (M4.4), `TestUnusual`, the browser test |
+| Limits of accuracy are explained, no advice and no payments | `TestAccuracy` and the table in M4.8; each page with an estimate says it is no advice, the forecast page names what it cannot know; all texts were read again for M4.8. The code opens no outgoing connection (searched again for M4.8); a regular transfer or a goal posts and sends nothing (`TestTransfers`, `TestGoal`) |
+| No access from other spaces or roles | `TestSpaceRoutes` for every route of M4, `TestScenario`, `TestGoal`, `TestKeptForecast` |
+
+Measured on the CI runner with 100,000 entries (`make measure`, same run). The value is the middle one of five, and the one that counts for the limit:
+
+| Task | Time | Limit |
+| --- | --- | --- |
+| Forecast of the year | 883 ms | 2 s |
+| Balances of all accounts | 1086 ms | 2 s |
+| Comparison of a scenario | 1081 ms | 2 s |
+| Saving goals | 1078 ms | 2 s |
+| Trend of all income and expenses | 486 ms | 2 s |
+| Kept forecast compared | 440 ms | 2 s |
+| Unusual transactions | 355 ms | 1 s |
+| Reserves | 203 ms | 300 ms |
+
+The measurement calls the services directly, without HTTP and browser. The plan allowed 3 seconds for the comparison of a scenario; the test holds it to 2.
+
+Limits that remain after M4:
+
+- No real statements were tried for forecasts, balances, unusual transactions or goals. How far forecasts are from real years is not known; kept forecasts let a person find out.
+- Forecasts continue the past and the plan; a change nobody planned and irregular income are not foreseen (see M4.8).
+- Within a month, an expected balance is rough. Transfers and card bills count only when somebody confirms them.
+- Unusual transactions look at 90 days and miss what is unusual only over a longer time.
+- A goal or a trend in another currency than the space is not in the totals.
 
 ## Not in M4
 
