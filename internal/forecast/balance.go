@@ -118,7 +118,7 @@ type Balances struct {
 
 // SetLimit chooses the limit of an account. An empty amount means the usual one.
 func (s *Service) SetLimit(ctx context.Context, scope space.Scope, accountID string, version int64, amount string) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	accounts, err := s.ledger.Accounts(ctx, scope)

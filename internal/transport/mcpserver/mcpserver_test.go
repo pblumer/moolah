@@ -23,6 +23,8 @@ func (a agents) Agent(_ context.Context, hash [sha256.Size]byte) (Agent, error) 
 	return Agent{}, ErrRefused
 }
 
+func (a agents) Called(context.Context, Agent, string, string, string) error { return nil }
+
 const token = "a-token-for-the-test"
 
 // withHeader adds a header to every request of the client and notes the

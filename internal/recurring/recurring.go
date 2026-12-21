@@ -373,7 +373,7 @@ func (s *Service) check(ctx context.Context, scope space.Scope, in Input) (Recur
 // Add keeps a decision about the payments of a candidate, or a recurring
 // payment entered by hand if there are none.
 func (s *Service) Add(ctx context.Context, scope space.Scope, operation string, in Input, payments []string) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	op, err := ledger.NewOperation(scope, operation, "recurring.add", []any{in, payments})
@@ -396,7 +396,7 @@ func (s *Service) Add(ctx context.Context, scope space.Scope, operation string, 
 
 // Change replaces what was entered. The payments it is based on stay.
 func (s *Service) Change(ctx context.Context, scope space.Scope, id string, version int64, in Input) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	decided, err := s.store.Recurring(ctx, scope)
@@ -416,7 +416,7 @@ func (s *Service) Change(ctx context.Context, scope space.Scope, id string, vers
 
 // Delete forgets a decision. If the payments go on, they are proposed again.
 func (s *Service) Delete(ctx context.Context, scope space.Scope, id string, version int64) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	return s.store.DeleteRecurring(ctx, scope, id, version)

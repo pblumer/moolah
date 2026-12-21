@@ -357,7 +357,7 @@ func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id,
 // Delete reverses the current version. The history remains. The other side of a
 // movement is reversed along if the person may change it.
 func (s *Service) Delete(ctx context.Context, scope space.Scope, operation, id, version string) (History, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return History{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "transaction.delete", []string{id, version})

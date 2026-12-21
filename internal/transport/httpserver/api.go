@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/pblumer/moolah/internal/agent"
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/export"
@@ -60,6 +61,7 @@ type caller struct {
 	transfers *recurring.Transfers
 	unusual   *unusual.Service
 	goals     *goal.Service
+	agents    *agent.Service
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
@@ -170,6 +172,11 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/kept-forecasts", space.Post, a.keep)
 	a.space("POST /api/v1/spaces/{space}/kept-forecasts/{kept}/comparison", space.View, a.checkKept)
 	a.space("POST /api/v1/spaces/{space}/kept-forecasts/{kept}/deletion", space.Post, a.forget)
+	a.private("GET /api/v1/agents", a.listAgents)
+	a.private("POST /api/v1/agents", a.createAgent)
+	a.private("PUT /api/v1/agents/{agent}", a.changeAgent)
+	a.private("POST /api/v1/agents/{agent}/renewal", a.renewAgent)
+	a.private("POST /api/v1/agents/{agent}/revocation", a.revokeAgent)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -233,7 +240,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals()}, err
+	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents()}, err
 }
 
 func sessionToken(r *http.Request) string {
@@ -629,6 +636,14 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnauthorized, "wrong_passphrase")
 	case errors.Is(err, app.ErrWrongState), errors.Is(err, app.ErrNoPreparation):
 		fail(w, http.StatusConflict, "wrong_state")
+	case errors.Is(err, agent.ErrNotFound):
+		fail(w, http.StatusNotFound, "agent_not_found")
+	case errors.Is(err, agent.ErrInvalid):
+		fail(w, http.StatusUnprocessableEntity, "agent_invalid")
+	case errors.Is(err, agent.ErrRevoked):
+		fail(w, http.StatusConflict, "agent_revoked")
+	case errors.Is(err, agent.ErrConflict):
+		fail(w, http.StatusConflict, "changed_meanwhile")
 	case errors.Is(err, space.ErrNotFound):
 		fail(w, http.StatusNotFound, "space_not_found")
 	case errors.Is(err, space.ErrForbidden):

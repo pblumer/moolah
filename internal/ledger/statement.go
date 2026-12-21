@@ -797,7 +797,7 @@ var uncategorized = map[string]string{"en": "Not categorized", "de": "Nicht kate
 // BookImport records all chosen rows or none; see draft for token. The locale is
 // only for the names of new categories.
 func (s *Service) BookImport(ctx context.Context, scope space.Scope, operation, id, token, locale string) (Review, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Review{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "import.book", []string{id, token})
@@ -927,7 +927,7 @@ func bookedEntry(r StatementRow, accountID string, kind EntryKind, other string,
 // transfers are again what they were. If one was changed since, nothing
 // happens and the result is an UndoError.
 func (s *Service) UndoImport(ctx context.Context, scope space.Scope, operation, id string) (Review, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Review{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "import.undo", id)

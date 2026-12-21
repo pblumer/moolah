@@ -142,7 +142,7 @@ func (s *Service) Rules(ctx context.Context, scope space.Scope) ([]Rule, error) 
 
 // AddRule puts a new rule before all others, so that it has an effect.
 func (s *Service) AddRule(ctx context.Context, scope space.Scope, operation string, in RuleInput) (id string, err error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return "", space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "rule.add", in)
@@ -160,7 +160,7 @@ func (s *Service) AddRule(ctx context.Context, scope space.Scope, operation stri
 // ChangeRule returns ErrConflict if version is no longer the current one. What
 // is already booked does not change.
 func (s *Service) ChangeRule(ctx context.Context, scope space.Scope, id string, version int64, in RuleInput) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	r, err := s.rule(ctx, scope, in)
@@ -172,7 +172,7 @@ func (s *Service) ChangeRule(ctx context.Context, scope space.Scope, id string, 
 }
 
 func (s *Service) DeleteRule(ctx context.Context, scope space.Scope, id string, version int64) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	return s.store.DeleteRule(ctx, scope, id, version)
@@ -180,7 +180,7 @@ func (s *Service) DeleteRule(ctx context.Context, scope space.Scope, id string, 
 
 // OrderRules needs the IDs of all rules.
 func (s *Service) OrderRules(ctx context.Context, scope space.Scope, ids []string) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	return s.store.OrderRules(ctx, scope, ids)

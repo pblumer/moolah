@@ -96,6 +96,15 @@ func (s *Store) AddMember(ctx context.Context, scope space.Scope, personID strin
 	})
 }
 
+func (s *Store) ChangeRole(ctx context.Context, scope space.Scope, personID string, role space.Role) error {
+	return s.record(ctx, event{person: scope.PersonID(), action: "space.role_changed", space: scope.SpaceID(), subject: personID}, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE membership SET role = ? WHERE space_id = ? AND person_id = ?
+			AND (role <> 'owner' OR ? = 'owner' OR (SELECT count(*) FROM membership WHERE space_id = ? AND role = 'owner') > 1)`,
+			role, scope.SpaceID(), personID, role, scope.SpaceID())
+		return expectOne(res, err, space.ErrMember)
+	})
+}
+
 // expectOne returns otherwise if a statement changed no row.
 func expectOne(res sql.Result, err, otherwise error) error {
 	if err != nil {

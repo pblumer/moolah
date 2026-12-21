@@ -1728,6 +1728,45 @@ async function decideRecurring(page: Page): Promise<void> {
 const look = `(({ theme, scheme }) => theme + " " + scheme)(document.documentElement.dataset)`;
 
 /** Chooses every theme and leaves the page with the last one, in dark. */
+/**
+ * Creates an agent that may read the first space, sees its key once, and
+ * checks that the page itself cannot use the key at /mcp.
+ */
+async function createAgent(page: Page): Promise<void> {
+  await openFromMenu(page, "settings");
+  await openPage(page, "agents");
+  await click(page, 'a[href="#/agent/new"]');
+  await page.waitFor(`${isOpen("agent")} && document.querySelector("#agent-grants select") !== null`);
+  await arrive(page, "signed_in");
+  await page.evaluate(`(() => {
+    const form = document.querySelector("#agent-form");
+    form.elements.name.value = "Assistant <b>";
+    const level = document.querySelector("#agent-grants select");
+    level.value = "read";
+    level.dispatchEvent(new Event("change"));
+  })()`);
+  await tabTo(page, `#agent-form button[type=submit]`);
+  await page.press("Enter");
+  await page.waitFor(`${isOpen("agents")} && document.querySelector("#agent-key").checkVisibility()`);
+  await arrive(page, "signed_in");
+  const key = await page.evaluate<string>(`document.querySelector("#agent-key-value").textContent`);
+  assert.match(key, /^[\w-]{43}$/);
+  assert.match(await page.evaluate<string>(`document.querySelector("#agents").innerText`), /Assistant <b>/);
+  const status = await page.evaluate<number>(`fetch("/mcp", { method: "POST", headers: {
+    Authorization: "Bearer ${key}", "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) }).then((r) => r.status)`);
+  assert.equal(status, 403, "a web page cannot use the key");
+  await click(page, "#agents a");
+  await page.waitFor(`${isOpen("agent")} && document.querySelector("#agent-actions").checkVisibility()`);
+  await arrive(page, "signed_in");
+  await openPage(page, "agents");
+  assert.equal(
+    await page.evaluate("document.querySelector('#agent-key').hidden"),
+    true,
+    "the key is shown once",
+  );
+}
+
 async function chooseAppearance(page: Page, saved: string): Promise<void> {
   const background = "getComputedStyle(document.querySelector('[data-page=settings] .hero')).backgroundColor";
   const seen = new Set<string>();
@@ -1955,6 +1994,7 @@ describe("setup", { concurrency: true }, () => {
       await saveForGoal(page);
       await seeTrendsAndKeep(page);
       await exportFiles(page);
+      await createAgent(page);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
     });

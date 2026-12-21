@@ -24,10 +24,13 @@ type Agent struct {
 	ID string
 }
 
-// Authenticator finds the agent of a token. It gets only the SHA-256 hash, so
-// the token itself is never kept or compared.
+// Authenticator finds the agent of a token and audits its calls. It gets only
+// the SHA-256 hash, so the token itself is never kept or compared.
 type Authenticator interface {
 	Agent(ctx context.Context, hash [sha256.Size]byte) (Agent, error)
+	// Called records a call of a tool with its outcome: "success", "denied"
+	// or "failure". The space is "" for a tool without one.
+	Called(ctx context.Context, agent Agent, spaceID, tool, outcome string) error
 }
 
 // maxBody limits one request. Tool inputs are small.
@@ -39,6 +42,15 @@ type agentKey struct{}
 func AgentOf(ctx context.Context) (Agent, bool) {
 	a, ok := ctx.Value(agentKey{}).(Agent)
 	return a, ok
+}
+
+// called audits a call. Without a record the call fails.
+func called(ctx context.Context, agents Authenticator, spaceID, tool, outcome string) error {
+	agent, ok := AgentOf(ctx)
+	if !ok || agents == nil {
+		return ErrRefused
+	}
+	return agents.Called(ctx, agent, spaceID, tool, outcome)
 }
 
 // Version is the output of get_version.
@@ -53,7 +65,10 @@ func New(agents Authenticator) http.Handler {
 	server := mcp.NewServer(&mcp.Implementation{Name: branding.Name, Version: buildinfo.Version}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: "get_version", Description: "The name and version of the program.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}},
-		func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, Version, error) {
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, Version, error) {
+			if err := called(ctx, agents, "", "get_version", "success"); err != nil {
+				return nil, Version{}, err
+			}
 			return nil, Version{Program: branding.Name, Version: buildinfo.Version}, nil
 		})
 	tools := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },

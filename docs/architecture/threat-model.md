@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M4.8 (2026-12-21). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M5.2 (2026-12-21). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -18,6 +18,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 2. Program to disk: data directory and backups.
 3. Person to data: the passphrase unlocks all data; a password identifies one person.
 4. Source code to executable: dependencies and build.
+5. Agent to data: a program with a token of its own calls `/mcp` (ADR-0015).
 
 ## Threats
 
@@ -56,6 +57,8 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | A malicious PDF file | Read by a separate process that gets only the file: no keys, no environment, ended after 10 seconds or above 256 MB; its answer is checked; missing or damaged parts, unknown letters and scans are refused (ADR-0012) | `internal/pdftext`: `TestHostile`, `TestDamaged`, `TestEnds`, `TestAnswer`; launch test on three systems | Only used by `moolah structure` so far. The operating system does not shut the process off from files and network. White or covered text is read. The library depends on one person |
 | A kept statement file reveals more than its rows | Off unless the owner of the space switches it on; stored encrypted in the database; only owners and editors download it, only as a download and never shown as a page; can be deleted one by one or all at once, which the audit trail records | `TestOriginals`, `TestOriginalTriggers`, `TestOriginal`, `TestSpaceRoutes` | A downloaded copy is no longer protected. Earlier backups keep a deleted file, and its encrypted remains stay in the database file until they are overwritten. Downloads are not recorded |
 | Statement texts leak | They are only in the rows and notes of the space, never in errors, logs or the audit trail | `TestImport`, `TestRefusedUploads`, `TestImportTriggers` | Discarded drafts remain in earlier backups. The text of a booked row cannot be removed |
+| An agent does more than its person allowed, or acts in another space | An agent is a principal of its own; its token is random, shown once and stored as a hash; it expires, and renewing or revoking ends it at once. Each call gets a scope that needs both the grant and the current role of the person; an agent never gets Prepare or Manage, everything only a person may do checks that, and a movement can never reach a second space. The REST API refuses agent tokens, `/mcp` refuses sessions and web pages. Refusals and calls are audited without amounts or texts | `TestAgents`, `TestAgentScopes`, `TestAgentRecords`, `TestRefused`, `TestOlderVersions` | So far the only tool is `get_version`; reading and booking come with M5.3 and M5.4. A stolen token works until it expires or is revoked. Unknown tokens are audited without a limit on attempts |
+| A web page or another program uses `/mcp` | `Origin` and `Sec-Fetch-Site` are refused, only a Bearer token counts, the host check applies, at most 1 MB per request, no sessions on the server | `TestRefused`, `TestAgentsWithoutTokens` | Any local program that holds a token can call |
 | Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
 | Setup link leaks | Fragment is not sent to servers, removed from the address bar, 30 minutes, one use, private file without a terminal | Browser, API and smoke tests | Visible in the terminal and possibly to the browser's extensions |
 | Interrupted setup, write or migration | Setup appears in one step; transactions; backup before each migration | Crash tests with killed processes on three systems | Power failure is untested |

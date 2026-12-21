@@ -41,6 +41,10 @@ Done: `internal/transport/mcpserver` with the SDK and the tool `get_version`, se
 
 Acceptance: an expired, revoked or renewed token is refused at once; an agent whose person lost the role is refused; an agent cannot reach a route of the REST API; every refusal is audited. Route test for the new pages.
 
+Done: migration 0025 with `agent`, `agent_grant` and `agent_grant_account`; the database refuses grants for spaces the person does not own, accounts of another space, changes of a revoked agent and deletions. `internal/agent` creates, changes, renews and revokes agents, authenticates the hash of a token and gives a scope per call. `space.Scope` knows the agent: it needs the grant and the current role of the person (`AuthorizeAgent`); an agent gets at most View and Post. The 36 use cases only a person may do check `CanAsPerson`; `AuthorizeOther` keeps an agent out of a second space, which a movement between spaces would otherwise have reached through its person. `ChangeRole` exists for the test that an agent loses what its person loses; managing members follows in M6. Page "Agents" below the settings; the key is shown once together with the address of `/mcp`. Audit: `agent.created`, `.changed`, `.renewed`, `.revoked` by the person; `agent.refused`, `agent.scope` and `agent.call.<tool>` by the agent. Tests: `TestAgents` (API, REST refuses the token, renewal and revocation at `/mcp`), `TestAgentScopes` (grant and role, every person-only use case, second space), `TestAgentRecords` (triggers, expiry, audit, no token stored); `TestReviewedRoutes` lists the five new routes.
+
+For M5.4: writes by an agent are still recorded with its person as author (`created_by`, audit), and the operation fingerprint names the person; the largest amount is in the currency of the space only.
+
 ### M5.3 - Read tools
 
 - `list_spaces`, `list_accounts`, `list_categories`, `get_balances`, `search_transactions`, `get_month`, `get_budget_comparison`, `get_forecast`, `list_unusual`, `list_recurring`. Inputs and outputs have JSON schemas; amounts are decimal strings with their currency, never numbers.

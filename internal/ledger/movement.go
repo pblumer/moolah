@@ -54,7 +54,7 @@ type Candidate struct {
 
 // Spaces decides about access to the other space.
 type Spaces interface {
-	Authorize(ctx context.Context, personID, spaceID string, c space.Capability) (space.Scope, error)
+	AuthorizeOther(ctx context.Context, from space.Scope, spaceID string, c space.Capability) (space.Scope, error)
 	List(ctx context.Context, personID string) ([]space.Space, error)
 	Get(ctx context.Context, scope space.Scope) (space.Space, error)
 }
@@ -70,7 +70,7 @@ func (k EntryKind) opposite() EntryKind {
 
 // optional turns a refusal into nil.
 func (s *Service) optional(ctx context.Context, scope space.Scope, spaceID string, c space.Capability) (*space.Scope, error) {
-	other, err := s.spaces.Authorize(ctx, scope.PersonID(), spaceID, c)
+	other, err := s.spaces.AuthorizeOther(ctx, scope, spaceID, c)
 	if errors.Is(err, space.ErrNotFound) || errors.Is(err, space.ErrForbidden) {
 		return nil, nil
 	}
@@ -116,7 +116,7 @@ func (s *Service) otherSide(ctx context.Context, scope space.Scope, entryID stri
 
 // recordBoth records both sides of a movement at once.
 func (s *Service) recordBoth(ctx context.Context, scope space.Scope, op Operation, e Entry, in Input) (string, error) {
-	other, err := s.spaces.Authorize(ctx, scope.PersonID(), in.OtherSpaceID, space.Post)
+	other, err := s.spaces.AuthorizeOther(ctx, scope, in.OtherSpaceID, space.Post)
 	if err != nil {
 		return "", err
 	}
@@ -210,7 +210,7 @@ func rank(c Candidate, amount money.Amount) int {
 // Connect links two movements that were recorded separately. Different amounts
 // or dates need a confirmation.
 func (s *Service) Connect(ctx context.Context, scope space.Scope, operation, id, version, otherSpaceID, otherID, otherVersion string, confirmed bool) (History, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return History{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "movement.link", []any{id, version, otherSpaceID, otherID, otherVersion, confirmed})
@@ -221,7 +221,7 @@ func (s *Service) Connect(ctx context.Context, scope space.Scope, operation, id,
 	if err != nil {
 		return History{}, err
 	}
-	other, err := s.spaces.Authorize(ctx, scope.PersonID(), otherSpaceID, space.Post)
+	other, err := s.spaces.AuthorizeOther(ctx, scope, otherSpaceID, space.Post)
 	if err != nil {
 		return History{}, err
 	}
@@ -243,7 +243,7 @@ func (s *Service) Connect(ctx context.Context, scope space.Scope, operation, id,
 
 // Disconnect ends a wrong link. Both movements stay.
 func (s *Service) Disconnect(ctx context.Context, scope space.Scope, operation, id, version string) (History, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return History{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "movement.unlink", []string{id, version})
@@ -262,7 +262,7 @@ func (s *Service) Disconnect(ctx context.Context, scope space.Scope, operation, 
 		// Either a repeated command or nothing to do.
 		return s.Transaction(ctx, scope, id)
 	}
-	other, err := s.spaces.Authorize(ctx, scope.PersonID(), link.SpaceID, space.Post)
+	other, err := s.spaces.AuthorizeOther(ctx, scope, link.SpaceID, space.Post)
 	if errors.Is(err, space.ErrNotFound) {
 		err = space.ErrForbidden // do not speak about the other space
 	}

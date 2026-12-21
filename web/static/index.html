@@ -39,7 +39,7 @@
         <a href="#/rates" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-rates" /></svg><span data-i18n="rate.title">Exchange rates</span></a>
         <a href="#/space" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-space" /></svg><span data-i18n="nav.space">Space</span></a>
         <a href="#/settings" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-settings" /></svg><span data-i18n="nav.settings">Settings</span></a>
-        <a href="#/more" data-for="categories inbox imports rates space settings" class="narrow"><svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg><span data-i18n="nav.more">More</span></a>
+        <a href="#/more" data-for="categories inbox imports rates space settings agents agent" class="narrow"><svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg><span data-i18n="nav.more">More</span></a>
       </nav>
       <section id="side-accounts" hidden>
         <h2 data-i18n="accounts.title">Accounts</h2>
@@ -1245,8 +1245,53 @@
 <li><svg class="icon" aria-hidden="true"><use href="#icon-rates" /></svg><a href="#/rates" data-i18n="rate.title">Exchange rates</a></li>
 <li><svg class="icon" aria-hidden="true"><use href="#icon-space" /></svg><a href="#/space" data-i18n="nav.space">Space</a></li>
 <li><svg class="icon" aria-hidden="true"><use href="#icon-settings" /></svg><a href="#/settings" data-i18n="nav.settings">Settings</a></li>
+<li><svg class="icon" aria-hidden="true"><use href="#icon-settings" /></svg><a href="#/agents" data-i18n="agent.title">Agents</a></li>
 </ul></div>
         </section>
+
+        <section data-page="agents" data-section="settings" hidden>
+<div class="hero">
+<a class="back" href="#/settings"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="settings.title">Settings</span></a>
+<h1 data-i18n="agent.title" tabindex="-1">Agents</h1>
+</div>
+<div class="content">
+<p data-i18n="agent.hint" class="hint">An agent is a program of your choice, such as an assistant, that reads or books for you over MCP. It has a key of its own, only for spaces you own, and can never do more than you can.</p>
+<div id="agent-key" hidden>
+<p class="notice" data-i18n="agent.key_once">Copy the key now: it is shown only once. The agent sends it in the Authorization header as a Bearer token.</p>
+<p><code id="agent-key-value"></code></p>
+<p><span data-i18n="agent.address">Address for MCP</span> <code id="agent-address"></code></p>
+<p><button id="copy-agent-key" type="button" class="secondary" data-i18n="agent.copy">Copy key</button></p>
+</div>
+<p><a href="#/agent/new" data-i18n="agent.new">Create an agent</a></p>
+<p data-i18n="agent.none" id="no-agents" hidden>No agents yet.</p>
+<ul id="agents" class="list rows"></ul>
+</div>
+</section>
+
+<section data-page="agent" data-section="settings" hidden>
+<div class="hero">
+<a class="back" href="#/agents"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="agent.title">Agents</span></a>
+<h1 data-i18n="agent.new" id="agent-title" tabindex="-1">Create an agent</h1>
+</div>
+<div class="content sheet">
+<form id="agent-form">
+<label><span data-i18n="field.agent_name">Name</span><input name="name" maxlength="64" autocomplete="off" required /></label>
+<label id="agent-days"><span data-i18n="field.agent_days">Days until the key expires</span><input name="days" type="number" min="1" max="365" required /></label>
+<p data-i18n="agent.only_owned" class="hint">You can give access to spaces that you own. What is outside the limits of booking becomes a proposal that a person approves.</p>
+<div id="agent-grants"></div>
+<button data-i18n="action.save" type="submit">Save</button>
+</form>
+<div id="agent-actions" hidden>
+<h2 data-i18n="agent.key">Key</h2>
+<p id="agent-state" class="hint"></p>
+<label><span data-i18n="field.agent_days">Days until the key expires</span><input id="renew-days" type="number" min="1" max="365" /></label>
+<p class="actions"><button id="renew-agent" type="button" class="secondary" data-i18n="agent.renew">Make a new key</button>
+<button id="revoke-agent" type="button" class="secondary" data-i18n="agent.revoke">Revoke</button>
+<button id="confirm-revoke-agent" type="button" data-i18n="agent.revoke_confirm" hidden>Yes, revoke for good</button></p>
+<p data-i18n="agent.renew_hint" class="hint">A new key ends the old one at once. Revoking cannot be undone.</p>
+</div>
+</div>
+</section>
 
         <section data-page="settings" hidden>
 <div class="hero">
@@ -1278,6 +1323,7 @@
             <p class="hint" data-i18n="settings.defaults">Currency and budget year are suggestions for new spaces. Existing spaces do not change.</p>
             <button type="submit" data-i18n="action.save">Save</button>
           </form>
+          <p><a href="#/agents" data-i18n="agent.title">Agents</a></p>
           <p class="actions"><button id="sign-out" type="button" class="secondary" data-i18n="action.sign_out">Sign out</button>
             <button id="sign-out-everywhere" type="button" class="secondary" data-i18n="action.sign_out_everywhere">Sign out on all devices</button>
           </p>

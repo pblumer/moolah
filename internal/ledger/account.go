@@ -82,7 +82,7 @@ type NewAccount struct {
 
 // CreateAccount adds an account and records its opening balance.
 func (s *Service) CreateAccount(ctx context.Context, scope space.Scope, operation string, in NewAccount) (Account, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Account{}, space.ErrForbidden
 	}
 	a := Account{ID: uuid.NewV7().String(), Kind: in.Kind, Currency: in.Currency, Version: 1}
@@ -132,7 +132,7 @@ func (s *Service) CreateAccount(ctx context.Context, scope space.Scope, operatio
 // CreateCategory adds a category of income or expenses. Only categories
 // without a parent can have subcategories.
 func (s *Service) CreateCategory(ctx context.Context, scope space.Scope, operation string, t Type, name, parentID string) (Account, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Account{}, space.ErrForbidden
 	}
 	if t != Income && t != Expense {
@@ -165,7 +165,7 @@ func (s *Service) Accounts(ctx context.Context, scope space.Scope) ([]Account, e
 
 // UpdateAccount changes the details if version is still current.
 func (s *Service) UpdateAccount(ctx context.Context, scope space.Scope, id string, version int64, d Details) (Account, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Account{}, space.ErrForbidden
 	}
 	a, err := s.store.Account(ctx, scope, id)
@@ -185,7 +185,7 @@ func (s *Service) UpdateAccount(ctx context.Context, scope space.Scope, id strin
 // has a balance needs confirmation. Subcategories are closed with their parent,
 // and reopening one also reopens the parent.
 func (s *Service) SetClosed(ctx context.Context, scope space.Scope, id string, version int64, closed, confirmed bool) (Account, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Account{}, space.ErrForbidden
 	}
 	a, err := s.store.Account(ctx, scope, id)
@@ -202,7 +202,7 @@ func (s *Service) SetClosed(ctx context.Context, scope space.Scope, id string, v
 
 // AddStarterCategories adds those that are missing. New spaces already have them.
 func (s *Service) AddStarterCategories(ctx context.Context, scope space.Scope, locale string) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	return s.store.AddCategories(ctx, scope, StarterCategories(locale))

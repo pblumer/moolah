@@ -61,7 +61,7 @@ func (s *Service) saveRate(ctx context.Context, scope space.Scope, op Operation,
 
 // AddRate records the rate of a day: one unit of base is worth value of quote.
 func (s *Service) AddRate(ctx context.Context, scope space.Scope, operation string, date Date, base, quote, value, source string) (Rate, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Rate{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "rate.record", []any{date, base, quote, value, source})
@@ -77,7 +77,7 @@ func (s *Service) AddRate(ctx context.Context, scope space.Scope, operation stri
 
 // CorrectRate replaces the number and source. Reports change accordingly.
 func (s *Service) CorrectRate(ctx context.Context, scope space.Scope, operation, id, value, source string) (Rate, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Rate{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "rate.correct", []string{id, value, source})
@@ -97,7 +97,7 @@ func (s *Service) CorrectRate(ctx context.Context, scope space.Scope, operation,
 
 // DeleteRate ends a rate, so that the one before applies again.
 func (s *Service) DeleteRate(ctx context.Context, scope space.Scope, operation, id string) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "rate.delete", id)

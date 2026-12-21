@@ -66,8 +66,8 @@ func TestRoutes(t *testing.T) {
 	}
 }
 
-// TestAgentsWithoutTokens checks that /mcp refuses everything until agents can
-// be created, and that the host check comes first.
+// TestAgentsWithoutTokens checks that /mcp refuses everything without an open
+// instance, and that the host check comes first.
 func TestAgentsWithoutTokens(t *testing.T) {
 	for _, c := range []struct {
 		host   string

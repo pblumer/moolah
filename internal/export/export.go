@@ -119,7 +119,7 @@ func (n names) category(id string) (kind, main, sub string) {
 // Transactions returns everything that counts between two days. Empty days do
 // not restrict.
 func (s *Service) Transactions(ctx context.Context, scope space.Scope, from, to ledger.Date) ([]byte, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return nil, space.ErrForbidden
 	}
 	if from == "" {
@@ -157,7 +157,7 @@ func (s *Service) Transactions(ctx context.Context, scope space.Scope, from, to 
 // Budget returns one revision with the planned and actual values of its twelve
 // months. What has no exchange rate gets rows in its own currency.
 func (s *Service) Budget(ctx context.Context, scope space.Scope, id string) ([]byte, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return nil, space.ErrForbidden
 	}
 	months, err := s.budgets.Months(ctx, scope, id)

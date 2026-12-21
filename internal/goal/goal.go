@@ -172,7 +172,7 @@ func printable(s string) bool {
 
 // Add keeps a new goal. Owners and editors decide about goals.
 func (s *Service) Add(ctx context.Context, scope space.Scope, operation string, in Input) (string, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return "", space.ErrForbidden
 	}
 	op, err := ledger.NewOperation(scope, operation, "goal.add", in)
@@ -189,7 +189,7 @@ func (s *Service) Add(ctx context.Context, scope space.Scope, operation string, 
 
 // Change replaces a goal, with what is assigned to it.
 func (s *Service) Change(ctx context.Context, scope space.Scope, id string, version int64, in Input) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	all, err := s.store.Goals(ctx, scope)
@@ -209,7 +209,7 @@ func (s *Service) Change(ctx context.Context, scope space.Scope, id string, vers
 
 // Delete removes a goal. The money stays where it is.
 func (s *Service) Delete(ctx context.Context, scope space.Scope, id string, version int64) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	return s.store.DeleteGoal(ctx, scope, id, version)

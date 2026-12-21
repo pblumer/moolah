@@ -35,6 +35,37 @@ export interface Space extends SpaceDetails {
   role: "owner" | "editor" | "reviewer" | "viewer";
 }
 
+export type AgentLevel = "read" | "propose" | "book";
+
+export interface AgentGrant {
+  space_id: string;
+  level: AgentLevel;
+  /** For booking only, like the limits. */
+  accounts: string[];
+  categories: string[];
+  /** An exact decimal number in the currency of the space. */
+  max?: string;
+  per_day?: number;
+}
+
+export interface Agent {
+  id: string;
+  name: string;
+  created: string;
+  expires: string;
+  revoked?: string;
+  last_used?: string;
+  version: number;
+  grants: AgentGrant[];
+}
+
+export interface AgentInput {
+  name: string;
+  /** Only for a new key. */
+  days?: number;
+  grants: AgentGrant[];
+}
+
 export interface AccountDetails {
   name: string;
   institution: string;
@@ -888,6 +919,19 @@ export const api = {
   saveSettings: (settings: Settings) => call("PUT", "settings", settings) as Promise<Settings>,
   saveAppearance: (appearance: Appearance) => call("PUT", "appearance", appearance) as Promise<Appearance>,
   spaces: () => call("GET", "spaces") as Promise<Space[]>,
+  agents: () => call("GET", "agents") as Promise<{ agents: Agent[]; default_days: number; max_days: number }>,
+  /** The key is shown once. */
+  createAgent: (input: AgentInput) =>
+    call("POST", "agents", input) as Promise<{ agent: Agent; token: string }>,
+  changeAgent: (agent: Agent, input: AgentInput) =>
+    call("PUT", `agents/${agent.id}`, { version: agent.version, ...input }) as Promise<Agent>,
+  renewAgent: (agent: Agent, days: number) =>
+    call("POST", `agents/${agent.id}/renewal`, { version: agent.version, days }) as Promise<{
+      agent: Agent;
+      token: string;
+    }>,
+  revokeAgent: (agent: Agent) =>
+    call("POST", `agents/${agent.id}/revocation`, { version: agent.version }) as Promise<Agent>,
   createSpace: (kind: string, details: SpaceDetails) =>
     call("POST", "spaces", { kind, ...details }) as Promise<Space>,
   updateSpace: ({ id, version }: Space, details: SpaceDetails) =>

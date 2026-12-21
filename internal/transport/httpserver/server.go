@@ -57,8 +57,6 @@ func Listen(port int) (net.Listener, error) {
 type Config struct {
 	Assets fs.FS
 	App    *app.App
-	// Agents authenticates the tokens of /mcp. Without it, /mcp refuses all.
-	Agents mcpserver.Authenticator
 }
 
 // Serve handles requests until ctx is cancelled, then shuts down gracefully.
@@ -108,7 +106,11 @@ func NewHandler(config Config, port int) (http.Handler, error) {
 	assets, hosts := config.Assets, localHosts(port)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", newAPI(config.App, hosts))
-	mux.Handle("/mcp", mcpserver.New(config.Agents))
+	var agents mcpserver.Authenticator
+	if config.App != nil {
+		agents = mcpAgents{config.App}
+	}
+	mux.Handle("/mcp", mcpserver.New(agents))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

@@ -14,7 +14,7 @@ var ErrNoOriginal = errors.New("the file of this import is not kept")
 // than the rows, such as whole account numbers and addresses, so it needs more
 // than the right to look at the import.
 func (s *Service) Original(ctx context.Context, scope space.Scope, importID string) (content []byte, format string, err error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return nil, "", space.ErrForbidden
 	}
 	return s.store.Original(ctx, scope, importID)
@@ -23,7 +23,7 @@ func (s *Service) Original(ctx context.Context, scope space.Scope, importID stri
 // DeleteOriginal removes the file of an import. Imports, rows and transactions
 // stay.
 func (s *Service) DeleteOriginal(ctx context.Context, scope space.Scope, importID string) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	return s.store.DeleteOriginal(ctx, scope, importID)
