@@ -52,7 +52,7 @@ internal/classification/    rules / local statistical strategies / optional AI a
 internal/storage/sqlite/    migrations, repository adapters, transactions
 internal/security/          authentication, policy, audit
 internal/transport/http/    API, UI delivery, sessions
-internal/transport/mcp/     MCP schemas, authorization-aware adapter
+internal/transport/mcpserver/ MCP tools, authorization-aware adapter (ADR-0015)
 internal/backup/            consistent export/import/restore
 web/                        responsive HTML/CSS/TypeScript source and i18n
 testdata/                   synthetic or irreversibly anonymized fixtures only

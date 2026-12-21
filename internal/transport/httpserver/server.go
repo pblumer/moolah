@@ -19,6 +19,7 @@ import (
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/branding"
 	"github.com/pblumer/moolah/internal/importer"
+	"github.com/pblumer/moolah/internal/transport/mcpserver"
 )
 
 const (
@@ -56,6 +57,8 @@ func Listen(port int) (net.Listener, error) {
 type Config struct {
 	Assets fs.FS
 	App    *app.App
+	// Agents authenticates the tokens of /mcp. Without it, /mcp refuses all.
+	Agents mcpserver.Authenticator
 }
 
 // Serve handles requests until ctx is cancelled, then shuts down gracefully.
@@ -105,6 +108,7 @@ func NewHandler(config Config, port int) (http.Handler, error) {
 	assets, hosts := config.Assets, localHosts(port)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", newAPI(config.App, hosts))
+	mux.Handle("/mcp", mcpserver.New(config.Agents))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

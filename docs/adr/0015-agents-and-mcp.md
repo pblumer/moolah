@@ -41,6 +41,12 @@ Three facts shape the decision. MCP is the common way for agents to call tools; 
 - The answer must name one of the categories that were sent; anything else is ignored. It is shown as a suggestion that a person confirms. A model never books and never gets more rights than a suggestion.
 - A provider on another computer needs a decision of its own later.
 
+## Result of the spike (M5.1, 2026-12-21)
+
+- The official Go SDK v1.7.0 is used. Its license is Apache-2.0, with parts still under MIT; it brings eight modules under MIT or BSD-3-Clause (listed in `internal/notices`), none with a NOTICE file. It builds without CGO for all six release targets. The binary grows by 2.0 MB, from 31.6 to 33.7 MB.
+- `/mcp` runs the SDK without sessions (`Stateless`) and with JSON answers. The SDK's own client agrees on version 2026-07-28 and gets no session ID.
+- Open: the SDK also accepts clients that only speak the versions from 2024-11-05 to 2025-11-25, without sessions here as well. The decision above says 2026-07-28 and later only. To be decided before M5.3; until then the SDK's default stays, and nothing but `get_version` can be called.
+
 ## Alternatives
 
 - **Agents as members with a role.** Simple, but a role is too coarse for amounts and categories, and a stolen token would be as strong as a person.

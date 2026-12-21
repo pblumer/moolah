@@ -29,6 +29,8 @@ Eight narrow PRs. Each leaves `main` usable.
 
 Acceptance: the release builds of CI stay without CGO; the size of the binary and the licenses are recorded; the test calls the tool and is refused without a token.
 
+Done: `internal/transport/mcpserver` with the SDK and the tool `get_version`, served at `/mcp`. `TestVersion` calls it with the SDK's client and checks that version 2026-07-28 is used without a session. `TestRefused` checks that a missing, wrong or non-Bearer token, a cookie, a token in the URL, an `Origin` or `Sec-Fetch-Site` header and a GET are refused; `TestAgentsWithoutTokens` that the program refuses every token until M5.2, and that the host check comes first. Result in [ADR-0015](../adr/0015-agents-and-mcp.md#result-of-the-spike-m51-2026-12-21).
+
 ### M5.2 - Agents
 
 - Tables for agents, their grants per space and their tokens; migration and triggers like those of the other tables.
