@@ -57,6 +57,7 @@ Plan: [M4 plan](m4-plan.md), approved on 2026-12-20.
 - **Exit gate**: forecast output reproducible from recorded assumptions/cutoff, update on input changes, actuals never changed by simulation, missing history and FX visible. Accuracy limitations explained, no advice automation or bank payments.
 
 ### M5 — Agent interface and AI policy (V0.6)
+Plan: [M5 plan](m5-plan.md), proposed on 2026-12-21.
 - [ ] MCP implementation/version/transport spike; tool schema aligned with versioned application services.
 - [ ] Scoped agent credentials, grants, expiry and revocation, read and draft tools first.
 - [ ] Internal create/split/categorize/reverse tools with idempotency, capability, amount and time limits; persisted approval with exact operation/version; commit revalidation, audit and safe errors. Dedicated agent UI/settings.
