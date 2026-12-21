@@ -1,7 +1,7 @@
 # ADR-0015 — Agents, MCP and approvals
 
 Date: 2026-12-21
-Status: Proposed. Builds on [ADR-0004](0004-spaces-and-agent-access.md), [ADR-0008](0008-authentication.md) and the [security design](../architecture/security-privacy-mcp.md).
+Status: Accepted by the product owner on 2026-12-21. Builds on [ADR-0004](0004-spaces-and-agent-access.md), [ADR-0008](0008-authentication.md) and the [security design](../architecture/security-privacy-mcp.md).
 
 ## Context
 

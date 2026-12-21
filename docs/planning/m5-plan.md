@@ -1,6 +1,6 @@
 # M5 implementation plan
 
-Status: proposed on 2026-12-21, together with [ADR-0015](../adr/0015-agents-and-mcp.md). Scope is work package M5 of the [beta program](beta-program.md). Nothing here is approved until the product owner says so.
+Status: approved by the product owner on 2026-12-21, together with [ADR-0015](../adr/0015-agents-and-mcp.md). Scope is work package M5 of the [beta program](beta-program.md).
 
 ## Outcome
 
@@ -108,11 +108,11 @@ With 100,000 entries on the CI runner: a read tool within 300 ms, a booking with
 - **Approval fatigue.** If every receipt needs an approval, people approve without reading. Limits that fit everyday purchases, and the exact content on the approval page.
 - **The library moves fast.** MCP changed its core in 2026. The SDK is pinned, and the tools are a thin layer over the services, so a change of library touches only the adapter.
 
-## To decide
+## Decided on 2026-12-21
 
-| Decision | Proposal |
+| Decision | Result |
 | --- | --- |
-| ADR-0015 as a whole | Accept |
+| ADR-0015 as a whole | Accepted |
 | Library | Official Go SDK if the spike confirms it; otherwise own implementation of tools only |
 | Who creates an agent | Owners of the space only |
 | What an agent may do in M5 | Read, propose, and book within limits; no other tools |
