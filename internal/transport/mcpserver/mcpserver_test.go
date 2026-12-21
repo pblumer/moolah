@@ -140,3 +140,57 @@ func TestRefused(t *testing.T) {
 		}
 	}
 }
+
+// TestOlderVersions checks that a client which only speaks an older version
+// of the protocol gets the same tools, without a session, and only with a
+// token (ADR-0015).
+func TestOlderVersions(t *testing.T) {
+	server := httptest.NewServer(New(agents{sha256.Sum256([]byte(token)): {ID: "agent-1"}}))
+	defer server.Close()
+
+	post := func(version, auth, body string) (*http.Response, map[string]any) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), "POST", server.URL, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Authorization", auth)
+		if version != "" {
+			req.Header.Set("Mcp-Protocol-Version", version)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		var answer map[string]any
+		if res.StatusCode == http.StatusOK {
+			if err := json.NewDecoder(res.Body).Decode(&answer); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return res, answer
+	}
+
+	for _, version := range []string{"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"} {
+		initialize := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"` + version +
+			`","capabilities":{},"clientInfo":{"name":"old","version":"1"}}}`
+		if res, _ := post("", "", initialize); res.StatusCode != http.StatusUnauthorized {
+			t.Errorf("%s without a token: %d", version, res.StatusCode)
+		}
+		res, answer := post("", "Bearer "+token, initialize)
+		result, _ := answer["result"].(map[string]any)
+		if res.StatusCode != http.StatusOK || result["protocolVersion"] != version || res.Header.Get("Mcp-Session-Id") != "" {
+			t.Errorf("%s: %d %v %q", version, res.StatusCode, answer, res.Header.Get("Mcp-Session-Id"))
+			continue
+		}
+		res, answer = post(version, "Bearer "+token, `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
+		result, _ = answer["result"].(map[string]any)
+		tools, _ := result["tools"].([]any)
+		if res.StatusCode != http.StatusOK || len(tools) != 1 {
+			t.Errorf("%s: tools %d %v", version, res.StatusCode, answer)
+		}
+	}
+}
