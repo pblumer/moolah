@@ -359,6 +359,7 @@
   "forecast.incomplete": "Nicht vollständig erfasst",
   "forecast.incomplete_hint": "In diesen Monaten wird noch etwas erwartet, wie in den kommenden. Importiere die fehlenden Auszüge, oder bestätige, dass nichts fehlt.",
   "forecast.less": "{amount} unter Budget",
+  "forecast.limits": "Prognosen setzen deine Vergangenheit und deinen Plan fort. Was niemand geplant hat, steht nicht darin: eine neue Miete, eine Reparatur, ein Einkommen, das unregelmässig kommt. Bewahre ab und zu eine Prognose auf, um zu sehen, wie weit deine danebenliegen.",
   "forecast.more": "{amount} über Budget",
   "forecast.next": "Nächste zwölf Monate",
   "forecast.no_budget": "Nicht alle diese Monate haben ein gültiges Budget. In den übrigen zählt «nach Plan» wie bisher.",

@@ -48,11 +48,12 @@ Plan: [M3 plan](m3-plan.md), approved on 2026-12-19.
 
 ### M4 — Forecasts, anomalies and goals (V0.5)
 Plan: [M4 plan](m4-plan.md), approved on 2026-12-20.
-- [ ] Account-specific cashflow and year-end forecast using future commitments, dates, current balances and assumptions.
-- [ ] Separate normalized monthly reserve targets from actual cash payment dates, identify adverse liquidity as an informational signal.
-- [ ] Explain early anomaly flags (unexpected amount, new payee, duplicate candidate, changed recurrence), manage user review and false signals.
-- [ ] Separate scenarios (e.g. change future income or recurring expenditure); compare estimated outcomes without posting.
-- [ ] Saving goals, date/target and allocation progress, transfers not expenses. Overview and trend reports.
+- [x] Account-specific cashflow and year-end forecast using future commitments, dates, current balances and assumptions.
+- [x] Separate normalized monthly reserve targets from actual cash payment dates, identify adverse liquidity as an informational signal.
+- [x] Explain early anomaly flags (unexpected amount, new payee, duplicate candidate, changed recurrence), manage user review and false signals.
+- [x] Separate scenarios (e.g. change future income or recurring expenditure); compare estimated outcomes without posting.
+- [x] Saving goals, date/target and allocation progress, transfers not expenses. Overview and trend reports.
+- Evidence for checked items: PRs #40 to #47, CI run 50840690743. Details and limits: [M4 plan](m4-plan.md#exit-gate-evidence).
 - **Exit gate**: forecast output reproducible from recorded assumptions/cutoff, update on input changes, actuals never changed by simulation, missing history and FX visible. Accuracy limitations explained, no advice automation or bank payments.
 
 ### M5 — Agent interface and AI policy (V0.6)

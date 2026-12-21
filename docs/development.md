@@ -183,6 +183,10 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 `Trend` reads only `MonthIn`, so it cannot disagree with the monthly report. A kept forecast is written by `writeKept` as JSON with `format` 1 and read by `readKept`. Never change what a field of an existing format means: add a new format and keep reading the old ones. `keptByHand` in `kept_test.go` is such an old one and must keep working.
 
+## Accuracy of forecasts
+
+`TestAccuracy` in `internal/storage/sqlite/accuracy_test.go` lets invented households live through a year and compares kept forecasts with it; `make accuracy` prints the table. Under the race detector, as in `make test`, each household lives through its year twice instead of eight times, so that the package stays within the time limit of `go test`. Each household has a `limit` for the miss of its expenses. If a change makes forecasts worse, do not raise the limit without saying why in the PR; if it makes them better, lower it and update the table in the M4 plan.
+
 ## Export
 
 `Effects` in `internal/ledger/export.go` turns each entry into rows, and `internal/export` writes them as CSV. Every text from a person or a bank has to go through `harmless`; only numbers, days, IDs and words of the program do not. Add a new text column to `TestExportFormulas`.
