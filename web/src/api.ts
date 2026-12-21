@@ -497,6 +497,51 @@ export interface ForecastRow extends ForecastEstimate {
   due: { recurring_id: string; counterparty: string; date: string; amount: string }[];
 }
 
+export interface ScenarioChange {
+  kind: "once" | "regular" | "instead" | "recurring";
+  category_id: string;
+  recurring_id: string;
+  /** YYYY-MM */
+  from: string;
+  to: string;
+  amount: string;
+  note: string;
+}
+
+export interface ScenarioInput {
+  name: string;
+  changes: ScenarioChange[];
+}
+
+export interface Scenario extends ScenarioInput {
+  id: string;
+  version: number;
+  changed_by: string;
+  changed_at: string;
+}
+
+export interface ScenarioSide {
+  left: Year;
+  low: { date: string; amount: string };
+  end: string;
+}
+
+export interface ScenarioEstimate {
+  without: ScenarioSide | null;
+  with: ScenarioSide | null;
+  lines: { category_id?: string; movement?: string; by: Year }[];
+}
+
+export interface ScenarioComparison {
+  scenario: Scenario;
+  settings: { today: string; first_month: string; complete: string[] };
+  currency: string;
+  months: string[];
+  open: boolean[];
+  planned: ScenarioEstimate | null;
+  usual: ScenarioEstimate | null;
+}
+
 export interface Forecast {
   currency: string;
   /** Something is still expected in open months. */
@@ -943,6 +988,29 @@ export const api = {
     call("PUT", `spaces/${space}/accounts/${account}/limit`, { version, amount }),
   balances: (space: string, settings: { today: string; first_month: string; complete: string[] }) =>
     call("POST", `spaces/${space}/balances`, settings) as Promise<Balances>,
+  scenarios: (space: string) => call("GET", `spaces/${space}/scenarios`) as Promise<Scenario[]>,
+  addScenario: (space: string, operation: string, one: ScenarioInput) =>
+    call("POST", `spaces/${space}/scenarios`, { operation, ...one }) as Promise<{ id: string }>,
+  changeScenario: (space: string, id: string, version: number, one: ScenarioInput) =>
+    call("PUT", `spaces/${space}/scenarios/${id}`, { version, ...one }),
+  deleteScenario: (space: string, id: string, version: number) =>
+    call("POST", `spaces/${space}/scenarios/${id}/deletion`, { version }),
+  /** Calculates only; the budget year that includes today. */
+  compareScenario: (space: string, id: string, today: string) =>
+    call("POST", `spaces/${space}/scenarios/${id}/comparison`, {
+      today,
+      first_month: "",
+      complete: [],
+    }) as Promise<ScenarioComparison>,
+  draftScenario: (space: string, operation: string, id: string, today: string) =>
+    call("POST", `spaces/${space}/scenarios/${id}/draft`, {
+      operation,
+      today,
+      first_month: "",
+      complete: [],
+    }) as Promise<{
+      id: string;
+    }>,
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
   /** Empty days do not restrict. */
   exportTransactions: (space: string, from: string, to: string) =>

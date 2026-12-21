@@ -153,6 +153,12 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/transfers/{transfer}/deletion", space.Post, a.deleteTransfer)
 	a.space("PUT /api/v1/spaces/{space}/accounts/{account}/limit", space.Post, a.setLimit)
 	a.space("POST /api/v1/spaces/{space}/balances", space.View, a.balances)
+	a.space("GET /api/v1/spaces/{space}/scenarios", space.View, a.getScenarios)
+	a.space("POST /api/v1/spaces/{space}/scenarios", space.Prepare, a.addScenario)
+	a.space("PUT /api/v1/spaces/{space}/scenarios/{scenario}", space.Prepare, a.changeScenario)
+	a.space("POST /api/v1/spaces/{space}/scenarios/{scenario}/deletion", space.Prepare, a.deleteScenario)
+	a.space("POST /api/v1/spaces/{space}/scenarios/{scenario}/comparison", space.View, a.compareScenario)
+	a.space("POST /api/v1/spaces/{space}/scenarios/{scenario}/draft", space.Prepare, a.draftScenario)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -521,6 +527,12 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusNotFound, "transfer_not_found")
 	case errors.Is(err, recurring.ErrTransferInvalid):
 		fail(w, http.StatusUnprocessableEntity, "transfer_invalid")
+	case errors.Is(err, forecast.ErrScenarioNotFound):
+		fail(w, http.StatusNotFound, "scenario_not_found")
+	case errors.Is(err, forecast.ErrScenarioInvalid):
+		fail(w, http.StatusUnprocessableEntity, "scenario_invalid")
+	case errors.Is(err, forecast.ErrNoBudget):
+		fail(w, http.StatusConflict, "scenario_no_budget")
 	case errors.Is(err, forecast.ErrLimit):
 		fail(w, http.StatusUnprocessableEntity, "limit_invalid")
 	case errors.As(err, &version):

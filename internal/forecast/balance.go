@@ -167,15 +167,29 @@ func (s *Service) Balances(ctx context.Context, scope space.Scope, in Settings) 
 	if err != nil {
 		return Balances{}, err
 	}
-	c := cash{facts: f}
+	c, err := s.cashOf(ctx, scope, f)
+	if err != nil {
+		return Balances{}, err
+	}
 	if c.forecast, err = f.calculate(); err != nil {
 		return Balances{}, err
 	}
+	out, err := c.calculate()
+	if err != nil {
+		return Balances{}, err
+	}
+	return out, s.total(ctx, scope, c, &out)
+}
+
+// cashOf reads what the balances need besides the facts of the forecast.
+func (s *Service) cashOf(ctx context.Context, scope space.Scope, f facts) (c cash, err error) {
+	c.facts = f
+	in := f.settings
 	c.start, _ = time.Parse(time.DateOnly, f.names[0]+"-01")
 	c.days = int(c.start.AddDate(0, budget.Months, 0).Sub(c.start).Hours() / 24)
 	end := c.date(c.days - 1)
 	if c.recorded, err = s.cash.LastDays(ctx, scope, end); err != nil {
-		return Balances{}, err
+		return c, err
 	}
 	var ids []string
 	days := []ledger.Date{c.date(-1)}
@@ -195,7 +209,7 @@ func (s *Service) Balances(ctx context.Context, scope space.Scope, in Settings) 
 	days = slices.Compact(days)
 	sums, err := s.cash.Balances(ctx, scope, ids, days...)
 	if err != nil {
-		return Balances{}, err
+		return c, err
 	}
 	c.balances = map[ledger.Date]map[string][]money.Amount{}
 	for i, day := range days {
@@ -203,21 +217,15 @@ func (s *Service) Balances(ctx context.Context, scope space.Scope, in Settings) 
 	}
 	overview, err := s.transfers.Overview(ctx, scope, in.Today)
 	if err != nil {
-		return Balances{}, err
+		return c, err
 	}
 	c.transfers = overview.Confirmed
 	today, _ := time.Parse(time.DateOnly, string(f.settings.Today))
 	if c.payers, err = s.cash.Payers(ctx, scope, ledger.Date(today.AddDate(-1, 0, 0).Format(time.DateOnly)), f.settings.Today, f.currency); err != nil {
-		return Balances{}, err
+		return c, err
 	}
-	if c.limits, err = s.cash.Limits(ctx, scope); err != nil {
-		return Balances{}, err
-	}
-	out, err := c.calculate()
-	if err != nil {
-		return Balances{}, err
-	}
-	return out, s.total(ctx, scope, c, &out)
+	c.limits, err = s.cash.Limits(ctx, scope)
+	return c, err
 }
 
 // date returns a day of the twelve months by its position.

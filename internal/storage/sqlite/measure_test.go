@@ -174,6 +174,7 @@ func TestMeasure(t *testing.T) {
 			return err
 		}
 	}
+	var scenario string // added once, compared each time
 	for _, c := range []struct {
 		name string
 		do   func() error
@@ -235,16 +236,31 @@ func TestMeasure(t *testing.T) {
 			return err
 		}},
 		{"forecast", func() error {
-			f, err := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service)).Year(t.Context(), b.scope, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
+			f, err := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s).Year(t.Context(), b.scope, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
 			if err == nil && (len(f.Rows) != len(spent) || f.Totals.Expenses.Usual == nil) {
 				err = fmt.Errorf("%d rows", len(f.Rows))
 			}
 			return err
 		}},
 		{"balances of all accounts", func() error {
-			f, err := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service)).Balances(t.Context(), b.scope, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
+			f, err := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s).Balances(t.Context(), b.scope, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
 			if err == nil && (len(f.Accounts) == 0 || f.Total.Usual == nil || len(f.Unplaced) > 0) {
 				err = fmt.Errorf("%d accounts, unplaced %v", len(f.Accounts), f.Unplaced)
+			}
+			return err
+		}},
+		{"scenario comparison", func() error {
+			service := forecast.NewService(b.Service, budgets, space.NewService(s), s, recurring.NewTransfers(s, b.Service), s)
+			if scenario == "" {
+				var err error
+				if scenario, err = service.Add(t.Context(), b.scope, uuid.New().String(), forecast.ScenarioInput{Name: "Measured",
+					Changes: []forecast.ScenarioChange{{Kind: forecast.Regular, CategoryID: spent[0], From: "2025-06", To: "2026-01", Amount: "100"}}}); err != nil {
+					return err
+				}
+			}
+			c, err := service.Compare(t.Context(), b.scope, scenario, forecast.Settings{Today: "2025-12-31", First: "2025-02"})
+			if err == nil && (c.With.Totals.Left.Usual == nil || c.After.Total.Usual == nil || len(c.Usual) != 1) {
+				err = fmt.Errorf("%d lines changed", len(c.Usual))
 			}
 			return err
 		}},
@@ -277,7 +293,7 @@ func TestMeasure(t *testing.T) {
 			limit = 5 * time.Second
 		case "budget comparison of a year", "export of a budget", "unusual transactions": // so is this
 			limit = time.Second
-		case "forecast", "balances of all accounts": // the target of the M4 plan
+		case "forecast", "balances of all accounts", "scenario comparison": // the target of the M4 plan
 			limit = 2 * time.Second
 		case "export of everything": // well within the time for an answer
 			limit = 10 * time.Second

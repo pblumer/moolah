@@ -155,7 +155,15 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/recurring":                            `{"operation":"{operation}","payments":["{transaction}"],` + rent,
 	"PUT /api/v1/spaces/{space}/recurring/{recurring}":                 `{"version":1,` + rent,
 	"POST /api/v1/spaces/{space}/recurring/{recurring}/deletion":       `{"version":1}`,
+	"GET /api/v1/spaces/{space}/scenarios":                             "",
+	"POST /api/v1/spaces/{space}/scenarios":                            `{"operation":"{operation}",` + bike,
+	"PUT /api/v1/spaces/{space}/scenarios/{scenario}":                  `{"version":1,` + bike,
+	"POST /api/v1/spaces/{space}/scenarios/{scenario}/deletion":        `{"version":1}`,
+	"POST /api/v1/spaces/{space}/scenarios/{scenario}/comparison":      `{"today":"2026-03-15","first_month":"2026-01"}`,
+	"POST /api/v1/spaces/{space}/scenarios/{scenario}/draft":           `{"operation":"{operation}","today":"{adopted}-15","first_month":"{adopted}"}`,
 }
+
+const bike = `"name":"Bike","changes":[{"kind":"once","category_id":"{category}","from":"2026-05","amount":"900","note":"Secret"}]}`
 
 // statementFile is a text file with one payment.
 var statementFile = `{"operation":"{operation}","account_id":"{account}","file":"` +
@@ -234,6 +242,16 @@ func (h household) fill(t *testing.T, who string) func(string) string {
 			values = append(values, "{transfer}", one["id"].(string))
 		}
 	}
+	scenario := h.post(t, "owner", path+"/scenarios", strings.NewReplacer(values...).Replace(`{"operation":"`+uuid.New().String()+`",`+bike))
+	adopted := year()
+	plan := h.post(t, "owner", path+"/budgets", `{"operation":"{operation}","first_month":"`+adopted+`"}`)["id"].(string)
+	if status, got, _ := h.people["owner"].do("PUT", path+"/budgets/"+plan, `{"version":1,"lines":[{"movement":"sent","amounts":`+amounts+`}]}`); status != 200 {
+		t.Fatal(got)
+	}
+	if status, got, _ := h.people["owner"].do("POST", path+"/budgets/"+plan+"/adoption", `{"operation":"`+uuid.New().String()+`","version":2}`); status >= 300 {
+		t.Fatal(got)
+	}
+	values = append(values, "{scenario}", scenario["id"].(string), "{adopted}", adopted)
 	// The same expense twice, from the same account.
 	twice := strings.NewReplacer(append([]string{"{account}", h.newAccount(t)}, values[2:]...)...).Replace(spending)
 	for range 2 {
@@ -371,7 +389,7 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 	// The owner of both spaces cannot reach content through the wrong one.
 	for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
 		"{rate}": "rate_not_found", "{import}": "import_not_found", "{rule}": "rule_not_found", "{budget}": "budget_not_found", "{recurring}": "recurring_not_found",
-		"{transfer}": "transfer_not_found"} {
+		"{transfer}": "transfer_not_found", "{scenario}": "scenario_not_found"} {
 		if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions") && pattern != "POST /api/v1/spaces/{space}/imports") {
 			continue
 		}

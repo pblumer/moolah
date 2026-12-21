@@ -171,6 +171,10 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 `Find` in `internal/unusual` works without the database. To change a limit, choose it with `go test -v -run TestHouseholds ./internal/unusual`, which lists every mistake, looking only at the households of the set "tune"; then write the report with `UPDATE=1` and say in the PR how the set "count" changed. To change the households, edit `testdata/households.py` and run it in its folder.
 
+## Scenarios
+
+`facts.apply` in `internal/forecast/scenario.go` changes the estimate of an open month, and `rescheduled` changes the recurring payments for the balances. `Compare` reads the facts once and calculates twice. A new kind of change needs a case in `TestScenario` whose effect is calculated by hand, and the tables in `planner.dump` must stay the same.
+
 ## Export
 
 `Effects` in `internal/ledger/export.go` turns each entry into rows, and `internal/export` writes them as CSV. Every text from a person or a bank has to go through `harmless`; only numbers, days, IDs and words of the program do not. Add a new text column to `TestExportFormulas`.
