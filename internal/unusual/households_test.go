@@ -138,7 +138,8 @@ func TestHouseholds(t *testing.T) {
 		}
 	}
 	want, err := os.ReadFile("testdata/report.txt")
-	if err != nil || string(want) != report.String() {
+	// Windows may check the file out with other line ends.
+	if err != nil || strings.ReplaceAll(string(want), "\r\n", "\n") != report.String() {
 		t.Errorf("the report changed:\n%s", report.String())
 	}
 }
