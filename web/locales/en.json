@@ -359,6 +359,7 @@
   "forecast.incomplete": "Not recorded completely",
   "forecast.incomplete_hint": "Something is still expected in these months, like in those to come. Import the missing statements, or confirm that nothing is missing.",
   "forecast.less": "{amount} below the budget",
+  "forecast.limits": "Forecasts continue your past and your plan. What nobody planned is not in them: a new rent, a repair, an income that comes irregularly. Keep a forecast now and then to see how far yours are off.",
   "forecast.more": "{amount} above the budget",
   "forecast.next": "Next twelve months",
   "forecast.no_budget": "Not all of these months have a budget in force. In the others, “as planned” counts like so far.",
