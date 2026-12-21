@@ -31,7 +31,7 @@ Three facts shape the decision. MCP is the common way for agents to call tools; 
 **Transport**
 - The instance serves MCP over Streamable HTTP at `/mcp` on 127.0.0.1, with the token in the `Authorization` header. Requests with an `Origin` header are refused, so that no web page can call it. Cookies are ignored there, and the REST API refuses agent tokens.
 - `moolah mcp` is a small process for clients that only speak stdio. It reads the address and the token from its environment or a file, forwards each message to the running instance and opens no database. If the instance is not running or is locked, it answers with an error.
-- Only protocol version 2026-07-28 and its successors that the library supports; the tools are described with JSON schemas and versioned with the program. Remote access to MCP stays off; it can only come with the remote mode of M6, with HTTPS and its own decision.
+- Protocol version 2026-07-28 and its successors, and the older versions from 2024-11-05 to 2025-11-25 that the library supports, always without sessions; the protection lies in the token, the rights and the limits, not in the version (amended on 2026-12-21). The tools are described with JSON schemas and versioned with the program. Remote access to MCP stays off; it can only come with the remote mode of M6, with HTTPS and its own decision.
 
 **Library**
 - The official Go SDK of MCP (`github.com/modelcontextprotocol/go-sdk`), pinned, if the spike shows that its license is compatible, it builds without CGO on all platforms and it adds little to the binary. Otherwise a small implementation of the part that is needed: tools only, no resources, prompts or sampling.
@@ -40,6 +40,12 @@ Three facts shape the decision. MCP is the common way for agents to call tools; 
 - Optional and off by default. In M5 only a model that runs on the same computer and is reached on 127.0.0.1 (for example Ollama), for one thing: a category for a transaction that has none. The owner of the space switches it on and sees what is sent: date, amount, currency, counterparty, text and the names of the categories.
 - The answer must name one of the categories that were sent; anything else is ignored. It is shown as a suggestion that a person confirms. A model never books and never gets more rights than a suggestion.
 - A provider on another computer needs a decision of its own later.
+
+## Result of the spike (M5.1, 2026-12-21)
+
+- The official Go SDK v1.7.0 is used. Its license is Apache-2.0, with parts still under MIT; it brings eight modules under MIT or BSD-3-Clause (listed in `internal/notices`), none with a NOTICE file. It builds without CGO for all six release targets. The binary grows by 2.0 MB, from 31.6 to 33.7 MB.
+- `/mcp` runs the SDK without sessions (`Stateless`) and with JSON answers. The SDK's own client agrees on version 2026-07-28 and gets no session ID.
+- The SDK also accepts clients that only speak the versions from 2024-11-05 to 2025-11-25, without sessions here as well. Decided on 2026-12-21: these versions stay allowed, so that clients that are not yet up to date work too (`TestOlderVersions`).
 
 ## Alternatives
 

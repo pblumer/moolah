@@ -1,0 +1,86 @@
+// Package mcpserver serves the tools of the program to agents over MCP
+// (ADR-0015). It is an adapter: every tool calls an application service with
+// the scope of the agent, so it cannot do more than the services allow.
+package mcpserver
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/pblumer/moolah/internal/branding"
+	"github.com/pblumer/moolah/internal/buildinfo"
+)
+
+// ErrRefused is the answer for a token that is unknown, expired or revoked.
+var ErrRefused = errors.New("mcpserver: token refused")
+
+// Agent is the principal of a request.
+type Agent struct {
+	ID string
+}
+
+// Authenticator finds the agent of a token. It gets only the SHA-256 hash, so
+// the token itself is never kept or compared.
+type Authenticator interface {
+	Agent(ctx context.Context, hash [sha256.Size]byte) (Agent, error)
+}
+
+// maxBody limits one request. Tool inputs are small.
+const maxBody = 1 << 20
+
+type agentKey struct{}
+
+// AgentOf returns the agent of a tool call.
+func AgentOf(ctx context.Context) (Agent, bool) {
+	a, ok := ctx.Value(agentKey{}).(Agent)
+	return a, ok
+}
+
+// Version is the output of get_version.
+type Version struct {
+	Program string `json:"program" jsonschema:"name of the program"`
+	Version string `json:"version" jsonschema:"version of the program"`
+}
+
+// New returns the handler of /mcp. Without an authenticator every request is
+// refused.
+func New(agents Authenticator) http.Handler {
+	server := mcp.NewServer(&mcp.Implementation{Name: branding.Name, Version: buildinfo.Version}, nil)
+	mcp.AddTool(server, &mcp.Tool{Name: "get_version", Description: "The name and version of the program.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}},
+		func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, Version, error) {
+			return nil, Version{Program: branding.Name, Version: buildinfo.Version}, nil
+		})
+	tools := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: maxBody})
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// No web page may call it, whatever its origin.
+		if r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" {
+			http.Error(w, "browsers may not call this", http.StatusForbidden)
+			return
+		}
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok || token == "" || agents == nil {
+			refuse(w)
+			return
+		}
+		agent, err := agents.Agent(r.Context(), sha256.Sum256([]byte(token)))
+		if err != nil {
+			refuse(w)
+			return
+		}
+		r.Header.Del("Cookie") // a session never counts here
+		tools.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), agentKey{}, agent)))
+	})
+}
+
+func refuse(w http.ResponseWriter) {
+	w.Header().Set("WWW-Authenticate", `Bearer realm="mcp"`)
+	http.Error(w, "a valid agent token is needed", http.StatusUnauthorized)
+}

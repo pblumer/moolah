@@ -44,10 +44,11 @@ The server accepts loopback connections only, and there is no option to change t
 - `internal/instance`: data directory, setup, backup and restore.
 - `internal/branding`: the only definition of the product name. The executable name is also set in the Makefile and CI workflow.
 - `internal/transport/httpserver`: UI delivery, Host validation and security headers.
+- `internal/transport/mcpserver`: tools for agents over MCP at `/mcp` (ADR-0015). Only a Bearer token of an agent counts; cookies do not, and requests from web pages are refused.
 - `web`: TypeScript, styles and the `en`/`de` catalogs. `web/dist` is generated and embedded.
 - `test/smoke`: tests a finished executable.
 
-Development-only npm packages are TypeScript, Biome (lint and format) and the Node.js type definitions. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`.
+Development-only npm packages are TypeScript, Biome (lint and format) and the Node.js type definitions. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, the MCP SDK with its dependencies, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`. `internal/notices` lists them all.
 
 ## Data directory
 

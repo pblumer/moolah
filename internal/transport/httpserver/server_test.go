@@ -66,6 +66,24 @@ func TestRoutes(t *testing.T) {
 	}
 }
 
+// TestAgentsWithoutTokens checks that /mcp refuses everything until agents can
+// be created, and that the host check comes first.
+func TestAgentsWithoutTokens(t *testing.T) {
+	for _, c := range []struct {
+		host   string
+		header []string
+		want   int
+	}{
+		{"127.0.0.1:7420", []string{"Authorization", "Bearer anything"}, http.StatusUnauthorized},
+		{"127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420", "Authorization", "Bearer anything"}, http.StatusForbidden},
+		{"evil.example:7420", []string{"Authorization", "Bearer anything"}, http.StatusMisdirectedRequest},
+	} {
+		if res := request(t, "POST", c.host, "/mcp", c.header...); res.StatusCode != c.want {
+			t.Errorf("%v: %d, want %d", c, res.StatusCode, c.want)
+		}
+	}
+}
+
 func TestIndexContainsProductName(t *testing.T) {
 	body, _ := io.ReadAll(request(t, "GET", "localhost:7420", "/").Body)
 	if strings.Contains(string(body), "{{") || !strings.Contains(string(body), "<title>") {
