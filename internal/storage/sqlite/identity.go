@@ -22,6 +22,7 @@ func stamp(t time.Time) string { return t.UTC().Format(timeFormat) }
 // itself is the actor.
 type event struct {
 	person, action string
+	agent          string // acts for its person if set
 	outcome        string // "success" if empty
 	space, subject string // IDs, if any
 }
@@ -47,9 +48,12 @@ func (s *Store) record(ctx context.Context, e event, f func(tx *sql.Tx) error) e
 }
 
 func insertEvent(ctx context.Context, tx *sql.Tx, e event) error {
-	kind := "system"
+	kind, actor := "system", e.person
 	if e.person != "" {
 		kind = "person"
+	}
+	if e.agent != "" {
+		kind, actor = "agent", e.agent
 	}
 	if e.outcome == "" {
 		e.outcome = "success"
@@ -57,7 +61,7 @@ func insertEvent(ctx context.Context, tx *sql.Tx, e event) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO audit_event
 		(id, occurred_at, actor_kind, actor_id, action, outcome, space_id, subject_id)
 		VALUES (?, ?, ?, nullif(?, ''), ?, ?, nullif(?, ''), nullif(?, ''))`,
-		uuid.NewV7().String(), stamp(time.Now()), kind, e.person, e.action, e.outcome, e.space, e.subject)
+		uuid.NewV7().String(), stamp(time.Now()), kind, actor, e.action, e.outcome, e.space, e.subject)
 	return err
 }
 

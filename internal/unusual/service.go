@@ -84,7 +84,7 @@ func (s *Service) List(ctx context.Context, scope space.Scope, today ledger.Date
 // SetFine marks a finding of today as fine, or takes that back. Owners and
 // editors decide.
 func (s *Service) SetFine(ctx context.Context, scope space.Scope, today ledger.Date, kind Kind, subject string, fine bool) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	list, err := s.List(ctx, scope, today)

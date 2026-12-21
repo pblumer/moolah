@@ -249,7 +249,7 @@ func (s *Transfers) check(ctx context.Context, scope space.Scope, in TransferInp
 // Add keeps a decision about the transfers of a candidate, or a regular
 // transfer entered by hand if there are none.
 func (s *Transfers) Add(ctx context.Context, scope space.Scope, operation string, in TransferInput, payments []string) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	op, err := ledger.NewOperation(scope, operation, "transfer.add", []any{in, payments})
@@ -272,7 +272,7 @@ func (s *Transfers) Add(ctx context.Context, scope space.Scope, operation string
 
 // Change replaces what was entered. The transfers it is based on stay.
 func (s *Transfers) Change(ctx context.Context, scope space.Scope, id string, version int64, in TransferInput) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	decided, err := s.store.Transfers(ctx, scope)
@@ -292,7 +292,7 @@ func (s *Transfers) Change(ctx context.Context, scope space.Scope, id string, ve
 
 // Delete forgets a decision. If the transfers go on, they are proposed again.
 func (s *Transfers) Delete(ctx context.Context, scope space.Scope, id string, version int64) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	return s.store.DeleteTransfer(ctx, scope, id, version)

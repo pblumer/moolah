@@ -86,7 +86,7 @@ func (l Labels) empty() bool { return l.Note == "" && l.Counterparty == "" && le
 // SetLabels replaces the labels of a transaction. revision is the one that the
 // person saw; if it is no longer the last one, the result is ErrConflict.
 func (s *Service) SetLabels(ctx context.Context, scope space.Scope, operation, id string, revision int64, in LabelInput) (History, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return History{}, space.ErrForbidden
 	}
 	l, err := in.labels()

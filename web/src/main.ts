@@ -1,4 +1,5 @@
 import { describeAccounts } from "./accounts.ts";
+import "./agents.ts";
 import { ApiError, api, type Owner, type State } from "./api.ts";
 import { useAppearance } from "./appearance.ts";
 import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts";

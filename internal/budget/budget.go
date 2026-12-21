@@ -370,7 +370,7 @@ func (s *Service) Discard(ctx context.Context, scope space.Scope, id string, ver
 
 // Adopt makes a draft the budget that counts. The one before is archived.
 func (s *Service) Adopt(ctx context.Context, scope space.Scope, operation, id string, version int64) (Revision, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Revision{}, space.ErrForbidden
 	}
 	op, err := ledger.NewOperation(scope, operation, "budget.adopt", []any{id, version})

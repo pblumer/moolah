@@ -39,6 +39,7 @@ The server accepts loopback connections only, and there is no option to change t
 - `internal/charset`: text encodings of files.
 - `internal/structure`: masked description of statement files.
 - `internal/identity`: people, passwords, sessions and limits on guessing.
+- `internal/agent`: agents of a person, their tokens and grants per space, and the scope of each call (ADR-0015).
 - `internal/vault`: passphrase, recovery key and encryption of keys and backups.
 - `internal/storage/sqlite`: encrypted database and migrations.
 - `internal/instance`: data directory, setup, backup and restore.

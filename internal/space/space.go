@@ -5,6 +5,7 @@ package space
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -68,21 +69,38 @@ func (r Role) can(c Capability) bool {
 	return false
 }
 
-// Scope proves that a person has access to a space. Only this package can
-// create one, so storage that asks for a Scope cannot be reached without a
-// decision. The zero value matches no space.
+// Scope proves that a person, or an agent of a person, has access to a
+// space. Only this package can create one, so storage that asks for a Scope
+// cannot be reached without a decision. The zero value matches no space.
 type Scope struct {
 	spaceID, personID string
 	role              Role
+	// agentID is set if an agent acts for the person; granted then limits
+	// what the role allows (ADR-0015).
+	agentID string
+	granted uint // one bit per Capability
 }
 
 func (s Scope) SpaceID() string  { return s.spaceID }
 func (s Scope) PersonID() string { return s.personID }
 func (s Scope) Role() Role       { return s.role }
 
-// Can reports whether the role includes a capability. Use cases check it again,
-// because a Scope may have been granted for something else.
-func (s Scope) Can(c Capability) bool { return s.role.can(c) }
+// AgentID is "" if the person acts themselves.
+func (s Scope) AgentID() string { return s.agentID }
+
+// Can reports whether the role includes a capability, and for an agent also
+// its grant. Use cases check it again, because a Scope may have been granted
+// for something else.
+func (s Scope) Can(c Capability) bool {
+	if s.agentID != "" && s.granted&(1<<c) == 0 {
+		return false
+	}
+	return s.role.can(c)
+}
+
+// CanAsPerson is Can for what only a person may do, such as changing
+// accounts, rules, budgets or goals, or reading exports and statement files.
+func (s Scope) CanAsPerson(c Capability) bool { return s.agentID == "" && s.Can(c) }
 
 // Details are what the owner may change.
 type Details struct {
@@ -137,6 +155,9 @@ type Store interface {
 	UpdateSpace(ctx context.Context, scope Scope, version int64, d Details) error
 	// AddMember returns ErrMember if the person is unknown or already a member.
 	AddMember(ctx context.Context, scope Scope, personID string, role Role) error
+	// ChangeRole returns ErrMember if the person is no member or the space
+	// would have no owner left.
+	ChangeRole(ctx context.Context, scope Scope, personID string, role Role) error
 }
 
 // Service implements the use cases.
@@ -154,7 +175,45 @@ func (s *Service) Authorize(ctx context.Context, personID, spaceID string, c Cap
 	if !role.can(c) {
 		return Scope{}, ErrForbidden
 	}
-	return Scope{spaceID, personID, role}, nil
+	return Scope{spaceID: spaceID, personID: personID, role: role}, nil
+}
+
+// AgentCapabilities are all an agent can be granted: never Prepare, which is
+// for imports and budgets, nor Manage.
+var AgentCapabilities = []Capability{View, Post}
+
+// AuthorizeAgent gives an agent of a person a Scope. It needs both the
+// capability in its grant and the current role of the person, so an agent
+// loses what its person loses at once.
+func (s *Service) AuthorizeAgent(ctx context.Context, agentID, personID, spaceID string, granted []Capability, c Capability) (Scope, error) {
+	if agentID == "" {
+		return Scope{}, ErrForbidden
+	}
+	var allowed uint
+	for _, g := range granted {
+		if slices.Contains(AgentCapabilities, g) {
+			allowed |= 1 << g
+		}
+	}
+	scope, err := s.Authorize(ctx, personID, spaceID, View)
+	if err != nil {
+		return Scope{}, err
+	}
+	scope.agentID, scope.granted = agentID, allowed
+	if !scope.Can(c) {
+		return Scope{}, ErrForbidden
+	}
+	return scope, nil
+}
+
+// AuthorizeOther gives the person of a scope a Scope for another space, as
+// a movement between two spaces needs. An agent never reaches a second space
+// this way: its grant is for one space at a time.
+func (s *Service) AuthorizeOther(ctx context.Context, from Scope, spaceID string, c Capability) (Scope, error) {
+	if from.agentID != "" || from.personID == "" {
+		return Scope{}, ErrForbidden
+	}
+	return s.Authorize(ctx, from.personID, spaceID, c)
 }
 
 // List returns the spaces of a person, oldest first.
@@ -201,4 +260,17 @@ func (s *Service) AddMember(ctx context.Context, scope Scope, personID string, r
 		return ErrMember
 	}
 	return s.store.AddMember(ctx, scope, personID, role)
+}
+
+// ChangeRole gives a member another role; agents of the member lose what the
+// member loses at once. Nothing calls it outside of tests yet; managing
+// members follows in M6.
+func (s *Service) ChangeRole(ctx context.Context, scope Scope, personID string, role Role) error {
+	if !scope.CanAsPerson(Manage) {
+		return ErrForbidden
+	}
+	if capabilities[role] == nil {
+		return ErrMember
+	}
+	return s.store.ChangeRole(ctx, scope, personID, role)
 }

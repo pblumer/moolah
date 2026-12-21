@@ -244,7 +244,7 @@ func readKept(s Stored) (Kept, error) {
 // Callers outside tests give the day of the server, so that nobody keeps a
 // forecast that already knew what came after it.
 func (s *Service) Keep(ctx context.Context, scope space.Scope, operation, note string, in Settings) (string, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return "", space.ErrForbidden
 	}
 	note = strings.TrimSpace(note)
@@ -303,7 +303,7 @@ func (s *Service) KeptForecasts(ctx context.Context, scope space.Scope) ([]Kept,
 
 // Forget deletes a kept forecast.
 func (s *Service) Forget(ctx context.Context, scope space.Scope, id string) error {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return space.ErrForbidden
 	}
 	return s.archive.ForgetForecast(ctx, scope, id)

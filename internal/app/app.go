@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/pblumer/moolah/internal/agent"
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/export"
 	"github.com/pblumer/moolah/internal/forecast"
@@ -58,6 +59,7 @@ type opened struct {
 	transfers *recurring.Transfers
 	unusual   *unusual.Service
 	goals     *goal.Service
+	agents    *agent.Service
 }
 
 // New takes over a locked directory; Close releases it.
@@ -77,6 +79,14 @@ func (a *App) Close() error {
 func (a *App) Identity() *identity.Service {
 	if o := a.open.Load(); o != nil {
 		return o.identity
+	}
+	return nil
+}
+
+// Agents returns nil until the instance is open.
+func (a *App) Agents() *agent.Service {
+	if o := a.open.Load(); o != nil {
+		return o.agents
 	}
 	return nil
 }
@@ -288,7 +298,8 @@ func (a *App) publish(i *instance.Instance) *identity.Service {
 	transfers := recurring.NewTransfers(i.Store(), accounts)
 	forecasts := forecast.NewService(accounts, budgets, spaces, i.Store(), transfers, i.Store(), i.Store())
 	a.open.Store(&opened{i, s, spaces, accounts, budgets, payments, export.NewService(i.Store(), accounts, budgets),
-		forecasts, transfers, unusual.NewService(i.Store(), payments), goal.NewService(i.Store(), accounts, forecasts, payments, spaces)})
+		forecasts, transfers, unusual.NewService(i.Store(), payments), goal.NewService(i.Store(), accounts, forecasts, payments, spaces),
+		agent.NewService(i.Store(), spaces, accounts)})
 	return s
 }
 
