@@ -5,10 +5,22 @@ import { addAmounts, decimals, formatDecimal, negate } from "./amount.ts";
 import { api, type Forecast, type ForecastEstimate, type ForecastRow } from "./api.ts";
 import { lineName } from "./budget.ts";
 import { listMissing } from "./comparison.ts";
-import { day, load, locale, money, month, phrase, text, today, translated } from "./content.ts";
+import {
+  allowChanges,
+  day,
+  load,
+  locale,
+  money,
+  month,
+  phrase,
+  spaceId,
+  text,
+  today,
+  translated,
+} from "./content.ts";
 import { accountName, categoryName, loadNames, type Names } from "./names.ts";
-import { attempt, find, render } from "./page.ts";
-import { onPage } from "./pages.ts";
+import { attempt, find, onSubmit, render, showSaved } from "./page.ts";
+import { go, onPage } from "./pages.ts";
 import { explainBasis, explainGaps, isZero } from "./reasons.ts";
 import { onForget } from "./spaces.ts";
 
@@ -25,6 +37,9 @@ let shown: Forecast | undefined;
 /** Past months that the person called complete. */
 let complete: string[] = [];
 let asked = 0;
+/** Keeping the same forecast twice keeps it once. */
+let keeping = "";
+const keepForm = find<HTMLFormElement>("#keep-form");
 
 const nextTwelve = () =>
   choice.querySelector<HTMLInputElement>("input:checked")?.value === "next" ? today().slice(0, 7) : "";
@@ -270,14 +285,25 @@ function show(): void {
       ? [phrase("p", "proposal.undecided", { count: basis.undecided_recurring })]
       : []),
   );
+  allowChanges();
   body.hidden = false;
   render();
   if (focused) document.getElementById(focused)?.focus();
 }
 
+onSubmit(keepForm, async () => {
+  const note = keepForm.querySelector<HTMLInputElement>("[name=note]")?.value ?? "";
+  const { id } = await api.keepForecast(spaceId(), keeping, note, nextTwelve(), complete);
+  keeping = crypto.randomUUID();
+  keepForm.reset();
+  showSaved("kept.stored");
+  await go(`kept-forecast/${id}`);
+});
+
 choice.addEventListener("change", () => void attempt(calculate));
 
 onPage("forecast", async () => {
+  keeping = crypto.randomUUID();
   body.hidden = true;
   shown = undefined;
   complete = [];

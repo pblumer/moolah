@@ -5098,6 +5098,265 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/trend": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Two years of a category, or of all income and expenses",
+        "description": "Each month beside the same month a year before, as the monthly reports have them. Nothing else is calculated.",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "An income or expense category, with those below it. Without it: income, expenses and what is left.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": false,
+            "description": "YYYY-MM-DD; by default the day of the server.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trend"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/kept-forecasts": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "List the kept forecasts, newest first",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KeptForecast"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Keep the forecast of today",
+        "description": "The server calculates the forecast with its own day and keeps it as it is. It is never calculated again. A space keeps at most 120.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operation"
+                ],
+                "properties": {
+                  "operation": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "first_month": {
+                    "type": "string",
+                    "description": "YYYY-MM; by default that of the budget or the year of the space."
+                  },
+                  "complete": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/kept-forecasts/{kept}/comparison": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "kept",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Compare a kept forecast with what happened",
+        "description": "Calculates only. Months count that were open when the forecast was kept and are over and recorded completely now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "today": {
+                    "type": "string",
+                    "description": "YYYY-MM-DD; by default the day of the server."
+                  },
+                  "complete": {
+                    "type": "array",
+                    "description": "Months that are over although the records do not show it.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeptComparison"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/kept-forecasts/{kept}/deletion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "kept",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Delete a kept forecast",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8982,6 +9241,276 @@
               "usual",
               ""
             ]
+          }
+        }
+      },
+      "Trend": {
+        "type": "object",
+        "required": [
+          "today",
+          "currency",
+          "category_id",
+          "months",
+          "lines",
+          "unconverted"
+        ],
+        "description": "Amounts are in the currency of the space; income and expenses are both positive.",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "string"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "24, oldest first; the last one is that of today."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "amounts",
+                "year_before",
+                "year",
+                "before"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "income, expenses, left or the category"
+                },
+                "amounts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "year_before": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The same months a year earlier"
+                },
+                "year": {
+                  "type": "string",
+                  "description": "The twelve months before that of today"
+                },
+                "before": {
+                  "type": "string",
+                  "description": "The twelve months before those"
+                }
+              }
+            }
+          },
+          "unconverted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Months with amounts in other currencies that have no rate"
+          }
+        }
+      },
+      "KeptForecast": {
+        "type": "object",
+        "required": [
+          "id",
+          "note",
+          "kept_by",
+          "kept_at",
+          "program",
+          "method",
+          "today",
+          "first_month",
+          "currency"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "kept_by": {
+            "type": "string"
+          },
+          "kept_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "program": {
+            "type": "string",
+            "description": "Version of the program that calculated it"
+          },
+          "method": {
+            "type": "integer"
+          },
+          "today": {
+            "type": "string"
+          },
+          "first_month": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "KeptComparisonRow": {
+        "type": "object",
+        "required": [
+          "kept",
+          "now",
+          "sums"
+        ],
+        "properties": {
+          "category_id": {
+            "type": "string"
+          },
+          "movement": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "received"
+            ]
+          },
+          "kept": {
+            "$ref": "#/components/schemas/ForecastEstimate"
+          },
+          "now": {
+            "$ref": "#/components/schemas/BudgetYear",
+            "description": "What happened by now, as the monthly reports say"
+          },
+          "sums": {
+            "type": "object",
+            "required": [
+              "planned",
+              "usual",
+              "happened"
+            ],
+            "description": "Of the compared months",
+            "properties": {
+              "planned": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "usual": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "happened": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "KeptComparison": {
+        "type": "object",
+        "required": [
+          "kept",
+          "today",
+          "months",
+          "rows",
+          "totals",
+          "unconverted"
+        ],
+        "properties": {
+          "kept": {
+            "$ref": "#/components/schemas/KeptForecast"
+          },
+          "today": {
+            "type": "string"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "month",
+                "open",
+                "over",
+                "missing",
+                "compared"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string"
+                },
+                "open": {
+                  "type": "boolean",
+                  "description": "When the forecast was kept"
+                },
+                "over": {
+                  "type": "boolean"
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Accounts not recorded completely now"
+                },
+                "compared": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "description": "Those of the forecast, then categories that it did not have",
+            "items": {
+              "$ref": "#/components/schemas/KeptComparisonRow"
+            }
+          },
+          "totals": {
+            "type": "object",
+            "required": [
+              "income",
+              "expenses",
+              "sent",
+              "received",
+              "left"
+            ],
+            "properties": {
+              "income": {
+                "$ref": "#/components/schemas/KeptComparisonRow"
+              },
+              "expenses": {
+                "$ref": "#/components/schemas/KeptComparisonRow"
+              },
+              "sent": {
+                "$ref": "#/components/schemas/KeptComparisonRow"
+              },
+              "received": {
+                "$ref": "#/components/schemas/KeptComparisonRow"
+              },
+              "left": {
+                "$ref": "#/components/schemas/KeptComparisonRow"
+              }
+            }
+          },
+          "unconverted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Currencies without a rate in a compared month"
           }
         }
       }

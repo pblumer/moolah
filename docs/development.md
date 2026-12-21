@@ -179,6 +179,10 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 `internal/goal` calculates progress without the database apart from its `Store`. That an account counts only once is checked by the service and again in `placeGoal` in the same transaction, with the unique index `goal_whole` behind it. `TestGoal` must keep comparing the ledger with `planner.dump`.
 
+## Trends and kept forecasts
+
+`Trend` reads only `MonthIn`, so it cannot disagree with the monthly report. A kept forecast is written by `writeKept` as JSON with `format` 1 and read by `readKept`. Never change what a field of an existing format means: add a new format and keep reading the old ones. `keptByHand` in `kept_test.go` is such an old one and must keep working.
+
 ## Export
 
 `Effects` in `internal/ledger/export.go` turns each entry into rows, and `internal/export` writes them as CSV. Every text from a person or a bank has to go through `harmless`; only numbers, days, IDs and words of the program do not. Add a new text column to `TestExportFormulas`.

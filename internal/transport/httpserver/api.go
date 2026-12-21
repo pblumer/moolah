@@ -165,6 +165,11 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/goals", space.Post, a.addGoal)
 	a.space("PUT /api/v1/spaces/{space}/goals/{goal}", space.Post, a.changeGoal)
 	a.space("POST /api/v1/spaces/{space}/goals/{goal}/deletion", space.Post, a.deleteGoal)
+	a.space("GET /api/v1/spaces/{space}/trend", space.View, a.getTrend)
+	a.space("GET /api/v1/spaces/{space}/kept-forecasts", space.View, a.getKept)
+	a.space("POST /api/v1/spaces/{space}/kept-forecasts", space.Post, a.keep)
+	a.space("POST /api/v1/spaces/{space}/kept-forecasts/{kept}/comparison", space.View, a.checkKept)
+	a.space("POST /api/v1/spaces/{space}/kept-forecasts/{kept}/deletion", space.Post, a.forget)
 	a.private("DELETE /api/v1/session", a.signOut)
 	a.private("DELETE /api/v1/sessions", a.signOutEverywhere)
 	// Anything unknown: do not tell strangers which routes exist.
@@ -539,6 +544,12 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnprocessableEntity, "goal_invalid")
 	case errors.Is(err, goal.ErrTaken):
 		fail(w, http.StatusConflict, "goal_account_taken")
+	case errors.Is(err, forecast.ErrKeptNotFound):
+		fail(w, http.StatusNotFound, "kept_forecast_not_found")
+	case errors.Is(err, forecast.ErrKeptInvalid):
+		fail(w, http.StatusUnprocessableEntity, "kept_forecast_invalid")
+	case errors.Is(err, forecast.ErrKeptFull):
+		fail(w, http.StatusConflict, "kept_forecasts_full")
 	case errors.Is(err, forecast.ErrScenarioNotFound):
 		fail(w, http.StatusNotFound, "scenario_not_found")
 	case errors.Is(err, forecast.ErrScenarioInvalid):

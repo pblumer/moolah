@@ -569,7 +569,7 @@
 <div class="content">
 <p id="no-budgets" data-i18n="budget.none" hidden>No budget yet. Start a draft, enter what you expect, and adopt it when it fits.</p>
 <ul id="budgets" class="list rows"></ul>
-<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/scenarios" data-i18n="scenario.list">Scenarios</a><a href="#/goals" data-i18n="goal.list">Saving goals</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/unusual" data-i18n="unusual.title">Unusual transactions</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
+<p class="links"><a href="#/forecast" data-i18n="forecast.title">Forecast</a><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/scenarios" data-i18n="scenario.list">Scenarios</a><a href="#/goals" data-i18n="goal.list">Saving goals</a><a href="#/trends" data-i18n="trend.title">Trends</a><a href="#/kept" data-i18n="kept.list">Kept forecasts</a><a href="#/proposal" data-i18n="proposal.title" data-prepare>Proposal from the history</a><a href="#/recurring" data-i18n="recurring.title">Recurring payments</a><a href="#/unusual" data-i18n="unusual.title">Unusual transactions</a><a href="#/export" data-i18n="export.link" data-change>Export as a file</a></p>
 <form id="start-budget" hidden>
 <h2 data-i18n="budget.new">New draft</h2>
 <div class="pair">
@@ -766,9 +766,80 @@
 <ul id="forecast-rows" class="list rows"></ul>
 </section>
 </div>
-<p class="links"><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/scenarios" data-i18n="scenario.list">Scenarios</a></p>
+<section id="forecast-keep" data-change>
+<h2 data-i18n="kept.keep_title">Keep this forecast</h2>
+<p class="hint" data-i18n="kept.keep_hint">It is kept as it is today and never calculated again. Later you see how far it was from what happened.</p>
+<form id="keep-form" class="fields">
+<label><span data-i18n="kept.note">Note, if you want</span><input name="note" maxlength="200" autocomplete="off" /></label>
+<p><button type="submit" data-i18n="kept.keep">Keep</button></p>
+</form>
+</section>
+<p class="links"><a href="#/balances" data-i18n="balances.title">Balances to come</a><a href="#/scenarios" data-i18n="scenario.list">Scenarios</a><a href="#/kept" data-i18n="kept.list">Kept forecasts</a><a href="#/trends" data-i18n="trend.title">Trends</a></p>
 <div id="forecast-missing"></div>
 <details id="forecast-why"><summary data-i18n="forecast.basis">What “as so far” is based on</summary><div id="forecast-basis" class="fields"></div></details>
+</div>
+</div>
+</section>
+
+<section data-page="trends" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/budgets"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="budget.title">Budget</span></a>
+<h1 tabindex="-1" data-i18n="trend.title">Trends</h1>
+<p id="trend-range"></p>
+</div>
+<div class="content fields">
+<label><span data-i18n="trend.what">Show</span><select id="trend-category"></select></label>
+<div id="trend-body" class="fields" hidden>
+<p class="hint" data-i18n="trend.hint">Each month beside the same month a year before, as the monthly reports have them. Nothing is estimated, and the current month is not over.</p>
+<div id="trend-notes"></div>
+<dl id="trend-sums" class="sums"></dl>
+<figure id="trend-picture">
+<div class="scroller"><ul id="trend-chart" class="trend" aria-hidden="true"></ul></div>
+<figcaption class="legend"><span class="key"><span class="swatch"></span><span data-i18n="trend.month">The month</span></span><span class="key"><span class="swatch before"></span><span data-i18n="trend.year_before">A year before</span></span></figcaption>
+</figure>
+<div id="trend-table" class="scroller plan"></div>
+</div>
+</div>
+</section>
+
+<section data-page="kept" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/forecast"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="forecast.title">Forecast</span></a>
+<h1 tabindex="-1" data-i18n="kept.list">Kept forecasts</h1>
+</div>
+<div class="content fields">
+<p class="hint" data-i18n="kept.hint">A kept forecast stays as it was calculated. Compared with what happened since, it shows how good the forecasts are.</p>
+<p id="kept-none" hidden data-i18n="kept.none">No forecast kept yet. Keep one on the forecast page.</p>
+<ul id="kept-list" class="list rows"></ul>
+</div>
+</section>
+
+<section data-page="kept-forecast" data-section="budgets" hidden>
+<div class="hero">
+<a class="back" href="#/kept"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="kept.list">Kept forecasts</span></a>
+<h1 id="kept-title" tabindex="-1"><span data-i18n="kept.list">Kept forecasts</span></h1>
+<p id="kept-months"></p>
+</div>
+<div class="content">
+<div id="kept-body" class="fields" hidden>
+<div id="kept-about" class="hint"></div>
+<p class="hint" data-i18n="kept.compare_hint">Compared are the months that were still to come when the forecast was kept and are over and recorded completely now. What happened is taken from the monthly reports.</p>
+<div id="kept-notes"></div>
+<section id="kept-open-area" hidden>
+<h2 data-i18n="forecast.incomplete">Not recorded completely</h2>
+<p class="hint" data-i18n="kept.incomplete_hint">These months are not compared. Import the missing statements, or confirm that nothing is missing.</p>
+<ul id="kept-open" class="list rows sided"></ul>
+</section>
+<p id="kept-nothing" hidden data-i18n="kept.nothing_yet">No month to compare yet. Come back when a month that was still to come is over.</p>
+<div id="kept-result" class="fields">
+<div id="kept-totals" class="columns"></div>
+<section>
+<h2 data-i18n="forecast.rows">By category</h2>
+<ul id="kept-rows" class="list rows"></ul>
+</section>
+</div>
+<p class="actions" data-change><button data-i18n="action.delete" id="forget-kept" type="button" class="secondary">Delete</button>
+<button data-i18n="action.delete_confirm" id="confirm-forget-kept" type="button" hidden>Yes, delete</button></p>
 </div>
 </div>
 </section>

@@ -590,6 +590,58 @@ export interface Forecast {
   basis: BudgetProposal;
 }
 
+/** What the monthly reports say about two years; nothing is estimated. */
+export interface Trend {
+  today: string;
+  currency: string;
+  category_id: string;
+  /** 24, oldest first; the last one is that of today. */
+  months: string[];
+  lines: {
+    /** "income", "expenses", "left" or the category. */
+    key: string;
+    amounts: string[];
+    /** The same months a year earlier. */
+    year_before: string[];
+    /** The twelve months before that of today. */
+    year: string;
+    /** The twelve months before those. */
+    before: string;
+  }[];
+  unconverted: string[];
+}
+
+export interface KeptForecast {
+  id: string;
+  note: string;
+  kept_by: string;
+  kept_at: string;
+  program: string;
+  method: number;
+  today: string;
+  first_month: string;
+  currency: string;
+}
+
+export interface KeptRow {
+  category_id?: string;
+  movement?: "sent" | "received";
+  kept: ForecastEstimate;
+  /** What happened by now. */
+  now: Year;
+  /** Of the compared months. */
+  sums: { planned: string | null; usual: string | null; happened: string };
+}
+
+export interface KeptComparison {
+  kept: KeptForecast;
+  today: string;
+  months: { month: string; open: boolean; over: boolean; missing: string[]; compared: boolean }[];
+  rows: KeptRow[];
+  totals: Record<"income" | "expenses" | "sent" | "received" | "left", KeptRow>;
+  unconverted: string[];
+}
+
 export interface TransferInput {
   state: "confirmed" | "rejected";
   from_id: string;
@@ -1056,6 +1108,22 @@ export const api = {
     }) as Promise<{
       id: string;
     }>,
+  /** An empty category means all income and expenses. */
+  trend: (space: string, category: string, today: string) =>
+    call("GET", `spaces/${space}/trend?${new URLSearchParams({ category, today })}`) as Promise<Trend>,
+  keptForecasts: (space: string) => call("GET", `spaces/${space}/kept-forecasts`) as Promise<KeptForecast[]>,
+  /** The server calculates it with its own day. */
+  keepForecast: (space: string, operation: string, note: string, first_month: string, complete: string[]) =>
+    call("POST", `spaces/${space}/kept-forecasts`, { operation, note, first_month, complete }) as Promise<{
+      id: string;
+    }>,
+  checkKept: (space: string, id: string, today: string, complete: string[]) =>
+    call("POST", `spaces/${space}/kept-forecasts/${id}/comparison`, {
+      today,
+      complete,
+    }) as Promise<KeptComparison>,
+  forgetKept: (space: string, id: string) =>
+    call("POST", `spaces/${space}/kept-forecasts/${id}/deletion`, {}),
   signOut: (everywhere: boolean) => call("DELETE", everywhere ? "sessions" : "session"),
   /** Empty days do not restrict. */
   exportTransactions: (space: string, from: string, to: string) =>
