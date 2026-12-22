@@ -2,7 +2,7 @@ import type { Mapping } from "./mapping.ts";
 
 export interface State {
   state: "no_data" | "locked" | "needs_owner" | "signed_out" | "signed_in";
-  person?: { id: string; login_name: string; locale: string } & Appearance;
+  person?: { id: string; login_name: string; locale: string; administrator: boolean } & Appearance;
   /** Only in the answer to unlocking an instance without owner. */
   setup_token?: string;
 }
@@ -13,11 +13,37 @@ export interface Appearance {
   scheme: string;
 }
 
-export interface Settings {
+/** What a person chooses for themselves. */
+export interface Personal {
   locale: string;
   time_zone: string;
+}
+
+/** What the administrator chooses for the instance. */
+export interface Defaults {
   currency: string;
   fiscal_year_start_month: number;
+}
+
+export interface Settings extends Personal, Defaults {}
+
+export interface Session {
+  id: string;
+  /** Such as "Firefox, Linux", or empty. */
+  device: string;
+  created: string;
+  last_seen: string;
+  current: boolean;
+}
+
+/** Somebody who can sign in, as the administrator sees them. */
+export interface Member {
+  id: string;
+  login_name: string;
+  administrator: boolean;
+  created: string;
+  signed_in?: string;
+  blocked?: string;
 }
 
 export interface SpaceDetails {
@@ -940,7 +966,14 @@ export const api = {
   createOwner: (owner: Owner) => call("POST", "owner", owner) as Promise<State>,
   unlock: (passphrase: string) => call("POST", "unlock", { passphrase }) as Promise<State>,
   settings: () => call("GET", "settings") as Promise<Settings>,
-  saveSettings: (settings: Settings) => call("PUT", "settings", settings) as Promise<Settings>,
+  saveSettings: (settings: Personal) => call("PUT", "settings", settings) as Promise<Personal>,
+  saveDefaults: (defaults: Defaults) => call("PUT", "defaults", defaults),
+  changePassword: (current: string, next: string) => call("PUT", "password", { current, new: next }),
+  sessions: () => call("GET", "sessions") as Promise<{ sessions: Session[] }>,
+  endSession: (id: string) => call("POST", `sessions/${id}/ending`),
+  people: () => call("GET", "people") as Promise<{ people: Member[] }>,
+  decidePerson: (id: string, decision: "blocking" | "unblocking" | "administration") =>
+    call("POST", `people/${id}/${decision}`),
   saveAppearance: (appearance: Appearance) => call("PUT", "appearance", appearance) as Promise<Appearance>,
   spaces: () => call("GET", "spaces") as Promise<Space[]>,
   agents: () => call("GET", "agents") as Promise<{ agents: Agent[]; default_days: number; max_days: number }>,

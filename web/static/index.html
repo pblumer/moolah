@@ -40,7 +40,7 @@
         <a href="#/rates" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-rates" /></svg><span data-i18n="rate.title">Exchange rates</span></a>
         <a href="#/space" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-space" /></svg><span data-i18n="nav.space">Space</span></a>
         <a href="#/settings" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-settings" /></svg><span data-i18n="nav.settings">Settings</span></a>
-        <a href="#/more" data-for="categories inbox approvals imports rates space settings agents agent" class="narrow"><svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg><span data-i18n="nav.more">More</span></a>
+        <a href="#/more" data-for="categories inbox approvals imports rates space settings security people agents agent" class="narrow"><svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg><span data-i18n="nav.more">More</span></a>
       </nav>
       <section id="side-accounts" hidden>
         <h2 data-i18n="accounts.title">Accounts</h2>
@@ -1276,6 +1276,44 @@
 </ul></div>
         </section>
 
+        <section data-page="security" data-section="settings" hidden>
+<div class="hero">
+<a class="back" href="#/settings"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="settings.title">Settings</span></a>
+<h1 data-i18n="security.title" tabindex="-1">Password and devices</h1>
+</div>
+<div class="content sheet">
+<form id="change-password">
+<h2 data-i18n="security.password">Change password</h2>
+<p id="change-password-hint" class="hint" data-i18n="security.password_hint">At least 12 characters. You then have to sign in again on all other devices.</p>
+<label><span data-i18n="field.current_password">Current password</span><input name="current" type="password" autocomplete="current-password" required /></label>
+<label><span data-i18n="field.new_password">New password</span><input name="new" type="password" autocomplete="new-password" aria-describedby="change-password-hint" required /></label>
+<label><span data-i18n="field.password_repeat">Repeat password</span><input name="repeat" type="password" autocomplete="new-password" required /></label>
+<button type="submit" data-i18n="security.password">Change password</button>
+</form>
+<h2 data-i18n="security.sessions">Where you are signed in</h2>
+<ul id="sessions" class="list rows"></ul>
+</div>
+</section>
+
+        <section data-page="people" data-section="settings" hidden>
+<div class="hero">
+<a class="back" href="#/settings"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="settings.title">Settings</span></a>
+<h1 data-i18n="people.title" tabindex="-1">Administration</h1>
+</div>
+<div class="content sheet">
+<p class="hint" data-i18n="people.hint">You look after this instance. This gives you no access to the spaces of others. But whoever knows the passphrase can technically read all data and set new passwords.</p>
+<h2 data-i18n="people.people">People</h2>
+<ul id="people" class="list rows"></ul>
+<form id="defaults">
+<h2 data-i18n="people.defaults">Suggestions for new spaces</h2>
+<label><span data-i18n="field.currency">Main currency</span><select name="currency" required></select></label>
+<label><span data-i18n="field.fiscal_year">Budget year starts in</span><select name="fiscal_year_start_month" required></select></label>
+<p class="hint" data-i18n="settings.defaults">Existing spaces do not change.</p>
+<button type="submit" data-i18n="action.save">Save</button>
+</form>
+</div>
+</section>
+
         <section data-page="agents" data-section="settings" hidden>
 <div class="hero">
 <a class="back" href="#/settings"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="settings.title">Settings</span></a>
@@ -1346,11 +1384,15 @@
                 <option value="de" lang="de">Deutsch</option>
               </select>
             </label>
-            <div class="choices"></div>
-            <p class="hint" data-i18n="settings.defaults">Currency and budget year are suggestions for new spaces. Existing spaces do not change.</p>
+            <label>
+              <span data-i18n="field.time_zone">Time zone</span>
+              <select name="time_zone" required></select>
+            </label>
             <button type="submit" data-i18n="action.save">Save</button>
           </form>
+          <p><a href="#/security" data-i18n="security.title">Password and devices</a></p>
           <p><a href="#/agents" data-i18n="agent.title">Agents</a></p>
+          <p id="to-people" hidden><a href="#/people" data-i18n="people.title">Administration</a></p>
           <p class="actions"><button id="sign-out" type="button" class="secondary" data-i18n="action.sign_out">Sign out</button>
             <button id="sign-out-everywhere" type="button" class="secondary" data-i18n="action.sign_out_everywhere">Sign out on all devices</button>
           </p>

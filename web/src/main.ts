@@ -2,7 +2,7 @@ import { describeAccounts } from "./accounts.ts";
 import "./agents.ts";
 import { ApiError, api, type Owner, type State } from "./api.ts";
 import { useAppearance } from "./appearance.ts";
-import { describeChoices, readChoices, setChoices, suggest } from "./choices.ts";
+import { describeChoices, readChoices, setChoices, setTimeZone, suggest } from "./choices.ts";
 import "./export.ts";
 import "./balances.ts";
 import "./reserves.ts";
@@ -31,13 +31,14 @@ import {
   value,
   whenSignedOut,
 } from "./page.ts";
+import { describeDefaults, useAdministrator } from "./people.ts";
 import { describeRates } from "./rates.ts";
 import { describeRecurringCurrencies } from "./recurring.ts";
 import { describeRuleCurrencies } from "./rules.ts";
 import "./budget.ts";
 import "./proposal.ts";
 import "./search.ts";
-import { closeSpaces, describeSpaces, openSpaces, setDefaults } from "./spaces.ts";
+import { closeSpaces, describeSpaces, openSpaces } from "./spaces.ts";
 import { describeTransactions } from "./transactions.ts";
 
 const passphraseForm = find<HTMLFormElement>("#passphrase");
@@ -71,6 +72,7 @@ async function useLocale(locale: Locale): Promise<void> {
   language.value = locale;
   remember("locale", locale);
   for (const form of [ownerForm, settingsForm]) describeChoices(form, locale, currencies);
+  describeDefaults(locale, currencies);
   describeSpaces(locale, currencies);
   describeAccounts(locale, currencies);
   describeRates(locale, currencies);
@@ -139,12 +141,8 @@ async function show(state: State): Promise<void> {
     if (isLocale(state.person?.locale)) await useLocale(state.person.locale);
     if (state.person) useAppearance(state.person);
     const settings = await api.settings();
-    const suggested = suggest();
-    setChoices(settingsForm, {
-      currency: settings.currency || suggested.currency,
-      time_zone: settings.time_zone,
-      fiscal_year_start_month: settings.fiscal_year_start_month || suggested.fiscal_year_start_month,
-    });
+    useAdministrator(state.person?.administrator ?? false);
+    setTimeZone(settingsForm, settings.time_zone);
     (settingsForm.elements.namedItem("locale") as HTMLSelectElement).value = settings.locale;
     open("signed_in");
     await openSpaces(settings);
@@ -204,9 +202,8 @@ onSubmit(signInForm, async () =>
 onSubmit(settingsForm, async () => {
   const settings = await api.saveSettings({
     locale: value(settingsForm, "locale"),
-    ...readChoices(settingsForm),
+    time_zone: value(settingsForm, "time_zone"),
   });
-  setDefaults(settings);
   if (isLocale(settings.locale)) await useLocale(settings.locale);
   showSaved("settings.saved");
 });

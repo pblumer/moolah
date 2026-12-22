@@ -25,17 +25,38 @@ type Settings struct {
 	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
 }
 
+// Personal is the part every person chooses for themselves.
+type Personal struct {
+	Locale   string `json:"locale"`
+	TimeZone string `json:"time_zone"`
+}
+
+// Defaults is the part of the instance, which the administrator chooses.
+type Defaults struct {
+	Currency             string `json:"currency"`
+	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
+}
+
 // Validate checks every field.
 func (s Settings) Validate() error {
+	return errors.Join(Personal{s.Locale, s.TimeZone}.Validate(), Defaults{s.Currency, s.FiscalYearStartMonth}.Validate())
+}
+
+// Validate checks every field.
+func (p Personal) Validate() error {
 	// LoadLocation also accepts "" and "Local", which depend on the computer.
-	if s.TimeZone == "" || s.TimeZone == "Local" {
+	if p.TimeZone == "" || p.TimeZone == "Local" {
 		return ErrInvalid
 	}
-	if _, err := time.LoadLocation(s.TimeZone); err != nil {
+	if _, err := time.LoadLocation(p.TimeZone); err != nil || !slices.Contains(Locales, p.Locale) {
 		return ErrInvalid
 	}
-	if !slices.Contains(Locales, s.Locale) || !money.Supported(s.Currency) ||
-		s.FiscalYearStartMonth < 1 || s.FiscalYearStartMonth > 12 {
+	return nil
+}
+
+// Validate checks every field.
+func (d Defaults) Validate() error {
+	if !money.Supported(d.Currency) || d.FiscalYearStartMonth < 1 || d.FiscalYearStartMonth > 12 {
 		return ErrInvalid
 	}
 	return nil

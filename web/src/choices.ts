@@ -1,4 +1,4 @@
-import type { Settings } from "./api.ts";
+import type { Defaults, Settings } from "./api.ts";
 
 // Suggestions only; everybody can choose another currency.
 const currencyByRegion: Readonly<Record<string, string>> = {
@@ -51,13 +51,16 @@ export function describeCurrencies(
 
 /** Writes the options in the given language and keeps the selected values. */
 export function describeChoices(form: HTMLFormElement, locale: string, currencies: readonly string[]): void {
-  const month = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
-  describeCurrencies(select(form, "currency"), locale, currencies);
-  fill(
-    select(form, "fiscal_year_start_month"),
-    Array.from({ length: 12 }, (_, i) => [String(i + 1), month.format(new Date(Date.UTC(2024, i, 1)))]),
-  );
-  if (!form.elements.namedItem("time_zone")) return; // a space has none
+  // The time zone belongs to a person, the others to a space or the instance.
+  if (form.elements.namedItem("currency")) {
+    const month = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
+    describeCurrencies(select(form, "currency"), locale, currencies);
+    fill(
+      select(form, "fiscal_year_start_month"),
+      Array.from({ length: 12 }, (_, i) => [String(i + 1), month.format(new Date(Date.UTC(2024, i, 1)))]),
+    );
+  }
+  if (!form.elements.namedItem("time_zone")) return;
 
   // Some browsers leave UTC out of the list.
   const zones = new Set(["UTC", Intl.DateTimeFormat().resolvedOptions().timeZone]);
@@ -71,21 +74,30 @@ export function describeChoices(form: HTMLFormElement, locale: string, currencie
   );
 }
 
-export function setChoices(form: HTMLFormElement, choices: Choices): void {
+export function setTimeZone(form: HTMLFormElement, chosen: string): void {
   const zone = select(form, "time_zone");
-  zone.dataset["current"] = choices.time_zone;
-  if (![...zone.options].some((option) => option.value === choices.time_zone)) {
-    zone.add(new Option(choices.time_zone, choices.time_zone));
-  }
-  zone.value = choices.time_zone;
+  zone.dataset["current"] = chosen;
+  if (![...zone.options].some((option) => option.value === chosen)) zone.add(new Option(chosen, chosen));
+  zone.value = chosen;
+}
+
+export function setChoices(form: HTMLFormElement, choices: Choices): void {
+  setTimeZone(form, choices.time_zone);
+  setDefaultChoices(form, choices);
+}
+
+export function setDefaultChoices(form: HTMLFormElement, choices: Defaults): void {
   select(form, "currency").value = choices.currency;
   select(form, "fiscal_year_start_month").value = String(choices.fiscal_year_start_month || "");
 }
 
 export function readChoices(form: HTMLFormElement): Choices {
+  return { time_zone: select(form, "time_zone").value, ...readDefaultChoices(form) };
+}
+
+export function readDefaultChoices(form: HTMLFormElement): Defaults {
   return {
     currency: select(form, "currency").value,
-    time_zone: select(form, "time_zone").value,
     fiscal_year_start_month: Number(select(form, "fiscal_year_start_month").value),
   };
 }

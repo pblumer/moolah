@@ -1,5 +1,5 @@
 // The area after sign-in: navigation, choice of space and its settings.
-import { ApiError, api, type Settings, type Space, type SpaceDetails } from "./api.ts";
+import { ApiError, api, type Defaults, type Settings, type Space, type SpaceDetails } from "./api.ts";
 import { describeChoices, suggest } from "./choices.ts";
 import {
   attempt,
@@ -143,7 +143,7 @@ export async function openSpaces(settings: Settings): Promise<void> {
   await showPage();
 }
 
-export function setDefaults(settings: Settings): void {
+export function setDefaults(settings: Defaults): void {
   const suggested = suggest();
   defaults = {
     currency: settings.currency || suggested.currency,

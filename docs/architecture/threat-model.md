@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M5.8 (2026-12-22). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M6.1 (2026-12-22). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -65,6 +65,9 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | `moolah mcp` leaks the key or reaches another computer | It forwards only to a loopback address with a port, opens no database, and refuses a key file that other users can read; the key is never on the command line. Everything is checked by the instance as for any call to `/mcp` | `TestMCPEndpoint`, `TestForward`, `TestSampleAgent` | A key in the environment of a client can be read by other programs of the same user, like the browser's cookies. Windows file permissions are not checked |
 | A web page or another program uses `/mcp` | `Origin` and `Sec-Fetch-Site` are refused, only a Bearer token counts, the host check applies, at most 1 MB per request, no sessions on the server | `TestRefused`, `TestAgentsWithoutTokens` | Any local program that holds a token can call |
 | Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
+| The administrator reaches the finances of others, or somebody else gets the rights of the administrator | The administrator sees names and sign-ins, never spaces; every right is checked in the transaction of the change; exactly one person has it, who cannot be blocked, enforced by triggers (ADR-0017) | `TestAdministrator`, `TestOneAdministrator`, `TestPeople`, `TestMigratePeople` | Whoever knows the passphrase can read everything and reset passwords, usually the administrator. The page says so |
+| A blocked person continues with an open browser or an agent | Blocking ends the sessions and revokes the agents in one transaction; triggers refuse new ones from requests that were already running | `TestAdministrator`, `TestPeople`, `TestMigratePeople` | A request that already runs is finished. What the person exported stays with them |
+| Somebody at an open browser takes over the account | Changing the password needs the current one, with the limits of the sign-in; a person sees their sessions and can end each | `TestChangePassword`, `TestSessions` | They can use the session until it ends. The description of a browser is what the browser claims |
 | Setup link leaks | Fragment is not sent to servers, removed from the address bar, 30 minutes, one use, private file without a terminal | Browser, API and smoke tests | Visible in the terminal and possibly to the browser's extensions |
 | Interrupted setup, write or migration | Setup appears in one step; transactions; backup before each migration | Crash tests with killed processes on three systems | Power failure is untested |
 | Defect or retry records money wrongly or twice | Balance checked by application and database; entries cannot change, corrections keep every version; operation IDs; one transaction with the audit event | Property, concurrency and crash tests in `internal/storage/sqlite`, and totals calculated by a separate script | Somebody with the key can change the database directly |

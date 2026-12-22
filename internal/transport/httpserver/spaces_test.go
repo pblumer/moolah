@@ -488,7 +488,10 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 // that it returns nothing about other people.
 func TestReviewedRoutes(t *testing.T) {
 	t.Parallel()
-	want := []string{"GET /api/v1/settings", "PUT /api/v1/settings", "PUT /api/v1/appearance", "GET /api/v1/spaces", "POST /api/v1/spaces",
+	want := []string{"GET /api/v1/settings", "PUT /api/v1/settings", "PUT /api/v1/appearance",
+		"PUT /api/v1/password", "GET /api/v1/sessions", "POST /api/v1/sessions/{session}/ending", "PUT /api/v1/defaults", "GET /api/v1/people",
+		"POST /api/v1/people/{person}/blocking", "POST /api/v1/people/{person}/unblocking", "POST /api/v1/people/{person}/administration",
+		"GET /api/v1/spaces", "POST /api/v1/spaces",
 		"GET /api/v1/agents", "POST /api/v1/agents", "PUT /api/v1/agents/{agent}", "POST /api/v1/agents/{agent}/renewal",
 		"POST /api/v1/agents/{agent}/revocation", "DELETE /api/v1/session", "DELETE /api/v1/sessions", "/api/"}
 	if got := newAPI(newApp(t), localHosts(7420)).privateRoutes; !slices.Equal(got, want) {

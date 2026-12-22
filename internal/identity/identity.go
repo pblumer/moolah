@@ -52,6 +52,7 @@ type Person struct {
 	ID, LoginName, PasswordHash string
 	Locale, TimeZone            string
 	Appearance                  settings.Appearance
+	Administrator               bool // looks after the instance, see ADR-0017
 }
 
 // TokenHash is what the store knows of a session token.
@@ -59,8 +60,10 @@ type TokenHash [sha256.Size]byte
 
 // Session is an entry in the store.
 type Session struct {
+	ID                       string // names it on the page
 	Token                    TokenHash
 	PersonID                 string
+	Device                   string // a coarse description of the browser
 	Created, LastSeen, Until time.Time
 }
 
@@ -68,15 +71,17 @@ type Session struct {
 // event in the same transaction.
 type Store interface {
 	HasPerson(ctx context.Context) (bool, error)
-	// CreateFirstPerson also creates the first private space. It fails with
-	// ErrOwnerExists if anybody exists.
+	// CreateFirstPerson also creates the first private space and makes the
+	// person the administrator. It fails with ErrOwnerExists if anybody exists.
 	CreateFirstPerson(ctx context.Context, p Person, s Session, chosen settings.Settings, first space.Space) error
 	// CreatePerson fails with ErrNameTaken if the login name exists.
 	CreatePerson(ctx context.Context, by string, p Person, first space.Space) error
 	PersonByLogin(ctx context.Context, loginName string) (Person, error)
 	PersonByID(ctx context.Context, id string) (Person, error)
-	// CreateSession also removes the replaced and all expired sessions.
-	CreateSession(ctx context.Context, s Session, replaced TokenHash, idleSince time.Time) error
+	// CreateSession also removes the replaced and all expired sessions. It
+	// fails with ErrBlocked, or with ErrCredentials if the password was
+	// changed since passwordHash was read.
+	CreateSession(ctx context.Context, s Session, passwordHash string, replaced TokenHash, idleSince time.Time) error
 	SessionByToken(ctx context.Context, t TokenHash) (Session, Person, error)
 	TouchSession(ctx context.Context, t TokenHash, seen time.Time) error
 	DeleteSession(ctx context.Context, t TokenHash, personID string) error
@@ -84,9 +89,25 @@ type Store interface {
 	SetPassword(ctx context.Context, personID, hash string) error
 	// Settings returns zero values for instance defaults nobody chose yet.
 	Settings(ctx context.Context, personID string) (settings.Settings, error)
-	SaveSettings(ctx context.Context, personID string, chosen settings.Settings) error
+	SaveSettings(ctx context.Context, personID string, chosen settings.Personal) error
 	SaveAppearance(ctx context.Context, personID string, chosen settings.Appearance) error
 	AuditRefusedSignIn(ctx context.Context) error
+
+	Sessions(ctx context.Context, personID string, now, idleSince time.Time) ([]Session, error)
+	// EndSession returns ErrUnknownSession for a session of somebody else.
+	EndSession(ctx context.Context, personID, id string) error
+	// ChangePassword fails with ErrCurrentPassword if oldHash is no longer
+	// stored, and ends all sessions except one.
+	ChangePassword(ctx context.Context, personID, oldHash, newHash string, keep TokenHash) error
+	AuditRefusedPassword(ctx context.Context, personID string) error
+
+	// The following fail with ErrNotAdministrator, checked in the same
+	// transaction, and with ErrPerson if the change makes no sense.
+	SaveDefaults(ctx context.Context, by string, chosen settings.Defaults) error
+	People(ctx context.Context, by string) ([]Member, error)
+	BlockPerson(ctx context.Context, by, id string, at time.Time) error
+	UnblockPerson(ctx context.Context, by, id string) error
+	HandOver(ctx context.Context, by, id string) error
 }
 
 // Service implements the rules.
@@ -129,6 +150,7 @@ func (s *Service) NeedsOwner(ctx context.Context) (bool, error) {
 type Owner struct {
 	LoginName, Password string
 	Settings            settings.Settings
+	Device              string // for the first session
 }
 
 // Validate checks the input without creating anything.
@@ -168,7 +190,8 @@ func (s *Service) AddOwner(ctx context.Context, o Owner) (token string, p Person
 	if err != nil {
 		return "", Person{}, err
 	}
-	token, session := s.newSession(p.ID)
+	p.Administrator = true
+	token, session := s.newSession(p.ID, o.Device)
 	if err := s.store.CreateFirstPerson(ctx, p, session, o.Settings, first); err != nil {
 		return "", Person{}, err
 	}
@@ -219,9 +242,9 @@ func (s *Service) Settings(ctx context.Context, p Person) (settings.Settings, er
 	return s.store.Settings(ctx, p.ID)
 }
 
-// SaveSettings replaces them. Only owners exist so far, so everybody may
-// change the instance defaults. This must change with invitations (M6).
-func (s *Service) SaveSettings(ctx context.Context, p Person, chosen settings.Settings) error {
+// SaveSettings replaces the choices of a person; see SaveDefaults for the
+// defaults of the instance.
+func (s *Service) SaveSettings(ctx context.Context, p Person, chosen settings.Personal) error {
 	if err := chosen.Validate(); err != nil {
 		return err
 	}
@@ -237,8 +260,8 @@ func (s *Service) SaveAppearance(ctx context.Context, p Person, chosen settings.
 }
 
 // SignIn checks a password and starts a session. The previous token of the
-// same browser, if any, stops working.
-func (s *Service) SignIn(ctx context.Context, loginName, password, previous string) (token string, p Person, err error) {
+// same browser, if any, stops working. The device describes the browser.
+func (s *Service) SignIn(ctx context.Context, loginName, password, previous, device string) (token string, p Person, err error) {
 	known := false
 	if name, err := normalize(loginName); err == nil {
 		p, err = s.store.PersonByLogin(ctx, name)
@@ -265,8 +288,8 @@ func (s *Service) SignIn(ctx context.Context, loginName, password, previous stri
 	if !known || !match {
 		return "", Person{}, errors.Join(ErrCredentials, s.store.AuditRefusedSignIn(context.WithoutCancel(ctx)))
 	}
-	token, session := s.newSession(p.ID)
-	if err := s.store.CreateSession(ctx, session, hashToken(previous), s.now().Add(-SessionIdle)); err != nil {
+	token, session := s.newSession(p.ID, device)
+	if err := s.store.CreateSession(ctx, session, p.PasswordHash, hashToken(previous), s.now().Add(-SessionIdle)); err != nil {
 		return "", Person{}, err
 	}
 	s.limiter.Clear(p.LoginName)
@@ -322,10 +345,10 @@ func (s *Service) ResetPassword(ctx context.Context, loginName, password string)
 	return s.store.SetPassword(ctx, p.ID, hashPassword(password))
 }
 
-func (s *Service) newSession(personID string) (string, Session) {
+func (s *Service) newSession(personID, device string) (string, Session) {
 	token, hash := newToken()
 	now := s.now()
-	return token, Session{Token: hash, PersonID: personID, Created: now, LastSeen: now, Until: now.Add(SessionLifetime)}
+	return token, Session{ID: uuid.NewV7().String(), Token: hash, PersonID: personID, Device: device, Created: now, LastSeen: now, Until: now.Add(SessionLifetime)}
 }
 
 func newToken() (string, TokenHash) {
