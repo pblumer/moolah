@@ -315,3 +315,55 @@ func TestSynchronous(t *testing.T) {
 		t.Errorf("volume store: synchronous %d, want 0 (OFF)", got)
 	}
 }
+
+// TestMigratePeople upgrades an instance with two people and a session.
+func TestMigratePeople(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "x.db")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(t.Context(), path, vault.NewDatabaseKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.migrate(t.Context(), all[:29], nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`INSERT INTO person (id, login_name, password_hash, created_at) VALUES ('a', 'late', '', '2026-02'), ('z', 'first', '', '2026-01');
+		INSERT INTO session (token_hash, person_id, created_at, last_seen_at, expires_at)
+			VALUES (randomblob(32), 'a', '', '', ''), (randomblob(32), 'z', '', '', '');
+		INSERT INTO audit_event (id, occurred_at, actor_kind, actor_id, action, outcome) VALUES
+			('1', '2026-01', 'person', 'z', 'person.owner_created', 'success'), ('2', '2026-03', 'person', 'z', 'session.created', 'success'),
+			('3', '2026-04', 'person', 'z', 'settings.changed', 'success')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.migrate(t.Context(), all, func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	var administrator, states string
+	var ids int
+	if err := s.db.QueryRow(`SELECT (SELECT group_concat(person_id) FROM administrator),
+		(SELECT group_concat(person_id || signed_in_at) FROM person_state), (SELECT count(DISTINCT id) FROM session WHERE length(id) = 32)`).
+		Scan(&administrator, &states, &ids); err != nil || administrator != "z" || states != "z2026-03" || ids != 2 {
+		t.Errorf("%q %q %d %v", administrator, states, ids, err)
+	}
+	for _, change := range []string{
+		"DELETE FROM administrator",
+		"INSERT INTO administrator VALUES (2, 'a')",
+		"UPDATE person_state SET blocked_at = '2026' WHERE person_id = 'z'",
+		"INSERT INTO person_state (person_id, blocked_at) VALUES ('z', '2026')",
+		`INSERT INTO person_state (person_id, blocked_at) VALUES ('a', '2026'); UPDATE administrator SET person_id = 'a'`,
+		`INSERT INTO session (token_hash, person_id, created_at, last_seen_at, expires_at, id) VALUES (randomblob(32), 'a', '', '', '', 'new')`,
+		`INSERT INTO agent (id, person_id, name, token_hash, expires_at, created_at) VALUES ('g', 'a', 'A', randomblob(32), '', '')`,
+	} {
+		if _, err := s.db.Exec(change); err == nil {
+			t.Error("accepted:", change)
+		}
+	}
+}

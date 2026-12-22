@@ -500,14 +500,14 @@ func TestTriggersExist(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"account_fixed", "account_insert", "account_uncategorized_fixed", "account_uncategorized_insert",
+	want := []string{"account_fixed", "account_insert", "account_uncategorized_fixed", "account_uncategorized_insert", "administrator_no_delete", "administrator_not_blocked", "agent_blocked",
 		"agent_fixed", "agent_grant_account_space", "agent_grant_fixed", "agent_grant_owner", "agent_no_delete", "agent_revoked", "audit_event_no_delete", "audit_event_no_update", "balance_limit_insert", "balance_limit_update",
 		"budget_insert", "budget_line_delete", "budget_line_insert", "budget_line_update", "budget_proposal_delete", "budget_proposal_insert", "budget_proposal_update", "budget_revision_delete", "budget_revision_insert", "budget_revision_update", "budget_update", "entry_insert", "entry_no_delete", "entry_seal",
 		"entry_starts_open", "label_insert", "label_name_no_delete", "label_name_no_update", "label_no_delete", "label_no_update",
 		"label_tag_insert", "label_tag_no_delete", "label_tag_no_update", "membership_fixed", "membership_private", "movement_link_insert", "movement_link_no_delete", "movement_link_update",
-		"original_insert", "original_update",
+		"original_insert", "original_update", "person_state_block", "person_state_block_new",
 		"posting_insert", "posting_no_delete",
-		"posting_no_update", "proposal_fixed", "proposal_no_delete", "rate_no_delete", "rate_update", "recurring_insert", "recurring_payment_insert", "recurring_payment_update", "recurring_update", "regular_transfer_insert", "regular_transfer_payment_insert", "regular_transfer_payment_update", "regular_transfer_update", "rule_insert", "rule_update", "space_kind_fixed",
+		"posting_no_update", "proposal_fixed", "proposal_no_delete", "rate_no_delete", "rate_update", "recurring_insert", "recurring_payment_insert", "recurring_payment_update", "recurring_update", "regular_transfer_insert", "regular_transfer_payment_insert", "regular_transfer_payment_update", "regular_transfer_update", "rule_insert", "rule_update", "session_blocked", "space_kind_fixed",
 		"statement_import_delete", "statement_import_insert", "statement_import_original", "statement_import_update", "statement_row_category", "statement_row_delete", "statement_row_insert", "statement_row_new_transfer", "statement_row_transfer", "statement_row_update"}
 	if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {
 		t.Errorf("got %v", names)

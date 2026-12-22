@@ -60,6 +60,7 @@ func withOwner(t *testing.T) (*identity.Service, *clock, string) {
 }
 
 func TestSetup(t *testing.T) {
+	t.Parallel()
 	s, c := newService(t)
 	create := func(token, name, pw string) error {
 		_, _, err := s.CreateOwner(t.Context(), token, owner(name, pw))
@@ -95,6 +96,7 @@ func TestSetup(t *testing.T) {
 }
 
 func TestSetupExpires(t *testing.T) {
+	t.Parallel()
 	s, c := newService(t)
 	setup, _ := s.BeginSetup(t.Context())
 	c.pass(identity.SetupLifetime)
@@ -104,6 +106,7 @@ func TestSetupExpires(t *testing.T) {
 }
 
 func TestSetupRace(t *testing.T) {
+	t.Parallel()
 	s, _ := newService(t)
 	setup, _ := s.BeginSetup(t.Context())
 	var wg sync.WaitGroup
@@ -125,8 +128,9 @@ func TestSetupRace(t *testing.T) {
 }
 
 func TestSignIn(t *testing.T) {
+	t.Parallel()
 	s, _, first := withOwner(t)
-	second, p, err := s.SignIn(t.Context(), "ANNA", password, first)
+	second, p, err := s.SignIn(t.Context(), "ANNA", password, first, "")
 	if err != nil || p.LoginName != "anna" || second == first {
 		t.Fatal(p, err)
 	}
@@ -137,7 +141,7 @@ func TestSignIn(t *testing.T) {
 		t.Errorf("%v %v", got, err)
 	}
 	for _, tc := range [][2]string{{"anna", "wrong password"}, {"nobody", password}, {"", ""}, {"anna", strings.Repeat("x", 5000)}} {
-		if _, _, err := s.SignIn(t.Context(), tc[0], tc[1], ""); !errors.Is(err, identity.ErrCredentials) {
+		if _, _, err := s.SignIn(t.Context(), tc[0], tc[1], "", ""); !errors.Is(err, identity.ErrCredentials) {
 			t.Errorf("%.20q: %v", tc, err)
 		}
 	}
@@ -149,6 +153,7 @@ func TestSignIn(t *testing.T) {
 }
 
 func TestSessionExpiry(t *testing.T) {
+	t.Parallel()
 	s, c, token := withOwner(t)
 	valid := func() bool { _, err := s.Authenticate(t.Context(), token); return err == nil }
 	for range 13 { // used regularly: ends after the total lifetime
@@ -166,7 +171,7 @@ func TestSessionExpiry(t *testing.T) {
 		t.Fatal("outlived its lifetime")
 	}
 
-	token, _, err := s.SignIn(t.Context(), "anna", password, "")
+	token, _, err := s.SignIn(t.Context(), "anna", password, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,9 +182,10 @@ func TestSessionExpiry(t *testing.T) {
 }
 
 func TestSignOut(t *testing.T) {
+	t.Parallel()
 	s, _, a := withOwner(t)
-	b, p, _ := s.SignIn(t.Context(), "anna", password, "")
-	c, _, _ := s.SignIn(t.Context(), "anna", password, "")
+	b, p, _ := s.SignIn(t.Context(), "anna", password, "", "")
+	c, _, _ := s.SignIn(t.Context(), "anna", password, "", "")
 	if err := s.SignOut(t.Context(), p, a, false); err != nil {
 		t.Fatal(err)
 	}
@@ -198,6 +204,7 @@ func TestSignOut(t *testing.T) {
 }
 
 func TestResetPassword(t *testing.T) {
+	t.Parallel()
 	s, _, token := withOwner(t)
 	if err := s.ResetPassword(t.Context(), "nobody", password); !errors.Is(err, identity.ErrNotFound) {
 		t.Error(err)
@@ -211,18 +218,19 @@ func TestResetPassword(t *testing.T) {
 	if _, err := s.Authenticate(t.Context(), token); err == nil {
 		t.Error("session survived the reset")
 	}
-	if _, _, err := s.SignIn(t.Context(), "anna", password, ""); err == nil {
+	if _, _, err := s.SignIn(t.Context(), "anna", password, "", ""); err == nil {
 		t.Error("old password works")
 	}
-	if _, _, err := s.SignIn(t.Context(), "anna", "another password", ""); err != nil {
+	if _, _, err := s.SignIn(t.Context(), "anna", "another password", "", ""); err != nil {
 		t.Error(err)
 	}
 }
 
 func TestRateLimit(t *testing.T) {
+	t.Parallel()
 	s, c, token := withOwner(t)
 	try := func(name, pw string) error {
-		_, _, err := s.SignIn(t.Context(), name, pw, "")
+		_, _, err := s.SignIn(t.Context(), name, pw, "", "")
 		return err
 	}
 	var limited identity.RateError
@@ -258,6 +266,7 @@ func TestRateLimit(t *testing.T) {
 }
 
 func TestPasswordHash(t *testing.T) {
+	t.Parallel()
 	a, b := identity.HashPassword(password), identity.HashPassword(password)
 	if a == b || strings.Contains(a, password) || !strings.HasPrefix(a, "$argon2id$v=19$") {
 		t.Fatalf("%s %s", a, b)
@@ -273,6 +282,7 @@ func TestPasswordHash(t *testing.T) {
 }
 
 func TestSettings(t *testing.T) {
+	t.Parallel()
 	s, _, token := withOwner(t)
 	p, err := s.Authenticate(t.Context(), token)
 	if err != nil || p.Locale != "de" || p.TimeZone != "Europe/Zurich" {
@@ -281,13 +291,17 @@ func TestSettings(t *testing.T) {
 	if got, err := s.Settings(t.Context(), p); err != nil || got != chosen {
 		t.Fatal(got, err)
 	}
-	bad := chosen
-	bad.Currency = "XXX"
-	if err := s.SaveSettings(t.Context(), p, bad); !errors.Is(err, settings.ErrInvalid) {
+	if err := s.SaveSettings(t.Context(), p, settings.Personal{Locale: "de", TimeZone: "Local"}); !errors.Is(err, settings.ErrInvalid) {
+		t.Error(err)
+	}
+	if err := s.SaveDefaults(t.Context(), p, settings.Defaults{Currency: "XXX", FiscalYearStartMonth: 1}); !errors.Is(err, settings.ErrInvalid) {
 		t.Error(err)
 	}
 	other := settings.Settings{Locale: "en", TimeZone: "UTC", Currency: "EUR", FiscalYearStartMonth: 1}
-	if err := s.SaveSettings(t.Context(), p, other); err != nil {
+	if err := s.SaveSettings(t.Context(), p, settings.Personal{Locale: "en", TimeZone: "UTC"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveDefaults(t.Context(), p, settings.Defaults{Currency: "EUR", FiscalYearStartMonth: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := s.Settings(t.Context(), p); err != nil || got != other {

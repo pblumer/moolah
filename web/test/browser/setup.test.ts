@@ -1795,6 +1795,77 @@ const look = `(({ theme, scheme }) => theme + " " + scheme)(document.documentEle
  * Creates an agent that may read the first space, sees its key once, and
  * checks that the page itself cannot use the key at /mcp.
  */
+/** Nobody can join yet, so the answers about a second person are invented. */
+async function decidePeople(page: Page): Promise<void> {
+  await page.evaluate(`(() => {
+    const real = window.fetch;
+    window.realFetch = real;
+    window.decided = [];
+    const bea = { id: "bea", login_name: "bea <b>", administrator: false, created: "2026-12-01T10:00:00Z" };
+    window.fetch = async (path, init) => {
+      if (String(path).endsWith("/people")) {
+        const answer = await (await real(path, init)).json();
+        return Response.json({ people: [...answer.people, bea] });
+      }
+      if (!String(path).includes("/people/")) return real(path, init);
+      window.decided.push(String(path).split("/").pop());
+      if (String(path).endsWith("/unblocking")) delete bea.blocked;
+      else bea.blocked = "2026-12-22T10:00:00Z";
+      return new Response(null, { status: 204 });
+    };
+  })()`);
+  await openPage(page, "settings");
+  await openPage(page, "people");
+  await page.waitFor(count("#people > li", 2));
+  assert.equal(
+    await page.evaluate("document.querySelectorAll('#people > li')[0].querySelector('button')"),
+    null,
+    "nobody blocks themselves",
+  );
+  await arrive(page, "signed_in");
+  await click(page, "#people > li:nth-child(2) button");
+  assert.equal(await page.evaluate("window.decided.length"), 0, "blocking asks first");
+  assert.equal(
+    await page.evaluate("document.activeElement.getAttribute('aria-describedby')"),
+    "row-bea",
+    "the focus stays",
+  );
+  await arrive(page, "signed_in");
+  await page.press("Enter");
+  await page.waitFor("window.decided.length === 1");
+  await page.idle();
+  await arrive(page, "signed_in");
+  await click(page, "#people > li:nth-child(2) button");
+  await page.waitFor("window.decided.length === 2");
+  await page.idle();
+  assert.deepEqual(await page.evaluate("window.decided"), ["blocking", "unblocking"]);
+  await page.evaluate("window.fetch = window.realFetch");
+}
+
+/** Changes the password there and back; the own session stays. */
+async function changePassword(page: Page): Promise<void> {
+  await openPage(page, "settings");
+  await openPage(page, "security");
+  await page.waitFor(count("#sessions > li", 1));
+  await arrive(page, "signed_in");
+  assert.match(await page.evaluate<string>("document.querySelector('#sessions').innerText"), /Chrome/);
+  const next = "another synthetic password";
+  const error = "!document.querySelector('#message').hidden";
+  await fill(page, "#change-password", { current: "wrong password", new: next, repeat: next });
+  await page.waitFor(error);
+  await page.idle();
+  await arrive(page, "signed_in");
+  for (const [current, to] of [
+    [password, next],
+    [next, password],
+  ] as const) {
+    await fill(page, "#change-password", { current, new: to, repeat: to });
+    await page.waitFor("document.querySelector('#saved').innerText !== '' && !document.body.ariaBusy");
+    assert.equal(await page.evaluate(error), false);
+  }
+  await openPage(page, "settings");
+}
+
 async function createAgent(page: Page): Promise<void> {
   await openFromMenu(page, "settings");
   await openPage(page, "agents");
@@ -2071,11 +2142,15 @@ describe("setup", { concurrency: true }, () => {
       assert.equal(await page.evaluate(look), "mountains device");
       await chooseAppearance(page, expected.saved);
       await openFromMenu(page, "settings");
-      await page.evaluate("document.querySelector('#settings [name=currency]').value = 'SEK'");
+      await openPage(page, "people");
+      await arrive(page, "signed_in");
+      await page.evaluate("document.querySelector('#defaults [name=currency]').value = 'SEK'");
       await page.idle();
-      await page.evaluate("document.querySelector('#settings').requestSubmit()");
+      await page.evaluate("document.querySelector('#defaults').requestSubmit()");
       await page.waitFor(`document.querySelector('#saved').innerText === "${expected.saved}"`);
       await page.idle();
+      await decidePeople(page);
+      await changePassword(page);
       await page.evaluate("document.querySelector('#sign-out').click()");
       await arrive(page, "signed_out");
       assert.equal(
@@ -2123,10 +2198,11 @@ describe("setup", { concurrency: true }, () => {
       await page.waitFor(count("#accounts li", 2));
       assert.deepEqual(await balances(page), expected.final, "balances after a restart");
       await openFromMenu(page, "settings");
-      assert.equal(await choice("#settings", "currency"), "SEK");
       assert.equal(await choice("#settings", "time_zone"), "Europe/Zurich");
-      assert.equal(await choice("#settings", "fiscal_year_start_month"), "4");
       assert.equal(await choice("#settings", "locale"), expected.lang);
+      await openPage(page, "people");
+      assert.equal(await choice("#defaults", "currency"), "SEK");
+      assert.equal(await choice("#defaults", "fiscal_year_start_month"), "4");
       await importTransfer(page, root);
       await sortPayments(page, root);
       await decideRecurring(page);

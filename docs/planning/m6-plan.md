@@ -44,6 +44,8 @@ Eleven narrow PRs. Each leaves `main` usable.
 
 Acceptance: only the administrator changes the defaults, and has no access to a space of others (route test with this role as well); a blocked person and their agents are refused with the next request; a changed password ends all other sessions; the instance always has exactly one administrator who is not blocked.
 
+Done: migration 0030 with `administrator`, `person_state` (last sign-in, block) and the ID and browser of a session; an existing instance gets the person created first as administrator. The rules are in `internal/identity/people.go`; every right of the administrator is checked in the transaction of the change. The defaults have a route of their own, `PUT /api/v1/defaults`; `PUT /api/v1/settings` takes only language and time zone. Blocking ends the sessions and revokes the agents for good; after unblocking, the person signs in again and creates new agents. Somebody who is blocked learns it only with the right password. Changing the password counts wrong attempts like the sign-in. Pages "Password and devices" for everybody and "Administration" for the administrator. Tests: `TestAdministrator`, `TestOneAdministrator` (decisions at the same time), `TestChangePassword`, `TestSessions`, `TestPeople` (routes, an agent before and after the block, no access to spaces), `TestMigratePeople`; the browser test changes the password and blocks an invented second person. The page with a real second person is tested with M6.2.
+
 ### M6.2 - Invitations and members
 
 - Invitations, joining and members as decided in ADR-0017; pages for the owner and for the person who opens a link.

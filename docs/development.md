@@ -38,7 +38,7 @@ The server accepts loopback connections only, and there is no option to change t
 - `internal/importer`: turns CAMT.053 and CSV files into rows with exact amounts.
 - `internal/charset`: text encodings of files.
 - `internal/structure`: masked description of statement files.
-- `internal/identity`: people, passwords, sessions and limits on guessing.
+- `internal/identity`: people, passwords, sessions, limits on guessing, and the administrator of the instance (ADR-0017).
 - `internal/agent`: agents of a person, their tokens and grants per space, and the scope of each call (ADR-0015).
 - `internal/vault`: passphrase, recovery key and encryption of keys and backups.
 - `internal/storage/sqlite`: encrypted database and migrations.

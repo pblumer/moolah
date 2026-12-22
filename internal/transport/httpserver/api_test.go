@@ -296,7 +296,7 @@ func TestWizard(t *testing.T) {
 		t.Fatal(got)
 	}
 	expect(422, "settings_invalid", "PUT", "settings", `{"locale":"de"}`)
-	expect(200, nil, "PUT", "settings", `{"locale":"en","time_zone":"UTC","currency":"EUR","fiscal_year_start_month":1}`)
+	expect(200, nil, "PUT", "settings", `{"locale":"en","time_zone":"UTC"}`)
 	if got := expect(200, nil, "GET", "session", ""); got["person"].(map[string]any)["locale"] != "en" {
 		t.Fatal(got)
 	}

@@ -83,6 +83,15 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.private("GET /api/v1/settings", a.settings)
 	a.private("PUT /api/v1/settings", a.saveSettings)
 	a.private("PUT /api/v1/appearance", a.saveAppearance)
+	a.private("PUT /api/v1/password", a.changePassword)
+	a.private("GET /api/v1/sessions", a.listSessions)
+	a.private("POST /api/v1/sessions/{session}/ending", a.endOneSession)
+	// These are for the administrator; the service checks it.
+	a.private("PUT /api/v1/defaults", a.saveDefaults)
+	a.private("GET /api/v1/people", a.listPeople)
+	a.private("POST /api/v1/people/{person}/blocking", a.decidePerson((*identity.Service).Block))
+	a.private("POST /api/v1/people/{person}/unblocking", a.decidePerson((*identity.Service).Unblock))
+	a.private("POST /api/v1/people/{person}/administration", a.decidePerson((*identity.Service).HandOver))
 	a.private("GET /api/v1/spaces", a.listSpaces)
 	a.private("POST /api/v1/spaces", a.createSpace)
 	a.space("GET /api/v1/spaces/{space}", space.View, a.getSpace)
@@ -268,6 +277,7 @@ type personView struct {
 	LoginName string `json:"login_name"`
 	Locale    string `json:"locale"`
 	settings.Appearance
+	Administrator bool `json:"administrator"`
 }
 
 type stateView struct {
@@ -278,7 +288,7 @@ type stateView struct {
 }
 
 func signedInView(p identity.Person) stateView {
-	return stateView{State: "signed_in", Person: &personView{p.ID, p.LoginName, p.Locale, p.Appearance}}
+	return stateView{State: "signed_in", Person: &personView{p.ID, p.LoginName, p.Locale, p.Appearance, p.Administrator}}
 }
 
 // state tells the page what to show. It is public and reveals nothing else.
@@ -328,7 +338,7 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, app.ErrWrongState)
 		return
 	}
-	token, p, err := service.SignIn(r.Context(), in.LoginName, in.Password, sessionToken(r))
+	token, p, err := service.SignIn(r.Context(), in.LoginName, in.Password, sessionToken(r), device(r))
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -345,8 +355,8 @@ type ownerInput struct {
 	Settings   settings.Settings `json:"settings"`
 }
 
-func (in ownerInput) owner() identity.Owner {
-	return identity.Owner{LoginName: in.LoginName, Password: in.Password, Settings: in.Settings}
+func (in ownerInput) owner(r *http.Request) identity.Owner {
+	return identity.Owner{LoginName: in.LoginName, Password: in.Password, Settings: in.Settings, Device: device(r)}
 }
 
 func (a *api) createOwner(w http.ResponseWriter, r *http.Request) {
@@ -354,7 +364,7 @@ func (a *api) createOwner(w http.ResponseWriter, r *http.Request) {
 	if !a.read(w, r, &in) {
 		return
 	}
-	token, p, err := a.app.CreateOwner(r.Context(), in.SetupToken, in.owner())
+	token, p, err := a.app.CreateOwner(r.Context(), in.SetupToken, in.owner(r))
 	a.welcome(w, token, p, err)
 }
 
@@ -382,7 +392,7 @@ func (a *api) finish(w http.ResponseWriter, r *http.Request) {
 	if !a.read(w, r, &in) {
 		return
 	}
-	token, p, err := a.app.Finish(r.Context(), in.SetupToken, in.Confirmation, in.owner())
+	token, p, err := a.app.Finish(r.Context(), in.SetupToken, in.Confirmation, in.owner(r))
 	a.welcome(w, token, p, err)
 }
 
@@ -440,7 +450,7 @@ func (a *api) saveAppearance(w http.ResponseWriter, r *http.Request, c caller) {
 }
 
 func (a *api) saveSettings(w http.ResponseWriter, r *http.Request, c caller) {
-	var in settings.Settings
+	var in settings.Personal
 	if !a.read(w, r, &in) {
 		return
 	}
@@ -636,6 +646,16 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnauthorized, "not_signed_in")
 	case errors.Is(err, identity.ErrCredentials):
 		fail(w, http.StatusUnauthorized, "wrong_credentials")
+	case errors.Is(err, identity.ErrBlocked):
+		fail(w, http.StatusForbidden, "person_blocked")
+	case errors.Is(err, identity.ErrCurrentPassword):
+		fail(w, http.StatusUnprocessableEntity, "current_password_wrong")
+	case errors.Is(err, identity.ErrNotAdministrator):
+		fail(w, http.StatusForbidden, "administrator_only")
+	case errors.Is(err, identity.ErrPerson):
+		fail(w, http.StatusConflict, "person_not_possible")
+	case errors.Is(err, identity.ErrUnknownSession):
+		fail(w, http.StatusNotFound, "session_not_found")
 	case errors.Is(err, identity.ErrSetupToken), errors.Is(err, identity.ErrOwnerExists):
 		fail(w, http.StatusForbidden, "setup_link_invalid")
 	case errors.Is(err, identity.ErrLoginName):

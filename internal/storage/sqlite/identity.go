@@ -83,7 +83,10 @@ func (s *Store) CreateFirstPerson(ctx context.Context, p identity.Person, sessio
 		} else if n == 0 {
 			return identity.ErrOwnerExists
 		}
-		if err := saveDefaults(ctx, tx, chosen); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO administrator (singleton, person_id) VALUES (1, ?)", p.ID); err != nil {
+			return err
+		}
+		if err := saveDefaults(ctx, tx, settings.Defaults{Currency: chosen.Currency, FiscalYearStartMonth: chosen.FiscalYearStartMonth}); err != nil {
 			return err
 		}
 		if err := insertSpace(ctx, tx, p.ID, first); err != nil {
@@ -106,19 +109,32 @@ func (s *Store) CreatePerson(ctx context.Context, by string, p identity.Person, 
 }
 
 func (s *Store) PersonByLogin(ctx context.Context, loginName string) (p identity.Person, err error) {
-	err = s.db.QueryRowContext(ctx, "SELECT id, login_name, password_hash, locale, time_zone, theme, scheme FROM person WHERE login_name = ?", loginName).
-		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &p.Appearance.Theme, &p.Appearance.Scheme)
+	err = s.db.QueryRowContext(ctx, `SELECT id, login_name, password_hash, locale, time_zone, theme, scheme,
+		EXISTS (SELECT 1 FROM administrator WHERE person_id = person.id) FROM person WHERE login_name = ?`, loginName).
+		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &p.Appearance.Theme, &p.Appearance.Scheme, &p.Administrator)
 	return p, notFound(err)
 }
 
 func (s *Store) PersonByID(ctx context.Context, id string) (p identity.Person, err error) {
-	err = s.db.QueryRowContext(ctx, "SELECT id, login_name, password_hash, locale, time_zone, theme, scheme FROM person WHERE id = ?", id).
-		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &p.Appearance.Theme, &p.Appearance.Scheme)
+	err = s.db.QueryRowContext(ctx, `SELECT id, login_name, password_hash, locale, time_zone, theme, scheme,
+		EXISTS (SELECT 1 FROM administrator WHERE person_id = person.id) FROM person WHERE id = ?`, id).
+		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &p.Appearance.Theme, &p.Appearance.Scheme, &p.Administrator)
 	return p, notFound(err)
 }
 
-func (s *Store) CreateSession(ctx context.Context, session identity.Session, replaced identity.TokenHash, idleSince time.Time) error {
+func (s *Store) CreateSession(ctx context.Context, session identity.Session, passwordHash string, replaced identity.TokenHash, idleSince time.Time) error {
 	return s.change(ctx, session.PersonID, "session.created", "success", func(tx *sql.Tx) error {
+		var current, blocked bool
+		if err := tx.QueryRowContext(ctx, `SELECT p.password_hash = ?, s.blocked_at IS NOT NULL
+			FROM person p LEFT JOIN person_state s ON s.person_id = p.id WHERE p.id = ?`, passwordHash, session.PersonID).Scan(&current, &blocked); err != nil {
+			return err
+		}
+		if !current {
+			return identity.ErrCredentials
+		}
+		if blocked {
+			return identity.ErrBlocked
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM session WHERE token_hash = ? OR expires_at <= ? OR last_seen_at <= ?",
 			replaced[:], stamp(session.Created), stamp(idleSince)); err != nil {
 			return err
@@ -128,30 +144,30 @@ func (s *Store) CreateSession(ctx context.Context, session identity.Session, rep
 }
 
 func insertSession(ctx context.Context, tx *sql.Tx, s identity.Session) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO session (token_hash, person_id, created_at, last_seen_at, expires_at)
-		VALUES (?, ?, ?, ?, ?)`, s.Token[:], s.PersonID, stamp(s.Created), stamp(s.LastSeen), stamp(s.Until))
+	if _, err := tx.ExecContext(ctx, `INSERT INTO session (token_hash, person_id, created_at, last_seen_at, expires_at, id, device)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, s.Token[:], s.PersonID, stamp(s.Created), stamp(s.LastSeen), stamp(s.Until), s.ID, s.Device); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO person_state (person_id, signed_in_at) VALUES (?, ?)
+		ON CONFLICT (person_id) DO UPDATE SET signed_in_at = excluded.signed_in_at`, s.PersonID, stamp(s.Created))
 	return err
 }
 
 func (s *Store) SessionByToken(ctx context.Context, t identity.TokenHash) (identity.Session, identity.Person, error) {
 	var p identity.Person
+	session := identity.Session{Token: t}
 	var created, seen, until string
 	err := s.db.QueryRowContext(ctx, `SELECT p.id, p.login_name, p.password_hash, p.locale, p.time_zone, p.theme, p.scheme,
-		s.created_at, s.last_seen_at, s.expires_at
+		EXISTS (SELECT 1 FROM administrator WHERE person_id = p.id), s.id, s.device, s.created_at, s.last_seen_at, s.expires_at
 		FROM session s JOIN person p ON p.id = s.person_id WHERE s.token_hash = ?`, t[:]).
 		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &p.Appearance.Theme, &p.Appearance.Scheme,
-			&created, &seen, &until)
+			&p.Administrator, &session.ID, &session.Device, &created, &seen, &until)
 	if err != nil {
 		return identity.Session{}, identity.Person{}, notFound(err)
 	}
-	session := identity.Session{Token: t, PersonID: p.ID}
-	for _, v := range []struct {
-		text   string
-		target *time.Time
-	}{{created, &session.Created}, {seen, &session.LastSeen}, {until, &session.Until}} {
-		if *v.target, err = time.Parse(timeFormat, v.text); err != nil {
-			return identity.Session{}, identity.Person{}, err
-		}
+	session.PersonID = p.ID
+	if err := parseTimes(timeText{created, &session.Created}, timeText{seen, &session.LastSeen}, timeText{until, &session.Until}); err != nil {
+		return identity.Session{}, identity.Person{}, err
 	}
 	return session, p, nil
 }
@@ -192,13 +208,10 @@ func (s *Store) Settings(ctx context.Context, personID string) (out settings.Set
 	return out, notFound(err)
 }
 
-func (s *Store) SaveSettings(ctx context.Context, personID string, chosen settings.Settings) error {
+func (s *Store) SaveSettings(ctx context.Context, personID string, chosen settings.Personal) error {
 	return s.change(ctx, personID, "settings.changed", "success", func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "UPDATE person SET locale = ?, time_zone = ? WHERE id = ?",
-			chosen.Locale, chosen.TimeZone, personID); err != nil {
-			return err
-		}
-		return saveDefaults(ctx, tx, chosen)
+		_, err := tx.ExecContext(ctx, "UPDATE person SET locale = ?, time_zone = ? WHERE id = ?", chosen.Locale, chosen.TimeZone, personID)
+		return err
 	})
 }
 
@@ -209,7 +222,7 @@ func (s *Store) SaveAppearance(ctx context.Context, personID string, chosen sett
 	})
 }
 
-func saveDefaults(ctx context.Context, tx *sql.Tx, chosen settings.Settings) error {
+func saveDefaults(ctx context.Context, tx *sql.Tx, chosen settings.Defaults) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO instance_default (singleton, currency, fiscal_year_start_month) VALUES (1, ?, ?)
 		ON CONFLICT (singleton) DO UPDATE SET currency = excluded.currency, fiscal_year_start_month = excluded.fiscal_year_start_month`,
 		chosen.Currency, chosen.FiscalYearStartMonth)
