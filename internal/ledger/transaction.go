@@ -268,13 +268,25 @@ func (s *Service) Record(ctx context.Context, scope space.Scope, operation strin
 	if err != nil {
 		return History{}, err
 	}
-	e, err := s.entry(ctx, scope, in)
+	e, err := s.prepareRecord(ctx, scope, in)
 	if err != nil {
 		return History{}, err
 	}
+	if err := s.limit(ctx, scope, &op, s.stamp(scope, e)); err != nil {
+		return History{}, err
+	}
+	return s.record(ctx, scope, op, e, in)
+}
+
+// prepareRecord checks the input of a new transaction and makes its entry.
+func (s *Service) prepareRecord(ctx context.Context, scope space.Scope, in Input) (Entry, error) {
+	e, err := s.entry(ctx, scope, in)
+	if err != nil {
+		return Entry{}, err
+	}
 	if in.Labels != nil {
 		if e.Labels, err = in.Labels.labels(); err != nil {
-			return History{}, err
+			return Entry{}, err
 		}
 		if !e.Labels.empty() {
 			e.Labels.Revision = 1
@@ -282,13 +294,16 @@ func (s *Service) Record(ctx context.Context, scope space.Scope, operation strin
 	}
 	if in.Kind == Refund {
 		if _, err := s.store.Transaction(ctx, scope, in.Refunds); err != nil {
-			return History{}, err
+			return Entry{}, err
 		}
 	}
-	if err := s.limit(ctx, scope, &op, s.stamp(scope, e)); err != nil {
-		return History{}, err
-	}
+	return e, nil
+}
+
+// record books a prepared entry with an operation that was checked.
+func (s *Service) record(ctx context.Context, scope space.Scope, op Operation, e Entry, in Input) (History, error) {
 	var id string
+	var err error
 	if in.OtherSpaceID != "" {
 		id, err = s.recordBoth(ctx, scope, op, e, in)
 	} else {
@@ -374,6 +389,11 @@ func (s *Service) Delete(ctx context.Context, scope space.Scope, operation, id, 
 	if err := s.limit(ctx, scope, &op, s.stamp(scope, old.opposite())); err != nil {
 		return History{}, err
 	}
+	return s.delete(ctx, scope, op, id, old)
+}
+
+// delete reverses a version with an operation that was checked.
+func (s *Service) delete(ctx context.Context, scope space.Scope, op Operation, id string, old Entry) (History, error) {
 	other, theirs, err := s.counterpart(ctx, scope, old)
 	if err != nil {
 		return History{}, err

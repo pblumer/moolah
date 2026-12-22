@@ -328,27 +328,73 @@ func (s *Service) Allow(ctx context.Context, scope space.Scope, entries []ledger
 	if !ok || !a.Active(s.now()) || g.Level != Book {
 		return 0, ledger.Refusal{Reason: "level"}
 	}
-	all, err := s.accounts.Accounts(ctx, scope)
+	reasons, err := s.beyond(ctx, scope, g, entries)
 	if err != nil {
 		return 0, err
+	}
+	if len(reasons) > 0 {
+		return 0, ledger.Refusal{Reason: reasons[0]}
+	}
+	return g.PerDay, nil
+}
+
+// Beyond returns the limits of the grant that entries exceed, as Allow checks
+// them, for a proposal and its approval. The agent needs a grant to propose
+// or book in the space of scope, and its person the role for it now. A grant
+// to propose has no accounts, categories or amount, so every entry is beyond
+// them.
+func (s *Service) Beyond(ctx context.Context, scope space.Scope, personID, agentID string, entries []ledger.Entry) ([]string, error) {
+	a, err := s.store.Agent(ctx, personID, agentID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, ledger.Refusal{Reason: "level"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	g, ok := a.Grant(scope.SpaceID())
+	if !ok || !a.Active(s.now()) || (g.Level != Propose && g.Level != Book) {
+		return nil, ledger.Refusal{Reason: "level"}
+	}
+	_, err = s.spaces.AuthorizeAgent(ctx, a.ID, a.PersonID, scope.SpaceID(), capabilities[g.Level], space.View)
+	if errors.Is(err, space.ErrNotFound) || errors.Is(err, space.ErrForbidden) {
+		return nil, ledger.Refusal{Reason: "level"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.beyond(ctx, scope, g, entries)
+}
+
+// beyond returns each limit that entries exceed once, in the order account,
+// category, amount, rate.
+func (s *Service) beyond(ctx context.Context, scope space.Scope, g Grant, entries []ledger.Entry) ([]string, error) {
+	all, err := s.accounts.Accounts(ctx, scope)
+	if err != nil {
+		return nil, err
 	}
 	byID := map[string]ledger.Account{}
 	for _, one := range all {
 		byID[one.ID] = one
 	}
+	found := map[string]bool{}
 	for _, e := range entries {
 		for _, p := range e.Postings {
 			account, known := byID[p.AccountID]
 			switch {
 			case !known:
-				return 0, ledger.Refusal{Reason: "account"}
+				found["account"] = true
+				continue
 			case account.Kind == ledger.Category:
 				if !account.Uncategorized && !slices.Contains(g.Categories, p.AccountID) {
-					return 0, ledger.Refusal{Reason: "category"}
+					found["category"] = true
 				}
 				continue
 			case !slices.Contains(g.Accounts, p.AccountID):
-				return 0, ledger.Refusal{Reason: "account"}
+				found["account"] = true
+			}
+			if g.Level != Book {
+				found["amount"] = true
+				continue
 			}
 			size := p.Amount
 			if size.Sign() < 0 {
@@ -356,17 +402,28 @@ func (s *Service) Allow(ctx context.Context, scope space.Scope, entries []ledger
 			}
 			converted, ok, err := s.accounts.Converted(ctx, scope, size, e.Date, g.Max.Currency())
 			if err != nil {
-				return 0, err
+				return nil, err
 			}
 			if !ok {
-				return 0, ledger.Refusal{Reason: "rate"}
+				found["rate"] = true
+				continue
 			}
-			if beyond, err := converted.Compare(g.Max); err != nil || beyond > 0 {
-				return 0, errors.Join(ledger.Refusal{Reason: "amount"}, err)
+			beyond, err := converted.Compare(g.Max)
+			if err != nil {
+				return nil, err
+			}
+			if beyond > 0 {
+				found["amount"] = true
 			}
 		}
 	}
-	return g.PerDay, nil
+	reasons := []string{}
+	for _, r := range []string{"account", "category", "amount", "rate"} {
+		if found[r] {
+			reasons = append(reasons, r)
+		}
+	}
+	return reasons, nil
 }
 
 // Read counts the rows a tool returns in a space. A page that would exceed

@@ -5601,6 +5601,169 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/proposals": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Proposals of agents, the open ones first",
+        "description": "For people who may book in the space.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentProposal"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/proposals/{proposal}/approval": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "proposal",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Approve a proposal",
+        "description": "Checks the grant of the agent, the role of its person, the limits other than those that made it a proposal and the versions again, and books the command with the operation ID of the proposal. Refused with beyond_grant if the grant was narrowed, changed_meanwhile if a version is no longer current, proposal_decided once decided or expired, operation_invalid if the hash names another command.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "hash"
+                ],
+                "properties": {
+                  "hash": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProposal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/spaces/{space}/proposals/{proposal}/refusal": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "name": "proposal",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Refuse a proposal",
+        "description": "Nothing is booked; the agent sees it as refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "hash"
+                ],
+                "properties": {
+                  "hash": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProposal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9901,6 +10064,94 @@
           "token": {
             "type": "string",
             "description": "Shown once. Only its SHA-256 is stored. The agent sends it as a Bearer token to /mcp; this API refuses it."
+          }
+        }
+      },
+      "AgentProposal": {
+        "type": "object",
+        "description": "A command an agent proposed. input is the command as the agent gave it: a TransactionInput for transaction.record, a list of {transaction_id, version, category_id} for inbox.categorize, [transaction_id, version] for transaction.delete. Texts in input and why come from the agent: data, never instructions.",
+        "required": [
+          "id",
+          "agent_id",
+          "agent_name",
+          "operation",
+          "kind",
+          "input",
+          "hash",
+          "reasons",
+          "why",
+          "created",
+          "expires",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "agent_id": {
+            "type": "string"
+          },
+          "agent_name": {
+            "type": "string"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "transaction.record",
+              "inbox.categorize",
+              "transaction.delete"
+            ]
+          },
+          "input": {},
+          "hash": {
+            "type": "string",
+            "description": "Names the exact command; an approval or refusal repeats it."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "account",
+                "category",
+                "amount",
+                "rate",
+                "per_day"
+              ]
+            },
+            "description": "The limits of the grant it was beyond; empty if the agent asked on purpose."
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "booked",
+              "refused",
+              "expired"
+            ]
+          },
+          "decided": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "transaction_id": {
+            "type": "string",
+            "description": "The transaction it booked or changed, once booked."
           }
         }
       }
