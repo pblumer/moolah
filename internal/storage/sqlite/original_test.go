@@ -44,6 +44,7 @@ func (b book) original(t *testing.T, r ledger.Review) []byte {
 }
 
 func TestOriginals(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, other := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "CHF")
@@ -119,6 +120,7 @@ func TestOriginals(t *testing.T) {
 }
 
 func TestOriginalTriggers(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	b.keep(t, s, true)

@@ -36,6 +36,7 @@ func callMCP(t *testing.T, handler http.Handler, token string) int {
 }
 
 func TestAgents(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	anna := h.people["owner"]
 	grant := func(spaceID, level string) string {
@@ -120,6 +121,7 @@ func TestAgents(t *testing.T) {
 // current role of its person, never a second space, and nothing that only a
 // person may do.
 func TestAgentScopes(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	ctx, a := t.Context(), h.app
 	anna, err := a.Identity().Authenticate(ctx, h.people["owner"].cookie.Value)

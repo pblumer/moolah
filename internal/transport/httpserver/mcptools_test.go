@@ -82,6 +82,7 @@ func restJSON(t *testing.T, c *client, method, path, body string) any {
 }
 
 func TestReadTools(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	anna, ctx := h.people["owner"], t.Context()
 	values := h.fill(t, "owner", "{transaction}{budget}")
@@ -207,6 +208,7 @@ func TestReadTools(t *testing.T) {
 }
 
 func TestPage(t *testing.T) {
+	t.Parallel()
 	list := make([]any, 250)
 	for i := range list {
 		list[i] = i
@@ -233,6 +235,7 @@ func TestPage(t *testing.T) {
 // TestReadLimit pages through more entries than an agent may read in a day.
 // Most of the day is used up before, so that few entries are needed.
 func TestReadLimit(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	ctx, values := t.Context(), h.fill(t, "owner", "{account}{category}")
 	person, err := h.app.Identity().Authenticate(ctx, h.people["owner"].cookie.Value)

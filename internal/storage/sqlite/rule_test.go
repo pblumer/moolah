@@ -45,6 +45,7 @@ func (b book) categories(t *testing.T) func(id string) string {
 }
 
 func TestRules(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, card := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Liability, "CHF")
@@ -162,6 +163,7 @@ func TestRules(t *testing.T) {
 }
 
 func TestRefusedRules(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, stranger := newBook(t, s, "anna"), newBook(t, s, "bea")
 	food, bank := b.named(t, ledger.Expense, "Groceries"), b.account(t, ledger.Asset, "CHF")
@@ -210,6 +212,7 @@ func TestRefusedRules(t *testing.T) {
 }
 
 func TestFrequentCategory(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, stranger := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank, food, travel := b.account(t, ledger.Asset, "CHF"), b.named(t, ledger.Expense, "Groceries"), b.named(t, ledger.Expense, "Transport")
@@ -275,6 +278,7 @@ func TestFrequentCategory(t *testing.T) {
 }
 
 func TestInbox(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, stranger := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank, food, travel, salary := b.account(t, ledger.Asset, "CHF"), b.named(t, ledger.Expense, "Groceries"), b.named(t, ledger.Expense, "Transport"), b.named(t, ledger.Income, "Salary")
@@ -402,6 +406,8 @@ func TestInbox(t *testing.T) {
 // corrects what is wrong and continues. The shares only tell how the program
 // behaves with these assumptions, nothing about real statements.
 func TestSuggestionQuality(t *testing.T) {
+	t.Parallel()
+	withoutRace(t)
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank := b.account(t, ledger.Asset, "CHF")
@@ -486,6 +492,7 @@ func TestSuggestionQuality(t *testing.T) {
 
 // The database refuses what the program never does.
 func TestRuleTriggers(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, stranger := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank, food := b.account(t, ledger.Asset, "CHF"), b.named(t, ledger.Expense, "Groceries")

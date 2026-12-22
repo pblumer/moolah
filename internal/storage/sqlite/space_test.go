@@ -10,6 +10,7 @@ import (
 )
 
 func TestSpaceRules(t *testing.T) {
+	t.Parallel()
 	s, err := Create(t.Context(), t.TempDir()+"/data.db", vault.DatabaseKey{1})
 	if err != nil {
 		t.Fatal(err)

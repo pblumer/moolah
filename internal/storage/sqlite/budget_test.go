@@ -97,6 +97,7 @@ func (p planner) count(t *testing.T, table string) (n int) {
 }
 
 func TestBudgetRevisions(t *testing.T) {
+	t.Parallel()
 	p := newPlanner(t)
 	food := p.category(t, ledger.Expense, "Food at home", "")
 	draft := p.start(t, "2027-01", "")
@@ -189,6 +190,7 @@ func TestBudgetRevisions(t *testing.T) {
 }
 
 func TestBudgetLines(t *testing.T) {
+	t.Parallel()
 	p := newPlanner(t)
 	home := p.category(t, ledger.Expense, "House", "")
 	rent, power := p.category(t, ledger.Expense, "Rent", home), p.category(t, ledger.Expense, "Power", home)
@@ -266,6 +268,7 @@ func TestBudgetLines(t *testing.T) {
 
 // TestBudgetTotals compares with sums of plain numbers.
 func TestBudgetTotals(t *testing.T) {
+	t.Parallel()
 	p := newPlanner(t)
 	random := rand.New(rand.NewPCG(1, 2))
 	var lines []budget.LineInput
@@ -318,6 +321,7 @@ func TestBudgetTotals(t *testing.T) {
 }
 
 func TestBudgetCurrency(t *testing.T) {
+	t.Parallel()
 	p := newPlanner(t)
 	food := p.category(t, ledger.Expense, "Food at home", "")
 	old := p.adopt(t, p.save(t, p.start(t, "2027-01", ""), each(food, "1.50")))
@@ -355,6 +359,7 @@ func TestBudgetCurrency(t *testing.T) {
 
 // TestBudgetYears adopts budgets of two years and of two spaces.
 func TestBudgetYears(t *testing.T) {
+	t.Parallel()
 	p := newPlanner(t)
 	food := p.category(t, ledger.Expense, "Food at home", "")
 	p.adopt(t, p.save(t, p.start(t, "2027-01", ""), each(food, "1")))
@@ -372,6 +377,7 @@ func TestBudgetYears(t *testing.T) {
 
 // TestBudgetTogether adopts and saves at the same time. One of them wins.
 func TestBudgetTogether(t *testing.T) {
+	t.Parallel()
 	p := newPlanner(t)
 	food := p.category(t, ledger.Expense, "Food at home", "")
 	r := p.save(t, p.start(t, "2027-01", ""), each(food, "1"))
@@ -402,6 +408,7 @@ func TestBudgetTogether(t *testing.T) {
 
 // TestBudgetTriggers goes around the checks of the application.
 func TestBudgetTriggers(t *testing.T) {
+	t.Parallel()
 	p := newPlanner(t)
 	home := p.category(t, ledger.Expense, "House", "")
 	rent, food := p.category(t, ledger.Expense, "Rent", home), p.category(t, ledger.Expense, "Food at home", "")

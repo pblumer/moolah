@@ -25,6 +25,7 @@ func find(t *testing.T, b book, want func(ledger.Account) bool) ledger.Account {
 }
 
 func TestAccountLifecycle(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	in := ledger.NewAccount{Kind: ledger.Card, Currency: "CHF", Details: ledger.Details{Name: " Visa ", Institution: "Bank", Reference: "1234"},
@@ -95,6 +96,7 @@ func TestAccountLifecycle(t *testing.T) {
 }
 
 func TestRefusedAccounts(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	for name, c := range map[string]struct {
@@ -122,6 +124,7 @@ func TestRefusedAccounts(t *testing.T) {
 }
 
 func TestCategories(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, other := newBook(t, s, "anna"), newBook(t, s, "bea")
 	create := func(kind ledger.Type, name, parent string) (ledger.Account, error) {

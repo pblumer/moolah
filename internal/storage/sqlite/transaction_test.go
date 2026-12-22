@@ -55,6 +55,7 @@ func spend(account, date, category, amount string) ledger.Input {
 // TestHousehold compares the program with values that testdata/household.py
 // calculated. Transfers and card payments must not appear as expenses.
 func TestHousehold(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	content, err := os.ReadFile("testdata/household.json")
@@ -163,6 +164,7 @@ func TestHousehold(t *testing.T) {
 }
 
 func TestCorrections(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, card := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Liability, "CHF")
@@ -241,6 +243,7 @@ func TestCorrections(t *testing.T) {
 }
 
 func TestSimultaneousCorrections(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, food := b.account(t, ledger.Asset, "CHF"), b.named(t, ledger.Expense, "Groceries")
@@ -268,6 +271,7 @@ func TestSimultaneousCorrections(t *testing.T) {
 }
 
 func TestRefunds(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, cash, euro := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "EUR")
@@ -320,6 +324,7 @@ func TestRefunds(t *testing.T) {
 }
 
 func TestRefusedTransactions(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, other := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank, cash, euro := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "EUR")
@@ -437,7 +442,7 @@ func TestRandomTransactions(t *testing.T) {
 		}
 		return in
 	}
-	for range 350 {
+	for range 350 { // enough for several pages of one account
 		action := r.IntN(6)
 		if len(model) == 0 || action > 1 {
 			in := random([]ledger.EntryKind{ledger.Spending, ledger.Earning, ledger.Transfer}[r.IntN(3)])
@@ -521,6 +526,7 @@ func TestRandomTransactions(t *testing.T) {
 
 // The opening balance from creating an account is a transaction like others.
 func TestCorrectOpeningBalance(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	in := ledger.NewAccount{Kind: ledger.Bank, Currency: "CHF", Details: ledger.Details{Name: "Bank"}, Opening: amount(t, "5", "CHF"), OpeningDate: "2026-01-01"}

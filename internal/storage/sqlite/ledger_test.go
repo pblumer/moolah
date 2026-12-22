@@ -82,6 +82,7 @@ func draft(t *testing.T, date string, lines ...[3]string) ledger.Draft {
 
 // TestExampleJournal is the table in docs/architecture/domain-model.md.
 func TestExampleJournal(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	id := map[string]string{}
@@ -129,6 +130,7 @@ func TestExampleJournal(t *testing.T) {
 }
 
 func TestRefusedEntries(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, other := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank, food, euro := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Expense, ""), b.account(t, ledger.Asset, "EUR")
@@ -204,6 +206,7 @@ func TestRefusedEntries(t *testing.T) {
 }
 
 func TestRepeatedOperations(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Expense, "")
@@ -302,7 +305,7 @@ func TestRandomEntries(t *testing.T) {
 		}
 	}
 	var entries []ledger.Entry
-	for range 400 {
+	for range rounds(400) {
 		date := ledger.Date(fmt.Sprintf("2026-%02d-%02d", 1+r.IntN(12), 1+r.IntN(28)))
 		if len(entries) > 0 && r.IntN(4) == 0 {
 			i := r.IntN(len(entries))
@@ -359,7 +362,7 @@ func TestRandomEntries(t *testing.T) {
 			t.Errorf("all accounts together have %d %s", sum, c)
 		}
 	}
-	assertCounts(t, s, 400)
+	assertCounts(t, s, rounds(400))
 }
 
 func posting(t *testing.T, account string, minor int64, currency string) ledger.Posting {
@@ -389,6 +392,7 @@ func assertCounts(t *testing.T, s *Store, entries int) {
 
 // TestTriggers goes around the application. The database must still refuse.
 func TestTriggers(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, other := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank, food, foreign := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Expense, ""), other.account(t, ledger.Asset, "CHF")
@@ -478,6 +482,7 @@ func TestTriggers(t *testing.T) {
 
 // A migration that rebuilds a table silently drops its triggers.
 func TestTriggersExist(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	rows, err := s.db.Query("SELECT name FROM sqlite_schema WHERE type = 'trigger'")
 	if err != nil {

@@ -12,6 +12,7 @@ import (
 // TestAgentRecords checks the rules of the tables and that every refusal is
 // audited, without the token.
 func TestAgentRecords(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	ctx := t.Context()
 	anna, bea := newBook(t, s, "anna"), newBook(t, s, "bea")
@@ -95,6 +96,7 @@ func TestAgentRecords(t *testing.T) {
 // TestCountReads checks that a page over the daily limit is refused whole and
 // that a new day starts at zero.
 func TestCountReads(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	ctx := t.Context()
 	anna := newBook(t, s, "anna")

@@ -13,6 +13,7 @@ import (
 )
 
 func TestLabels(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Expense, "")
@@ -97,6 +98,7 @@ func TestLabels(t *testing.T) {
 
 // TestLabelsOfMovements: the other space must not learn the note.
 func TestLabelsOfMovements(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	in := h.both("100")
 	in.Labels = &ledger.LabelInput{Note: "secret"}
@@ -111,6 +113,7 @@ func TestLabelsOfMovements(t *testing.T) {
 }
 
 func TestSearch(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	if err := b.AddStarterCategories(t.Context(), b.scope, "en"); err != nil {
@@ -214,6 +217,7 @@ func TestSearch(t *testing.T) {
 
 // TestSearchPages goes through more results than one page has.
 func TestSearchPages(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Expense, "")

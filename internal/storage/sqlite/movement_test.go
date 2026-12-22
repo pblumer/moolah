@@ -81,6 +81,7 @@ func (b book) expect(t *testing.T, step, account, balance string, count int, sta
 }
 
 func TestMovementOnBothSides(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	op := uuid.New().String()
 	sent, err := h.private.Record(t.Context(), h.private.scope, op, h.both("1500"))
@@ -130,6 +131,7 @@ func TestMovementOnBothSides(t *testing.T) {
 
 // Ben has no access to the private space of Anna.
 func TestMovementWithOneSide(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	sent := h.private.record(t, h.both("100"))
 	received := sent.Other.TransactionID
@@ -187,6 +189,7 @@ func TestMovementWithOneSide(t *testing.T) {
 }
 
 func TestConnectMovements(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	sent := h.private.record(t, movement(ledger.Sent, h.bank, "2026-01-05", "50"))
 	h.private.expect(t, "alone", h.bank, "-50.00", 1, ledger.LinkOpen)
@@ -253,6 +256,7 @@ func TestConnectMovements(t *testing.T) {
 }
 
 func TestRefusedMovements(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	with := func(change func(*ledger.Input)) ledger.Input {
 		in := h.both("10")
@@ -291,6 +295,7 @@ func TestRefusedMovements(t *testing.T) {
 // TestMovementFailures lets every single write fail once. Neither side may
 // then have changed.
 func TestMovementFailures(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	sent := h.private.record(t, h.both("10"))
 	tables := []string{"operation", "entry", "posting", "movement_link", "audit_event"}
@@ -342,6 +347,7 @@ func TestMovementFailures(t *testing.T) {
 }
 
 func TestLinkTriggers(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	sent := h.private.record(t, h.both("10"))
 	received := sent.Other.TransactionID

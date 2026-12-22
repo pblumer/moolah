@@ -30,6 +30,7 @@ import (
 // ask for. It runs with "make measure", because the race detector and other
 // tests beside it would change the result.
 func TestMeasure(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("MEASURE") == "" {
 		t.Skip("run make measure")
 	}

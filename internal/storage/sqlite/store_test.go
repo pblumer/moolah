@@ -29,6 +29,7 @@ func newStore(t *testing.T) (*Store, string, vault.DatabaseKey) {
 }
 
 func TestCreateReopen(t *testing.T) {
+	t.Parallel()
 	s, path, key := newStore(t)
 	id := uuid.New()
 	if err := s.SetInstanceID(t.Context(), id); err != nil {
@@ -63,6 +64,7 @@ func TestCreateReopen(t *testing.T) {
 }
 
 func TestFileURI(t *testing.T) {
+	t.Parallel()
 	for path, want := range map[string]string{
 		"/a b/c#?%.db":        "file:/a%20b/c%23%3F%25.db?vfs=adiantum",
 		"C:/Users/a/data.db":  "file:C:/Users/a/data.db?vfs=adiantum",
@@ -75,6 +77,7 @@ func TestFileURI(t *testing.T) {
 }
 
 func TestNoPlaintext(t *testing.T) {
+	t.Parallel()
 	s, path, _ := newStore(t)
 	const marker = "synthetic.marker"
 	for range 50 {
@@ -99,6 +102,7 @@ func TestNoPlaintext(t *testing.T) {
 }
 
 func TestAuditIsAppendOnly(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	if err := s.AuditSystem(t.Context(), "test"); err != nil {
 		t.Fatal(err)
@@ -111,6 +115,7 @@ func TestAuditIsAppendOnly(t *testing.T) {
 }
 
 func TestCopyTo(t *testing.T) {
+	t.Parallel()
 	s, path, key := newStore(t)
 	if err := s.SetInstanceID(t.Context(), uuid.New()); err != nil {
 		t.Fatal(err)
@@ -142,6 +147,7 @@ func TestCopyTo(t *testing.T) {
 }
 
 func TestMigrate(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	base, err := loadMigrations(migrationFiles)
 	if err != nil {
@@ -196,6 +202,7 @@ func TestMigrate(t *testing.T) {
 }
 
 func TestLoadMigrationsRejectsGaps(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"0002_a.sql", "1_a.sql", "0001.sql", "x_a.sql"} {
 		if _, err := loadMigrations(fstest.MapFS{"migrations/" + name: {}}); err == nil {
 			t.Errorf("%s accepted", name)
@@ -205,6 +212,7 @@ func TestLoadMigrationsRejectsGaps(t *testing.T) {
 
 // TestMigrateFormat changes the table of imports while there are some.
 func TestMigrateFormat(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.db")
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -243,4 +251,21 @@ func TestMigrateFormat(t *testing.T) {
 	if err := s.db.QueryRow("SELECT count(*) FROM pragma_table_info('statement_import') WHERE name LIKE '%format'").Scan(&columns); err != nil || columns != 1 {
 		t.Error(columns, err)
 	}
+}
+
+// withoutRace skips a test that measures quality or volume, not sharing
+// between goroutines, under the race detector.
+func withoutRace(t *testing.T) {
+	t.Helper()
+	if raceDetector {
+		t.Skip("measures quality or volume; runs without the race detector")
+	}
+}
+
+// rounds is n, or a quarter of it under the race detector.
+func rounds(n int) int {
+	if raceDetector {
+		return max(1, n/4)
+	}
+	return n
 }

@@ -69,6 +69,7 @@ func addsUp(t *testing.T, f forecast.Forecast, b forecast.Balances) {
 // TestBalances compares the program with values that testdata/balances.py
 // calculated.
 func TestBalances(t *testing.T) {
+	t.Parallel()
 	content, err := os.ReadFile("testdata/balances.json")
 	if err != nil {
 		t.Fatal(err)
