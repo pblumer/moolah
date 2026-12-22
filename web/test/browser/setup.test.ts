@@ -1767,6 +1767,88 @@ async function createAgent(page: Page): Promise<void> {
   );
 }
 
+/** An agent proposes over MCP; the person approves on a phone, and the agent sees it booked. */
+async function approveOnPhone(page: Page, address: string): Promise<void> {
+  await page.send("Emulation.setDeviceMetricsOverride", {
+    width: 320,
+    height: 640,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  const setup = JSON.parse(
+    await page.evaluate<string>(`(async () => {
+      const space = document.querySelector("#space").value;
+      const path = "/api/v1/spaces/" + space;
+      const accounts = await (await fetch(path + "/accounts")).json();
+      const categories = await (await fetch(path + "/categories")).json();
+      const created = await (await fetch("/api/v1/agents", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Helper <b>", grants: [{ space_id: space, level: "propose", accounts: [], categories: [], max: "", per_day: 0 }] }) })).json();
+      const account = accounts.find((a) => a.currency === "CHF");
+      const category = categories.find((c) => c.type === "expense" && !c.parent_id);
+      return JSON.stringify({ space, token: created.token, account: account.id, category: category.id, name: category.name });
+    })()`),
+  ) as { space: string; token: string; account: string; category: string; name: string };
+  assert.match(setup.token, /^[\w-]{43}$/);
+  // The agent is a program, not a web page: it calls without an Origin.
+  const tool = async (name: string, args: Record<string, unknown>) => {
+    const response = await fetch(new URL("mcp", address), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${setup.token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-11-25",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+    });
+    const reply = (await response.json()) as {
+      result?: { structuredContent?: Record<string, unknown> };
+      error?: unknown;
+    };
+    assert.ok(reply.result?.structuredContent, JSON.stringify(reply));
+    return reply.result.structuredContent;
+  };
+  const operation = crypto.randomUUID();
+  const proposed = await tool("propose_transaction", {
+    space_id: setup.space,
+    operation,
+    kind: "expense",
+    date: "2026-02-03",
+    account_id: setup.account,
+    parts: [{ category_id: setup.category, amount: "42.50" }],
+    counterparty: "Bike shop <b>",
+    why: "Receipt <i>photographed</i>",
+  });
+  assert.equal(proposed["result"], "proposed");
+
+  await openFromMenu(page, "approvals");
+  const entry = `document.querySelector("#approvals > li")`;
+  await page.waitFor(`${entry} !== null`);
+  const shown = await page.evaluate<string>(`${entry}.innerText`);
+  for (const part of ["Helper <b>", "Bike shop <b>", "Receipt <i>photographed</i>", setup.name])
+    assert.ok(shown.includes(part), `${part} in ${shown}`);
+  assert.match(shown, /42[.,]50/);
+  assert.equal(
+    await page.evaluate(`document.querySelector("#approvals b, #approvals i")`),
+    null,
+    "texts stay text",
+  );
+  await tabTo(page, `#approvals > li button:not(.secondary)`);
+  await page.press("Enter");
+  await page.waitFor(`document.querySelector("#approvals-empty").checkVisibility()`);
+  await page.waitFor(`document.querySelector("#approvals-decided").innerText.includes("Bike shop <b>")`);
+  await arrive(page, "signed_in");
+
+  const after = await tool("get_operation", { space_id: setup.space, operation });
+  assert.equal(after["state"], "booked");
+  assert.ok(after["transaction_id"]);
+}
+
 async function chooseAppearance(page: Page, saved: string): Promise<void> {
   const background = "getComputedStyle(document.querySelector('[data-page=settings] .hero')).backgroundColor";
   const seen = new Set<string>();
@@ -1995,6 +2077,7 @@ describe("setup", { concurrency: true }, () => {
       await seeTrendsAndKeep(page);
       await exportFiles(page);
       await createAgent(page);
+      await approveOnPhone(page, address);
       assert.deepEqual(page.problems, []);
       await stopApp(app);
     });

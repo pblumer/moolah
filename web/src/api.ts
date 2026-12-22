@@ -197,6 +197,27 @@ export interface MonthTotals {
   categories: Part[];
 }
 
+/** A command an agent proposed; its texts come from the agent. */
+export interface AgentProposal {
+  id: string;
+  agent_id: string;
+  agent_name: string;
+  operation: string;
+  /** transaction.record, inbox.categorize or transaction.delete. */
+  kind: string;
+  /** A transaction to record, a list of categories to choose, or
+   * [transaction id, version] of one to reverse. */
+  input: unknown;
+  hash: string;
+  reasons: string[];
+  why: string;
+  created: string;
+  expires: string;
+  state: "proposed" | "booked" | "refused" | "expired";
+  decided?: string;
+  transaction_id?: string;
+}
+
 export interface LabelInput {
   note: string;
   counterparty: string;
@@ -1044,6 +1065,11 @@ export const api = {
       transactions: InboxItem[];
       next?: string;
     }>,
+  proposals: (space: string) => call("GET", `spaces/${space}/proposals`) as Promise<AgentProposal[]>,
+  decideProposal: (space: string, { id, hash }: AgentProposal, decision: "approval" | "refusal") =>
+    call("POST", `spaces/${space}/proposals/${encodeURIComponent(id)}/${decision}`, {
+      hash,
+    }) as Promise<AgentProposal>,
   categorize: (
     space: string,
     operation: string,

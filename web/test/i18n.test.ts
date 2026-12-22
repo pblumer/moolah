@@ -78,7 +78,7 @@ test("every state, reason and problem of an imported row has a text", () => {
 test("every text named in the scripts exists", () => {
   for (const file of readdirSync(new URL("../src", import.meta.url))) {
     for (const [, key = ""] of read(`../src/${file}`).matchAll(
-      /"((?:import|columns|row|balance|rule|inbox)\.\w+)"/g,
+      /"((?:import|columns|row|balance|rule|inbox|approval)\.\w+)"/g,
     ))
       assert.ok(key in catalog("en"), `${file}: ${key}`);
   }
