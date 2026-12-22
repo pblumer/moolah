@@ -22,6 +22,8 @@ var ErrRefused = errors.New("mcpserver: token refused")
 // Agent is the principal of a request.
 type Agent struct {
 	ID string
+	// Principal is what the authenticator knows of the agent, for the tools.
+	Principal any
 }
 
 // Authenticator finds the agent of a token and audits its calls. It gets only
@@ -59,9 +61,9 @@ type Version struct {
 	Version string `json:"version" jsonschema:"version of the program"`
 }
 
-// New returns the handler of /mcp. Without an authenticator every request is
-// refused.
-func New(agents Authenticator) http.Handler {
+// New returns the handler of /mcp with get_version and the tools that
+// register adds. Without an authenticator every request is refused.
+func New(agents Authenticator, register func(*mcp.Server)) http.Handler {
 	server := mcp.NewServer(&mcp.Implementation{Name: branding.Name, Version: buildinfo.Version}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: "get_version", Description: "The name and version of the program.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}},
@@ -71,6 +73,9 @@ func New(agents Authenticator) http.Handler {
 			}
 			return nil, Version{Program: branding.Name, Version: buildinfo.Version}, nil
 		})
+	if register != nil {
+		register(server)
+	}
 	tools := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: maxBody})
 

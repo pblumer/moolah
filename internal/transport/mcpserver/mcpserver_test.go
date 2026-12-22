@@ -52,7 +52,7 @@ func connect(t *testing.T, url string, header withHeader) (*mcp.ClientSession, e
 
 // TestVersion calls the tool with the client of the SDK.
 func TestVersion(t *testing.T) {
-	server := httptest.NewServer(New(agents{sha256.Sum256([]byte(token)): {ID: "agent-1"}}))
+	server := httptest.NewServer(New(agents{sha256.Sum256([]byte(token)): {ID: "agent-1"}}, nil))
 	defer server.Close()
 
 	var versions []string
@@ -86,8 +86,8 @@ func TestVersion(t *testing.T) {
 // TestRefused sends requests that must not reach a tool.
 func TestRefused(t *testing.T) {
 	for name, handler := range map[string]http.Handler{
-		"no agents": New(nil),
-		"agents":    New(agents{sha256.Sum256([]byte(token)): {ID: "agent-1"}}),
+		"no agents": New(nil, nil),
+		"agents":    New(agents{sha256.Sum256([]byte(token)): {ID: "agent-1"}}, nil),
 	} {
 		server := httptest.NewServer(handler)
 		for _, header := range []withHeader{{"Authorization", "", nil}, {"Authorization", "Bearer ", nil}, {"Authorization", "Bearer other", nil},
@@ -102,7 +102,7 @@ func TestRefused(t *testing.T) {
 		server.Close()
 	}
 
-	server := httptest.NewServer(New(agents{sha256.Sum256([]byte(token)): {ID: "agent-1"}}))
+	server := httptest.NewServer(New(agents{sha256.Sum256([]byte(token)): {ID: "agent-1"}}, nil))
 	defer server.Close()
 	call := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`
 	for name, c := range map[string]struct {
@@ -147,7 +147,7 @@ func TestRefused(t *testing.T) {
 // of the protocol gets the same tools, without a session, and only with a
 // token (ADR-0015).
 func TestOlderVersions(t *testing.T) {
-	server := httptest.NewServer(New(agents{sha256.Sum256([]byte(token)): {ID: "agent-1"}}))
+	server := httptest.NewServer(New(agents{sha256.Sum256([]byte(token)): {ID: "agent-1"}}, nil))
 	defer server.Close()
 
 	post := func(version, auth, body string) (*http.Response, map[string]any) {

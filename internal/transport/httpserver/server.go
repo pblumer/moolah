@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/branding"
 	"github.com/pblumer/moolah/internal/importer"
@@ -105,12 +107,14 @@ func Serve(ctx context.Context, ln net.Listener, config Config) error {
 func NewHandler(config Config, port int) (http.Handler, error) {
 	assets, hosts := config.Assets, localHosts(port)
 	mux := http.NewServeMux()
-	mux.Handle("/api/", newAPI(config.App, hosts))
+	rest := newAPI(config.App, hosts)
+	mux.Handle("/api/", rest)
 	var agents mcpserver.Authenticator
+	var tools func(*mcp.Server)
 	if config.App != nil {
-		agents = mcpAgents{config.App}
+		agents, tools = mcpAgents{config.App}, rest.tools
 	}
-	mux.Handle("/mcp", mcpserver.New(agents))
+	mux.Handle("/mcp", mcpserver.New(agents, tools))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

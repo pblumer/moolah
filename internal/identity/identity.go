@@ -74,6 +74,7 @@ type Store interface {
 	// CreatePerson fails with ErrNameTaken if the login name exists.
 	CreatePerson(ctx context.Context, by string, p Person, first space.Space) error
 	PersonByLogin(ctx context.Context, loginName string) (Person, error)
+	PersonByID(ctx context.Context, id string) (Person, error)
 	// CreateSession also removes the replaced and all expired sessions.
 	CreateSession(ctx context.Context, s Session, replaced TokenHash, idleSince time.Time) error
 	SessionByToken(ctx context.Context, t TokenHash) (Session, Person, error)
@@ -206,6 +207,11 @@ func (o Owner) prepare() (Person, space.Space, error) {
 		Locale: o.Settings.Locale, TimeZone: o.Settings.TimeZone,
 		Appearance: settings.Appearance{Theme: settings.Themes[0], Scheme: settings.Schemes[0]},
 	}, first, nil
+}
+
+// Person returns somebody by ID, for an agent that acts for them.
+func (s *Service) Person(ctx context.Context, id string) (Person, error) {
+	return s.store.PersonByID(ctx, id)
 }
 
 // Settings returns the choices of a person and the instance defaults.

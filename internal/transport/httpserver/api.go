@@ -240,7 +240,13 @@ func (a *api) caller(r *http.Request) (caller, error) {
 	}
 	token := sessionToken(r)
 	p, err := service.Authenticate(r.Context(), token)
-	return caller{p, token, service, a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(), a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents()}, err
+	return a.services(p, token), err
+}
+
+// services are those of the open instance, on behalf of a person.
+func (a *api) services(p identity.Person, token string) caller {
+	return caller{p, token, a.app.Identity(), a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(),
+		a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents()}
 }
 
 func sessionToken(r *http.Request) string {

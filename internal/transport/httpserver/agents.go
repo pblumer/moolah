@@ -26,7 +26,7 @@ func (m mcpAgents) Agent(ctx context.Context, hash [sha256.Size]byte) (mcpserver
 	if err != nil {
 		return mcpserver.Agent{}, err
 	}
-	return mcpserver.Agent{ID: a.ID}, nil
+	return mcpserver.Agent{ID: a.ID, Principal: a}, nil
 }
 
 func (m mcpAgents) Called(ctx context.Context, a mcpserver.Agent, spaceID, tool, outcome string) error {
