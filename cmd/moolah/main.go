@@ -29,6 +29,7 @@ Commands:
   passphrase  change the passphrase, or reset it with the recovery key
   password    set a new sign-in password for a person
   structure   describe how a statement file is built, without its content
+  mcp         connect an MCP client over stdio to a running instance, as an agent
   version     show the version
   licenses    show the licenses of this program and its components
 
@@ -39,6 +40,7 @@ var errUsage = errors.New("invalid usage")
 
 // app holds what commands need from their surroundings.
 type app struct {
+	stdin          io.Reader
 	stdout, stderr io.Writer
 	ask            prompter
 	visible        bool // stdout is a terminal, so secrets do not end in a log
@@ -49,7 +51,7 @@ func main() {
 	instance.RestrictFileModes()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	a := app{stdout: os.Stdout, stderr: os.Stderr, ask: newTerminal(os.Stdin, os.Stderr),
+	a := app{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, ask: newTerminal(os.Stdin, os.Stderr),
 		visible: term.IsTerminal(int(os.Stdout.Fd()))}
 	switch err := a.run(ctx, os.Args[1:]); {
 	case err == nil:
@@ -81,6 +83,8 @@ func (a app) run(ctx context.Context, args []string) error {
 		return a.password(ctx, args)
 	case "structure":
 		return a.structure(ctx, args)
+	case "mcp":
+		return a.mcp(ctx, args)
 	case "version":
 		a.printf("%s %s\n", branding.Name, buildinfo.String())
 		return nil
