@@ -17,8 +17,8 @@ import (
 )
 
 // TestImport goes through the whole process with the API only.
+// TestImport runs alone: it reads the log of the whole package.
 func TestImport(t *testing.T) {
-	t.Parallel()
 	h := newHousehold(t)
 	path := "/api/v1/spaces/" + h.shared
 	file, err := os.ReadFile("../../../testdata/statements/camt-08.xml")

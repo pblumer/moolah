@@ -277,6 +277,6 @@ Charts turn amounts into numbers only to place lines and bars. Texts beside them
 
 `make test` runs every package under the race detector, which makes tests several times slower; the job «Check and build» in CI has 15 minutes, the launch jobs 10. To stay within them:
 
-- Tests in `internal/storage/sqlite` and `internal/transport/httpserver` call `t.Parallel()`; each has its own database. A test that depends on the clock, such as `TestRateLimitResponse`, runs alone and says why.
+- Tests in `internal/storage/sqlite` and `internal/transport/httpserver` call `t.Parallel()`; each has its own database. A test that depends on the clock or on state of the whole package, such as `TestRateLimitResponse` or `TestImport`, which reads the log, runs alone and says why.
 - Under the race detector (`raceDetector` in `internal/storage/sqlite/race_test.go`), random tests take a quarter of their rounds (`rounds`), and tests that measure quality or volume skip (`withoutRace`). The launch jobs on Linux, macOS and Windows run all tests in full without the race detector.
 - Do not raise a time limit in CI to make a slow test pass; make the test faster or say in the PR why it cannot be.
