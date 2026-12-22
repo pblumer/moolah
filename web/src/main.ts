@@ -14,6 +14,7 @@ import "./unusual.ts";
 import "./forecast.ts";
 import { isLocale, type Locale, type Messages, negotiate } from "./i18n.ts";
 import "./imports.ts";
+import "./approvals.ts";
 import "./inbox.ts";
 import "./month.ts";
 import { mountains } from "./mountains.ts";
