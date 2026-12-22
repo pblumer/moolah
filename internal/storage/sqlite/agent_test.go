@@ -91,3 +91,35 @@ func TestAgentRecords(t *testing.T) {
 		t.Errorf("%d changes audited", n)
 	}
 }
+
+// TestCountReads checks that a page over the daily limit is refused whole and
+// that a new day starts at zero.
+func TestCountReads(t *testing.T) {
+	s, _, _ := newStore(t)
+	ctx := t.Context()
+	anna := newBook(t, s, "anna")
+	spaces := space.NewService(s)
+	a, _, err := agent.NewService(s, spaces, ledger.NewService(s, spaces)).Create(ctx, "anna",
+		agent.Input{Name: "Reader", Grants: []agent.GrantInput{{SpaceID: anna.scope.SpaceID(), Level: agent.Read}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		day       string
+		rows      int
+		refused   bool
+		afterward int
+	}{
+		{"2026-12-21", 60, false, 60}, {"2026-12-21", 41, true, 60}, {"2026-12-21", 40, false, 100},
+		{"2026-12-21", 1, true, 100}, {"2026-12-22", 100, false, 100}, {"2026-12-22", 101, true, 100},
+	} {
+		err := s.CountReads(ctx, a.ID, anna.scope.SpaceID(), c.day, c.rows, 100)
+		if errors.Is(err, agent.ErrReadLimit) != c.refused || (err != nil && !c.refused) {
+			t.Errorf("%+v: %v", c, err)
+		}
+		var rows, days int
+		if err := s.db.QueryRowContext(ctx, "SELECT sum(rows), count(*) FROM agent_read").Scan(&rows, &days); err != nil || rows != c.afterward || days != 1 {
+			t.Errorf("%+v: %d rows on %d days, %v", c, rows, days, err)
+		}
+	}
+}

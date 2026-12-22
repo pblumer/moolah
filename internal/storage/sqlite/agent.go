@@ -203,3 +203,21 @@ func (s *Store) TouchAgent(ctx context.Context, id string, at time.Time) error {
 func (s *Store) AuditAgent(ctx context.Context, agentID, spaceID, action, outcome string) error {
 	return s.record(ctx, event{agent: agentID, action: action, outcome: outcome, space: spaceID}, func(*sql.Tx) error { return nil })
 }
+
+func (s *Store) CountReads(ctx context.Context, agentID, spaceID, day string, rows, limit int) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM agent_read WHERE day < ?", day); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO agent_read (agent_id, space_id, day, rows) SELECT ?, ?, ?, ? WHERE ? <= ?
+		ON CONFLICT DO UPDATE SET rows = rows + excluded.rows WHERE rows + excluded.rows <= ?`,
+		agentID, spaceID, day, rows, rows, limit, limit)
+	if err := expectOne(res, err, agent.ErrReadLimit); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

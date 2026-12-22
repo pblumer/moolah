@@ -111,6 +111,12 @@ func (s *Store) PersonByLogin(ctx context.Context, loginName string) (p identity
 	return p, notFound(err)
 }
 
+func (s *Store) PersonByID(ctx context.Context, id string) (p identity.Person, err error) {
+	err = s.db.QueryRowContext(ctx, "SELECT id, login_name, password_hash, locale, time_zone, theme, scheme FROM person WHERE id = ?", id).
+		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &p.Appearance.Theme, &p.Appearance.Scheme)
+	return p, notFound(err)
+}
+
 func (s *Store) CreateSession(ctx context.Context, session identity.Session, replaced identity.TokenHash, idleSince time.Time) error {
 	return s.change(ctx, session.PersonID, "session.created", "success", func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM session WHERE token_hash = ? OR expires_at <= ? OR last_seen_at <= ?",

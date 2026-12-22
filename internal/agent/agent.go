@@ -31,6 +31,11 @@ const (
 	// MaxPerDay bounds the bookings a day a person can allow.
 	MaxPerDay     = 1000
 	maxNameLength = 64
+	// ReadPage is the most rows a read tool returns at once, ReadPerDay the most
+	// an agent reads in one space a day, so that a ledger cannot be copied
+	// quickly (ADR-0015).
+	ReadPage   = 100
+	ReadPerDay = 2000
 	// touchInterval avoids one write per call.
 	touchInterval = time.Minute
 )
@@ -44,6 +49,8 @@ var (
 	// ErrRefused says nothing about why, so that a caller learns nothing about
 	// tokens.
 	ErrRefused = errors.New("the token is unknown, expired or revoked")
+	// ErrReadLimit ends reading in a space until the next day (UTC).
+	ErrReadLimit = fmt.Errorf("the agent has read %d rows in this space today", ReadPerDay)
 )
 
 // Level is what an agent may do in one space.
@@ -123,6 +130,9 @@ type Store interface {
 	RevokeAgent(ctx context.Context, a Agent) error
 	AgentByToken(ctx context.Context, token TokenHash) (Agent, error)
 	TouchAgent(ctx context.Context, id string, at time.Time) error
+	// CountReads adds rows to what the agent read in the space on a day, or
+	// returns ErrReadLimit and adds nothing if that would exceed the limit.
+	CountReads(ctx context.Context, agentID, spaceID, day string, rows, limit int) error
 	// AuditAgent records a call or a refusal. The agent is "" if the token is
 	// unknown. Amounts and texts never go there.
 	AuditAgent(ctx context.Context, agentID, spaceID, action, outcome string) error
@@ -300,6 +310,15 @@ func (s *Service) Scope(ctx context.Context, a Agent, spaceID string, c space.Ca
 		return space.Scope{}, Grant{}, err
 	}
 	return scope, g, nil
+}
+
+// Read counts the rows a tool returns in a space. A page that would exceed
+// the daily limit is refused whole.
+func (s *Service) Read(ctx context.Context, a Agent, spaceID string, rows int) error {
+	if rows == 0 {
+		return nil
+	}
+	return s.store.CountReads(ctx, a.ID, spaceID, s.now().UTC().Format(time.DateOnly), rows, ReadPerDay)
 }
 
 // Called records a call of a tool with its outcome: "success", "denied" or
