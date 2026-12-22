@@ -1,0 +1,163 @@
+# M6 implementation plan
+
+Status: approved by the product owner on 2026-12-22, together with [ADR-0016](../adr/0016-remote-access.md) and [ADR-0017](../adr/0017-people-and-invitations.md). Scope is work package M6 of the [beta program](beta-program.md).
+
+## Outcome
+
+Two people use one instance, each from their own device. They share the household and keep the rest private. The program can be installed on a phone like an app, works with a keyboard and a screen reader, and makes its backups by itself. There are executables whose origin can be checked, for every system on which they were tried.
+
+## What exists already
+
+| Area | Exists | Missing |
+| --- | --- | --- |
+| People and roles | Four roles, checks in every use case, tests for each route and role | Joining, leaving, changing roles, own password; everybody can change the defaults of the instance |
+| Other devices | Pages for a width of 320 pixels | Any access from another device |
+| Reports | Each space by itself | A view over the own spaces |
+| Backups | Encrypted, verified, restored on another computer; automatic only before a migration | Regular ones; so far the program has to be stopped |
+| Audit | Every change is recorded | A page that shows it |
+| Statement files | Off by default, deleting one or all | Deleting after a time |
+| Accessibility | Labels, size of targets and contrast are tested | Keyboard, screen reader, checks against a standard |
+| Executables | Six built, three launched in CI | Checksums, proof of origin, list of components, release build, the other three systems |
+
+## Delivery order
+
+Eleven narrow PRs. Each leaves `main` usable.
+
+| PR | Content | Depends on |
+| --- | --- | --- |
+| M6.1 | Administrator, own password, sessions | ADR-0017 accepted |
+| M6.2 | Invitations and members | M6.1 |
+| M6.3 | View over several spaces | Plan approved |
+| M6.4 | Access from other devices | ADR-0016 accepted, M6.1 |
+| M6.5 | Installing on a phone | M6.4 |
+| M6.6 | Accessibility and languages | M6.2, M6.3 |
+| M6.7 | Regular backups and checks of the data | M6.1 |
+| M6.8 | Activity page and keeping statement files for a time | M6.2 |
+| M6.9 | Access rights on Windows, logs | Plan approved |
+| M6.10 | Release builds | Plan approved |
+| M6.11 | Trial with two people and gate evidence | All |
+
+### M6.1 - Administrator, own password, sessions
+
+- Migration: the administrator, blocked people, and the description of a session. In an existing instance the person who was created first becomes the administrator.
+- Settings: change the own password, list and end own sessions. For the administrator: defaults for new people, list of people, block, unblock, hand over.
+
+Acceptance: only the administrator changes the defaults, and has no access to a space of others (route test with this role as well); a blocked person and their agents are refused with the next request; a changed password ends all other sessions; the instance always has exactly one administrator who is not blocked.
+
+### M6.2 - Invitations and members
+
+- Invitations, joining and members as decided in ADR-0017; pages for the owner and for the person who opens a link.
+- The notice before joining who can see what.
+
+Acceptance: a link works once, also when opened twice at the same time; expired, withdrawn and invented links give the same answer; the right of the inviting person is checked again when somebody joins; an account without an invitation is impossible; the last owner can neither leave nor be demoted, also with two requests at the same time; a removed member, their agents and proposals reach nothing. The browser test invites a second person, who joins on a phone screen, records something, and does not find the private space of the first.
+
+### M6.3 - View over several spaces
+
+- A page for the signed-in person alone: net worth and the month over the spaces they choose, in one currency with the rates of each space. It names the spaces that are included and those that are not.
+- A movement between two included spaces cancels out; one to a space that is not included stays visible as such. Nothing is stored except the choice of spaces.
+- Only reading, only for people: agents and exports do not get it.
+
+Acceptance: the sums agree with a separately calculated fixture with a movement between spaces, two currencies and a missing rate; after losing access to a space its amounts are gone with the next request; no member of one space can see that another is included.
+
+### M6.4 - Access from other devices
+
+- First a short trial of `tailscale serve` and Caddy in front of the program; the result goes to ADR-0016.
+- The second listener with a public name, own cookie, certificate files, limits and refusals as decided there.
+- Instructions for both ways, and for starting the program with the computer on the three systems.
+
+Acceptance: tests with a certificate made for the test: no other name, no HTTP, no old TLS, no expired certificate, no key file that others can read; setup, passphrase, backup and `/mcp` are not reachable there; the cookie of one door is refused at the other; a renewed certificate is used without a restart; guessing at the remote door does not delay the local one. Without the options the program listens on 127.0.0.1 only, which the launch test checks on three systems.
+
+### M6.5 - Installing on a phone
+
+- Manifest and icons. A service worker that stores only the page "not reachable" and the program files, never an answer of the API.
+- The page says plainly that the device needs a connection to the instance.
+
+Acceptance: Chrome reports the page as installable over HTTPS; a test searches the stored files of the browser after a session and finds no financial data; after an update of the program the new files are used; without a connection the page explains it. Installing on an iPhone and an Android phone is tried by hand in M6.11.
+
+### M6.6 - Accessibility and languages
+
+- Target: WCAG 2.2 level AA. An automatic check of every page in every theme with axe-core, which is used only in tests; the license is reviewed like that of every component.
+- The browser test walks through the main tasks with the keyboard alone: sign in, record, import, budget, approve. Focus, messages and tables are announced.
+- Empty pages say what to do next. Amounts, dates and months in German and English with several currencies are compared with fixed expectations. Tablet width is tested in addition to phone and desktop.
+
+Acceptance: no finding of the automatic check without a written reason; the main tasks work without a mouse; a list of what was tried by hand with a screen reader, and what was not.
+
+### M6.7 - Regular backups and checks of the data
+
+- The administrator chooses a folder, how often and how many to keep. The running program makes the backup, verifies it and removes the oldest of its own beyond that number, never another file. A failed or overdue backup is shown to the administrator.
+- "Back up now" on the page, without stopping the program. Backups made before a migration get a limit, too.
+- `moolah check` examines the database, the balance of every entry and all references, and changes nothing.
+- `moolah compare` tells whether two data directories contain the same: accounts, entries, adopted budgets and audit. The gate needs this, and a person can check a restored backup with it.
+- An update with data of every earlier schema since M1, from stored synthetic data directories.
+
+Acceptance: a backup while others are booking is complete and consistent; a full disk, a missing folder and an ended program leave the last good backups untouched; restored elsewhere, `compare` finds no difference, and finds each one that a test makes.
+
+### M6.8 - Activity page and keeping statement files for a time
+
+- The owner of a space sees who did what in it, people and agents, in words and by pages, without the content of other spaces. Everybody sees their own sign-ins.
+- For kept statement files: until deleted, or for 3, 12 or 24 months after booking. Downloads are recorded.
+
+Acceptance: the route test covers the new page in every role; each kind of audit entry has a text in both languages, which a test checks; files are deleted on the day and not earlier; the page says that earlier backups still contain them.
+
+### M6.9 - Access rights on Windows, logs
+
+- The data directory, secret files and backups get access rights for the user only on Windows, and wider ones are refused like on the other systems.
+- A test runs the main tasks with marked texts, amounts, names and secrets, and searches the output of the program for them. A test fails for a new outgoing connection in the code, which so far was searched by hand.
+
+Acceptance: both on the three systems of CI; an existing data directory on Windows gets the rights with the next start.
+
+### M6.10 - Release builds
+
+- A workflow of its own, started by hand or by a tag, builds the six executables, `SHA256SUMS`, and a list of components (SBOM) in a common format, and has GitHub confirm the origin (artifact attestation). It creates a draft only. Publishing is always done by the product owner.
+- Built twice in different folders, the files have to be identical.
+- The launch test runs on all six targets in this workflow. In every PR it stays with three, because macOS runners are scarce.
+- Instructions for installing, checking the origin, updating, going back and removing, also for the warnings of macOS and Windows about unsigned programs.
+
+Acceptance: a trial run creates the draft with all files; each target was launched or is named as untested; a changed file fails the check that the instructions describe.
+
+### M6.11 - Trial with two people and gate evidence
+
+- An automatic run: two people with two browsers over HTTPS, one shared and two private spaces, every kind of report, search and export tried across the border; then a backup, a restore and a comparison.
+- By hand, with invented data and a list to follow: two real devices of the product owner, one of them a phone, including installing and one task with a screen reader.
+- Measured with 100,000 entries in each of three spaces: the view over several spaces within 1 second, the activity page within 300 ms, a backup without noticeable delay for others (a booking within 1 second).
+- Updated threat model and user texts.
+
+## Exit gate
+
+| Gate requirement | Planned evidence |
+| --- | --- |
+| Two people share only the intended space using two reachable devices | M6.2, M6.4, automatic run and trial by hand in M6.11 |
+| Unauthorized access to accounts, reports and exports denied | Route test with the new roles and doors, M6.11 |
+| Smoke tests of the single executable for each supported system | M6.10 |
+| Clean backup restored elsewhere, ledger and budget compared | M6.7, M6.11 |
+| Accessibility and locale tests, documented limits | M6.6 |
+
+## Not in M6
+
+- MCP from other computers, OAuth, language models on other computers.
+- Passkeys and a second factor.
+- Working without a connection, and synchronization (after beta).
+- Certificates made or fetched by the program.
+- Signing with paid certificates of Apple and Microsoft, packages for app stores or package managers, and updates by the program itself. The program does not ask any server for new versions.
+- A key for each space; deleting a person.
+- Statement layouts of further banks. These belong to M2 and wait for structure reports of real files.
+
+## Risks
+
+- **The network is a new boundary.** Until now a mistake was reachable only from the computer itself. Therefore a door of its own that offers less, off by default, and a review of all public routes in M6.4.
+- **Getting HTTPS is work.** If the instructions are too difficult, people give up or look for shortcuts. The trial by hand shows whether they are good enough.
+- **A wrong picture of privacy.** People can think that nobody can read their private space. The notice before joining says who can.
+- **Automatic backups on the same disk** protect against mistakes, not against losing the computer. The page says so when the folder is on the same disk as the data, where this can be recognized.
+- **Automatic checks find only a part** of the problems with accessibility. The rest needs people.
+
+## Decided on 2026-12-22
+
+| Decision | Result |
+| --- | --- |
+| ADR-0016: how other devices reach the program | A door of its own; HTTPS through a proxy on the same computer, or with certificate files; none made by the program |
+| ADR-0016: setup and passphrase from other devices | No, only on the computer itself |
+| ADR-0016: MCP from other computers | Not in M6 |
+| ADR-0017: how people join | Only by the link of an owner of a shared space, once and within 7 days |
+| ADR-0017: administrator | The person who set up the instance; no access to spaces of others |
+| Signing for macOS and Windows | Not in M6: checksums and confirmed origin instead; the instructions explain the warnings |
+| Standard for accessibility | WCAG 2.2 level AA |

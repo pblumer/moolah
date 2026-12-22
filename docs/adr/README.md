@@ -19,5 +19,7 @@ Records capture accepted design directions from the product discussion (accepted
 | [ADR-0013](0013-annual-budget.md) | Annual budget, revisions, proposal | Accepted |
 | [ADR-0014](0014-forecast-scenarios-goals.md) | Forecast, reserves, scenarios, saving goals | Accepted |
 | [ADR-0015](0015-agents-and-mcp.md) | Agents, MCP and approvals | Accepted |
+| [ADR-0016](0016-remote-access.md) | Access from other devices over HTTPS | Accepted |
+| [ADR-0017](0017-people-and-invitations.md) | People, invitations and the administrator | Accepted |
 
 Next proposed decisions (before relevant implementation): backup format, synchronized operation/conflict model (post-beta), dependency/license scans, locale and accessibility test approach. These are not implicitly approved by this document.
