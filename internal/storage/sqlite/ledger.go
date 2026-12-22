@@ -49,7 +49,23 @@ func (s *Store) once(ctx context.Context, scope space.Scope, op ledger.Operation
 			if err != nil {
 				return err
 			}
-			if err := countBooking(ctx, tx, scope, op); err != nil {
+			if op.Agent != "" {
+				if err := proposedOtherwise(ctx, tx, scope, op); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, "INSERT INTO agent_operation (space_id, operation_id, agent_id) VALUES (?, ?, ?)",
+					scope.SpaceID(), op.ID, op.Agent); err != nil {
+					return err
+				}
+			}
+			if op.Proposal != "" {
+				if scope.AgentID() != "" {
+					return ledger.Refusal{Reason: "level"} // only people approve
+				}
+				if err := approveProposal(ctx, tx, scope, op); err != nil {
+					return err
+				}
+			} else if err := countBooking(ctx, tx, scope, op); err != nil {
 				return err
 			}
 			return f(tx)

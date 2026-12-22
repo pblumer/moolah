@@ -16,8 +16,10 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/pblumer/moolah/internal/agent"
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/identity"
+	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/space"
 )
@@ -105,6 +107,9 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/rules/{rule}/deletion":                `{"version":1}`,
 	"GET /api/v1/spaces/{space}/inbox":                                 "",
 	"POST /api/v1/spaces/{space}/inbox":                                `{"operation":"{operation}","transactions":[{"transaction_id":"{unsorted}","version":"{unsorted}","category_id":"{category}"}]}`,
+	"GET /api/v1/spaces/{space}/proposals":                             "",
+	"POST /api/v1/spaces/{space}/proposals/{proposal}/approval":        `{"hash":"{hash}"}`,
+	"POST /api/v1/spaces/{space}/proposals/{proposal}/refusal":         `{"hash":"{hash}"}`,
 	"POST /api/v1/spaces/{space}/imports/{import}/suggestions":         `{"review":"{review}"}`,
 	"GET /api/v1/spaces/{space}/months/{month}":                        "",
 	"GET /api/v1/spaces/{space}/worth":                                 "",
@@ -293,6 +298,27 @@ func (h household) fill(t *testing.T, who, need string) func(string) string {
 		}
 		values = append(values, "{adopted}", adopted)
 	}
+	if needs("{proposal}") { // an agent proposes an expense
+		ctx := t.Context()
+		person, err := h.app.Identity().Authenticate(ctx, h.people["owner"].cookie.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bot, _, err := h.app.Agents().Create(ctx, person.ID, agent.Input{Name: "Proposer", Grants: []agent.GrantInput{{SpaceID: h.shared, Level: agent.Propose}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		scope, _, err := h.app.Agents().Scope(ctx, bot, h.shared, space.View)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := h.app.Ledger().Propose(ctx, scope, uuid.New().String(), ledger.ProposeRecord, ledger.Input{Kind: ledger.Spending, Date: "2026-01-02",
+			AccountID: values[1], Parts: []ledger.InputPart{{CategoryID: values[3], Amount: "12.50"}}}, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		values = append(values, "{proposal}", p.ID, "{hash}", p.Hash)
+	}
 	if needs("{duplicate}") { // the same expense twice, from the same account
 		twice := strings.NewReplacer(append([]string{"{account}", h.newAccount(t)}, values[2:]...)...).Replace(spending)
 		for range 2 {
@@ -441,7 +467,7 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 	for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
 		"{rate}": "rate_not_found", "{import}": "import_not_found", "{rule}": "rule_not_found", "{budget}": "budget_not_found", "{recurring}": "recurring_not_found",
 		"{transfer}": "transfer_not_found", "{scenario}": "scenario_not_found", "{goal}": "goal_not_found",
-		"{kept}": "kept_forecast_not_found"} {
+		"{kept}": "kept_forecast_not_found", "{proposal}": "proposal_not_found"} {
 		if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions") && pattern != "POST /api/v1/spaces/{space}/imports") {
 			continue
 		}

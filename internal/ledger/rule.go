@@ -466,12 +466,34 @@ func (s *Service) Categorize(ctx context.Context, scope space.Scope, operation s
 	if err != nil {
 		return err
 	}
+	change, err := s.categorizing(ctx, scope, choices)
+	if err != nil {
+		return err
+	}
+	if scope.AgentID() != "" {
+		entries, err := s.categorized(ctx, scope, choices, change)
+		if err != nil {
+			return err
+		}
+		if err := s.limit(ctx, scope, &op, entries...); err != nil {
+			return err
+		}
+	}
+	return s.store.Categorize(ctx, scope, op, choices, change)
+}
+
+// changeFunc makes the reversal and the new version of a transaction that gets
+// a category.
+type changeFunc = func(old Entry, categoryID string) (reversal, next Entry, err error)
+
+// categorizing checks the choices and returns how each transaction changes.
+func (s *Service) categorizing(ctx context.Context, scope space.Scope, choices []Categorized) (changeFunc, error) {
 	if len(choices) == 0 || len(choices) > maxCategorized {
-		return ErrTransaction
+		return nil, ErrTransaction
 	}
 	accounts, err := s.store.Accounts(ctx, scope)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	byID := map[string]Account{}
 	for _, a := range accounts {
@@ -481,14 +503,14 @@ func (s *Service) Categorize(ctx context.Context, scope space.Scope, operation s
 	for _, c := range choices {
 		a, ok := byID[c.CategoryID]
 		if !ok || a.Kind != Category {
-			return ErrAccount
+			return nil, ErrAccount
 		}
 		if a.Uncategorized || seen[c.TransactionID] {
-			return ErrTransaction
+			return nil, ErrTransaction
 		}
 		seen[c.TransactionID] = true
 	}
-	change := func(old Entry, categoryID string) (reversal, next Entry, err error) {
+	return func(old Entry, categoryID string) (reversal, next Entry, err error) {
 		next = Entry{Kind: old.Kind, TransactionID: old.TransactionID, Original: old.Original, Draft: Draft{Date: old.Date}}
 		if next.Kind != Spending && next.Kind != Earning {
 			return reversal, next, ErrTransaction
@@ -516,25 +538,24 @@ func (s *Service) Categorize(ctx context.Context, scope space.Scope, operation s
 			return reversal, next, ErrReversed // somebody chose one already
 		}
 		return s.stamp(scope, old.opposite()), s.stamp(scope, next), next.validate()
-	}
-	if scope.AgentID() != "" {
-		// The versions are fixed, so the entries are those the store will
-		// write; it refuses them if a version is no longer current.
-		var entries []Entry
-		for _, c := range choices {
-			old, err := s.version(ctx, scope, c.TransactionID, c.Version)
-			if err != nil {
-				return err
-			}
-			reversal, next, err := change(old, c.CategoryID)
-			if err != nil {
-				return err
-			}
-			entries = append(entries, reversal, next)
+	}, nil
+}
+
+// categorized returns the entries a categorization writes. The versions are
+// fixed, so they are those the store will write; it refuses them if a version
+// is no longer current.
+func (s *Service) categorized(ctx context.Context, scope space.Scope, choices []Categorized, change changeFunc) ([]Entry, error) {
+	var entries []Entry
+	for _, c := range choices {
+		old, err := s.version(ctx, scope, c.TransactionID, c.Version)
+		if err != nil {
+			return nil, err
 		}
-		if err := s.limit(ctx, scope, &op, entries...); err != nil {
-			return err
+		reversal, next, err := change(old, c.CategoryID)
+		if err != nil {
+			return nil, err
 		}
+		entries = append(entries, reversal, next)
 	}
-	return s.store.Categorize(ctx, scope, op, choices, change)
+	return entries, nil
 }

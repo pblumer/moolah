@@ -130,12 +130,18 @@ type Entry struct {
 // Operation identifies a command, so that repeating it has no further effect.
 type Operation struct {
 	ID string
+	// Kind names the command, such as transaction.record.
+	Kind string
 	// Hash covers everything the command does.
 	Hash [sha256.Size]byte
 	// Agent and PerDay are set for a booking by an agent: the store counts it
 	// in the same transaction and refuses it beyond PerDay a day.
 	Agent  string
 	PerDay int
+	// Proposal is set when a person approves a proposal of Agent: the store
+	// marks it approved in the same transaction, and the booking does not
+	// count for the day of the agent.
+	Proposal string
 }
 
 // NewOperation checks the ID. The input is everything the command does.
@@ -152,7 +158,7 @@ func NewOperation(scope space.Scope, id, kind string, input any) (Operation, err
 	if err != nil {
 		return Operation{}, err
 	}
-	return Operation{ID: id, Hash: sha256.Sum256(content)}, nil
+	return Operation{ID: id, Kind: kind, Hash: sha256.Sum256(content)}, nil
 }
 
 // ErrBeyondGrant is the error of a Refusal.
@@ -165,11 +171,18 @@ type Refusal struct{ Reason string }
 func (r Refusal) Error() string        { return ErrBeyondGrant.Error() + ": " + r.Reason }
 func (r Refusal) Is(target error) bool { return target == ErrBeyondGrant }
 
+// agentKinds are what agents may book or propose.
+var agentKinds = []EntryKind{Spending, Earning, Transfer, Refund, Exchange}
+
 // Limiter checks bookings by agents against their grants (ADR-0015). It
 // returns how many bookings the agent may make a day in the space, or a
 // Refusal.
 type Limiter interface {
 	Allow(ctx context.Context, scope space.Scope, entries []Entry) (perDay int, err error)
+	// Beyond returns the limits of the grant of an agent in the space of
+	// scope that entries exceed: account, category, amount or rate. It
+	// returns a Refusal if the agent may not even propose there.
+	Beyond(ctx context.Context, scope space.Scope, personID, agentID string, entries []Entry) ([]string, error)
 }
 
 // Receipt tells the caller of a command whether it was done before.
@@ -265,6 +278,18 @@ type Store interface {
 	// Categorize replaces the current versions by what change returns. It
 	// returns ErrReversed if one has another version than in the choice.
 	Categorize(ctx context.Context, scope space.Scope, op Operation, choices []Categorized, change func(old Entry, categoryID string) (reversal, next Entry, err error)) error
+	// Propose stores a proposal. If its operation was proposed or booked
+	// before with the same content, it returns that proposal and sets the
+	// receipt; with other content it returns ErrOperation.
+	Propose(ctx context.Context, scope space.Scope, p Proposal) (Proposal, error)
+	// Proposal returns ErrNoProposal for one of another space.
+	Proposal(ctx context.Context, scope space.Scope, id string) (Proposal, error)
+	Proposals(ctx context.Context, scope space.Scope) ([]Proposal, error)
+	// RefuseProposal returns ErrDecided unless it is open.
+	RefuseProposal(ctx context.Context, scope space.Scope, id string) error
+	// AgentOperation returns the proposal of an operation of the agent, or
+	// a Proposal in state Booked if the agent booked it itself.
+	AgentOperation(ctx context.Context, scope space.Scope, agentID, operation string) (Proposal, error)
 	// CreateImport keeps the file only if the space wants that.
 	CreateImport(ctx context.Context, scope space.Scope, op Operation, im Import, rows []StatementRow, file []byte) (id string, err error)
 	// Original returns ErrNoOriginal if the file is not kept.
@@ -322,7 +347,7 @@ func (s *Service) limit(ctx context.Context, scope space.Scope, op *Operation, e
 	for _, e := range entries {
 		// Opening balances, journal entries and movements to other spaces
 		// are for people.
-		if !slices.Contains([]EntryKind{Spending, Earning, Transfer, Refund, Exchange}, e.Kind) {
+		if !slices.Contains(agentKinds, e.Kind) {
 			return Refusal{"kind"}
 		}
 	}

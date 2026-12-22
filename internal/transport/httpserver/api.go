@@ -110,6 +110,9 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/rules/{rule}/deletion", space.Post, a.deleteRule)
 	a.space("GET /api/v1/spaces/{space}/inbox", space.View, a.getInbox)
 	a.space("POST /api/v1/spaces/{space}/inbox", space.Post, a.categorize)
+	a.space("GET /api/v1/spaces/{space}/proposals", space.Post, a.listProposals)
+	a.space("POST /api/v1/spaces/{space}/proposals/{proposal}/approval", space.Post, a.approveProposal)
+	a.space("POST /api/v1/spaces/{space}/proposals/{proposal}/refusal", space.Post, a.refuseProposal)
 	a.space("POST /api/v1/spaces/{space}/imports/{import}/suggestions", space.Prepare, a.acceptSuggestions)
 	a.space("GET /api/v1/spaces/{space}/months/{month}", space.View, a.getMonth)
 	a.space("GET /api/v1/spaces/{space}/worth", space.View, a.getWorth)
@@ -700,6 +703,12 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusConflict, "account_closed")
 	case errors.Is(err, ledger.ErrNotEmpty):
 		fail(w, http.StatusConflict, "account_not_empty")
+	case errors.Is(err, ledger.ErrNoProposal):
+		fail(w, http.StatusNotFound, "proposal_not_found")
+	case errors.Is(err, ledger.ErrDecided):
+		fail(w, http.StatusConflict, "proposal_decided")
+	case errors.Is(err, ledger.ErrProposal):
+		fail(w, http.StatusUnprocessableEntity, "proposal_invalid")
 	case errors.Is(err, ledger.ErrOperation):
 		fail(w, http.StatusConflict, "operation_invalid")
 	case errors.Is(err, space.ErrConflict), errors.Is(err, ledger.ErrConflict), errors.Is(err, ledger.ErrReversed):
