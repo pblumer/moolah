@@ -348,6 +348,7 @@ func (h household) newAccount(t *testing.T) string {
 // TestSpaceRoutes checks every route below a space for every role. A new
 // route fails here until it has a case.
 func TestSpaceRoutes(t *testing.T) {
+	t.Parallel()
 	routes := newAPI(newApp(t), localHosts(7420)).spaceRoutes
 	for pattern := range spaceCases {
 		if _, ok := routes[pattern]; !ok {
@@ -457,6 +458,7 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 // Routes outside of spaces have no automatic check, so each needs a review
 // that it returns nothing about other people.
 func TestReviewedRoutes(t *testing.T) {
+	t.Parallel()
 	want := []string{"GET /api/v1/settings", "PUT /api/v1/settings", "PUT /api/v1/appearance", "GET /api/v1/spaces", "POST /api/v1/spaces",
 		"GET /api/v1/agents", "POST /api/v1/agents", "PUT /api/v1/agents/{agent}", "POST /api/v1/agents/{agent}/renewal",
 		"POST /api/v1/agents/{agent}/revocation", "DELETE /api/v1/session", "DELETE /api/v1/sessions", "/api/"}
@@ -466,6 +468,7 @@ func TestReviewedRoutes(t *testing.T) {
 }
 
 func TestSpaces(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	names := func(who string) (out []string) {
 		r := httptest.NewRequest("GET", "/api/v1/spaces", nil)
@@ -521,6 +524,7 @@ func TestSpaces(t *testing.T) {
 
 // TestDescription keeps docs/api/openapi.json in step with the routes.
 func TestDescription(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("../../../docs/api/openapi.json")
 	if err != nil {
 		t.Fatal(err)

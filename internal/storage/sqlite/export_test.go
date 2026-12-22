@@ -251,6 +251,7 @@ func TestExportedTransactions(t *testing.T) {
 // TestExportBatches needs more entries than are read at once.
 func TestExportBatches(t *testing.T) {
 	t.Parallel()
+	withoutRace(t)
 	p := newPlanner(t)
 	giro, food := p.account(t, ledger.Asset, "CHF"), p.category(t, ledger.Expense, "Eating", "")
 	for i := range 1003 {

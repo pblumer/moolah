@@ -77,6 +77,9 @@ func TestMonthsInAnyOrder(t *testing.T) {
 	}
 	for name, order := range orders {
 		for _, early := range []bool{true, false} {
+			if raceDetector && !early {
+				continue
+			}
 			t.Run(fmt.Sprintf("%s, recognized early %v", name, early), func(t *testing.T) {
 				b := newBook(t, s, uuid.New().String())
 				accounts := map[byte]string{'b': b.account(t, ledger.Asset, "CHF"), 'c': b.account(t, ledger.Liability, "CHF")}
@@ -174,6 +177,7 @@ func TestMonthsInAnyOrder(t *testing.T) {
 
 // TestMerge turns an expense into a transfer and back.
 func TestMerge(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, card, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Liability, "CHF"), b.named(t, ledger.Expense, "Groceries")
@@ -275,6 +279,7 @@ func TestMerge(t *testing.T) {
 }
 
 func TestCounterparts(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, stranger := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank, card, euro, closed := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Liability, "CHF"), b.account(t, ledger.Asset, "EUR"), b.account(t, ledger.Asset, "CHF")
@@ -345,6 +350,7 @@ func TestCounterparts(t *testing.T) {
 }
 
 func TestReconcile(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, food := b.account(t, ledger.Asset, "CHF"), b.named(t, ledger.Expense, "Groceries")
@@ -435,6 +441,7 @@ func TestReconcile(t *testing.T) {
 
 // TestBecomesTransfer corrects the kind by hand.
 func TestBecomesTransfer(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, card, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Liability, "CHF"), b.named(t, ledger.Expense, "Groceries")
@@ -462,6 +469,7 @@ func TestBecomesTransfer(t *testing.T) {
 }
 
 func TestTransferTriggers(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, stranger := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank, card, euro := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Liability, "CHF"), b.account(t, ledger.Asset, "EUR")

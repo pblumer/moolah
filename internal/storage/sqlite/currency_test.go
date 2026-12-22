@@ -59,6 +59,7 @@ func earn(account, date, category, amount string) ledger.Input {
 
 // TestExchange uses the example of ADR-0010.
 func TestExchange(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	franc, euro := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "EUR")
@@ -125,6 +126,7 @@ func TestExchange(t *testing.T) {
 }
 
 func TestOriginalAmount(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	card, food := b.account(t, ledger.Liability, "CHF"), b.account(t, ledger.Expense, "")
@@ -156,6 +158,7 @@ func TestOriginalAmount(t *testing.T) {
 //	            after  9855 + 1297.80 at 1.00 = 11152.80
 //	difference  252.80 - (190.00 - 52.10) = 114.90
 func TestConvertedMonth(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	franc, euro := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "EUR")
@@ -247,6 +250,7 @@ func TestConvertedMonth(t *testing.T) {
 }
 
 func TestRates(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	b := h.shared
 	op := uuid.New().String()
@@ -393,7 +397,7 @@ func TestRandomCurrencies(t *testing.T) {
 	text := func(minor int64, currency string) string {
 		return big.NewRat(minor, units[currency]).FloatString(map[int64]int{100: 2, 1: 0}[units[currency]])
 	}
-	for range 250 {
+	for range rounds(250) {
 		date, currency, minor := day(), currencies[r.IntN(3)], 1+r.Int64N(1_000_000)
 		var h ledger.History
 		var added []flow
@@ -459,6 +463,7 @@ func TestRandomCurrencies(t *testing.T) {
 }
 
 func TestWorthHistory(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	franc, euro, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Asset, "EUR"), b.account(t, ledger.Expense, "")

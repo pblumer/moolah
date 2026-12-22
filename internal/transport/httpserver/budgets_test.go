@@ -10,6 +10,7 @@ import (
 
 // TestBudget plans a year with the API only.
 func TestBudget(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	owner, budgets := h.people["owner"], "/api/v1/spaces/"+h.shared+"/budgets"
 	category := func(name, kind, parent string) string {

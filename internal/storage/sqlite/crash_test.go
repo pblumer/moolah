@@ -26,6 +26,7 @@ DROP TABLE big;`
 
 // TestCrashChild is the process that gets killed by the tests below.
 func TestCrashChild(t *testing.T) {
+	t.Parallel()
 	mode := os.Getenv("CRASH_CHILD")
 	if mode == "" {
 		t.Skip("helper process")

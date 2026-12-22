@@ -59,6 +59,7 @@ func rowText(r forecast.Row) map[string][]string {
 // TestForecast compares the program with values that testdata/forecast.py
 // calculated.
 func TestForecast(t *testing.T) {
+	t.Parallel()
 	content, err := os.ReadFile("testdata/forecast.json")
 	if err != nil {
 		t.Fatal(err)

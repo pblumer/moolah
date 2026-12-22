@@ -61,6 +61,7 @@ func (h household) movement(t *testing.T, who, spaceID, kind string) string {
 // TestOneSideOfAMovement checks everything that an editor of the shared space
 // can read about a movement from the private space of somebody else.
 func TestOneSideOfAMovement(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	private, shared := "/api/v1/spaces/"+h.private, "/api/v1/spaces/"+h.shared
 	from := h.post(t, "owner", private+"/accounts", `{"operation":"{operation}","kind":"bank","currency":"CHF","name":"Secret account",

@@ -202,6 +202,7 @@ func TestComparison(t *testing.T) {
 }
 
 func TestComparisonMonths(t *testing.T) {
+	t.Parallel()
 	p := newPlanner(t)
 	bank, food := p.account(t, ledger.Asset, "CHF"), p.category(t, ledger.Expense, "Food at home", "")
 	r := p.save(t, p.start(t, "2026-04", ""), each(food, "100"))

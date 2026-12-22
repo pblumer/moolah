@@ -18,6 +18,7 @@ import (
 
 // TestImport goes through the whole process with the API only.
 func TestImport(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	path := "/api/v1/spaces/" + h.shared
 	file, err := os.ReadFile("../../../testdata/statements/camt-08.xml")
@@ -81,6 +82,7 @@ func TestImport(t *testing.T) {
 
 // TestImportTransfer connects the statements of two accounts.
 func TestImportTransfer(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	path := "/api/v1/spaces/" + h.shared
 	bank, card := h.newAccount(t), h.newAccount(t)
@@ -142,6 +144,7 @@ func TestImportTransfer(t *testing.T) {
 }
 
 func TestRefusedUploads(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	owner, path, account := h.people["owner"], "/api/v1/spaces/"+h.shared+"/imports", h.newAccount(t)
 	upload := func(content []byte, change ...func(*http.Request)) (int, map[string]any) {
@@ -203,6 +206,7 @@ func TestRefusedUploads(t *testing.T) {
 
 // TestOriginal checks that a browser can only download the file.
 func TestOriginal(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	content := "Date;Text;Amount\n2026-01-02;<script>alert(1)</script>;-5.50\n"
 	body := strings.NewReplacer("{account}", h.newAccount(t), "{operation}", uuid.New().String(),
@@ -237,6 +241,7 @@ func TestOriginal(t *testing.T) {
 
 // TestImportPDF reads the file in another process.
 func TestImportPDF(t *testing.T) {
+	t.Parallel()
 	h := newHousehold(t)
 	account := h.newAccount(t)
 	imports := "/api/v1/spaces/" + h.shared + "/imports"

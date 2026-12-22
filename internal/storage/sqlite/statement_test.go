@@ -111,6 +111,7 @@ func statement(t testing.TB, name string) []byte {
 
 // TestImportFixture books a bank statement and compares with its balances.
 func TestImportFixture(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank := b.account(t, ledger.Asset, "CHF")
@@ -176,6 +177,7 @@ func TestImportFixture(t *testing.T) {
 }
 
 func TestDuplicates(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	coffee, lunch := payment{"2026-03-02", "-4.50", "Coffee", "R1"}, payment{"2026-03-02", "-18.00", "Lunch", "R2"}
@@ -230,6 +232,7 @@ func TestDuplicates(t *testing.T) {
 
 // TestUnconfirmed connects rows with transactions that were entered by hand.
 func TestUnconfirmed(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, card, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Liability, "CHF"), b.named(t, ledger.Expense, "Groceries")
@@ -295,6 +298,7 @@ func TestUnconfirmed(t *testing.T) {
 }
 
 func TestChoices(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, other := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank, food, salary := b.account(t, ledger.Asset, "CHF"), b.named(t, ledger.Expense, "Groceries"), b.named(t, ledger.Income, "Salary")
@@ -377,6 +381,7 @@ func TestChoices(t *testing.T) {
 }
 
 func TestRefusedImports(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b, other := newBook(t, s, "anna"), newBook(t, s, "bea")
 	bank := b.account(t, ledger.Asset, "CHF")
@@ -490,6 +495,7 @@ func TestRefusedImports(t *testing.T) {
 }
 
 func TestUndo(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, food := b.account(t, ledger.Asset, "CHF"), b.named(t, ledger.Expense, "Groceries")
@@ -569,6 +575,7 @@ func TestUndo(t *testing.T) {
 }
 
 func TestSimultaneousImports(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank := b.account(t, ledger.Asset, "CHF")
@@ -633,7 +640,7 @@ func TestRandomOverlaps(t *testing.T) {
 	s, _, _ := newStore(t)
 	// In one space, the opposite amounts would look like transfers.
 	r := rand.New(rand.NewPCG(11, 12))
-	for round := range 24 {
+	for round := range rounds(24) {
 		unique := round%2 == 0
 		var all [][]payment // by day
 		n := 0
@@ -758,6 +765,7 @@ func importUntilKilled(t *testing.T, b book) {
 
 // TestImportTriggers goes around the application.
 func TestImportTriggers(t *testing.T) {
+	t.Parallel()
 	s, _, _ := newStore(t)
 	b := newBook(t, s, "anna")
 	bank, food := b.account(t, ledger.Asset, "CHF"), b.named(t, ledger.Expense, "Groceries")
@@ -809,6 +817,7 @@ func TestImportTriggers(t *testing.T) {
 
 // TestImportMigration checks that the rebuilt table keeps its content.
 func TestImportMigration(t *testing.T) {
+	t.Parallel()
 	path, key := filepath.Join(t.TempDir(), "old.db"), vault.NewDatabaseKey()
 	f, err := os.Create(path)
 	if err != nil {

@@ -136,6 +136,7 @@ func owner(token string) string {
 const signIn = `{"login_name":"anna","password":"` + password + `"}`
 
 func TestSignInFlow(t *testing.T) {
+	t.Parallel()
 	c, token, _ := newInstance(t)
 	expect := func(state string) {
 		t.Helper()
@@ -175,6 +176,7 @@ func TestSignInFlow(t *testing.T) {
 }
 
 func TestRoutesAreDeniedByDefault(t *testing.T) {
+	t.Parallel()
 	a := newAPI(newApp(t), localHosts(7420))
 	// Extend this list only deliberately.
 	want := []string{"GET /api/v1/session", "POST /api/v1/session", "GET /api/v1/currencies",
@@ -201,6 +203,7 @@ func TestRoutesAreDeniedByDefault(t *testing.T) {
 }
 
 func TestForeignOrigin(t *testing.T) {
+	t.Parallel()
 	c, token, _ := newInstance(t)
 	for _, value := range []string{"", "null", "http://attacker.example", "http://127.0.0.1:8080", "https://127.0.0.1:7420", origin + ".attacker.example"} {
 		status, body, _ := c.do("POST", "/api/v1/owner", owner(token), func(r *http.Request) {
@@ -219,6 +222,7 @@ func TestForeignOrigin(t *testing.T) {
 }
 
 func TestInvalidRequests(t *testing.T) {
+	t.Parallel()
 	c, _, _ := newInstance(t)
 	for name, body := range map[string]string{
 		"empty": "", "not JSON": "login=anna", "unknown field": `{"login_name":"a","password":"b","admin":true}`,
@@ -234,6 +238,8 @@ func TestInvalidRequests(t *testing.T) {
 	}
 }
 
+// TestRateLimitResponse runs alone: under load, the attempts would take longer
+// than the window they are counted in.
 func TestRateLimitResponse(t *testing.T) {
 	c, _, _ := newInstance(t)
 	for range 5 {
@@ -248,6 +254,7 @@ func TestRateLimitResponse(t *testing.T) {
 }
 
 func TestWizard(t *testing.T) {
+	t.Parallel()
 	c, token, _ := newBrowser(t)
 	expect := func(wantStatus int, wantCode any, method, path, body string) map[string]any {
 		t.Helper()
@@ -310,6 +317,7 @@ func TestWizard(t *testing.T) {
 }
 
 func TestUnlock(t *testing.T) {
+	t.Parallel()
 	dir, err := instance.Acquire(filepath.Join(t.TempDir(), "data"))
 	if err != nil {
 		t.Fatal(err)
@@ -351,6 +359,7 @@ func TestUnlock(t *testing.T) {
 }
 
 func TestSetupGuessesAreLimited(t *testing.T) {
+	t.Parallel()
 	c, _, _ := newBrowser(t)
 	guess := `{"setup_token":"guess","passphrase":"` + passphrase + `"}`
 	for range 5 {
@@ -364,6 +373,7 @@ func TestSetupGuessesAreLimited(t *testing.T) {
 }
 
 func TestUnlockAttemptsAreLimited(t *testing.T) {
+	t.Parallel()
 	_, _, a := newInstance(t)
 	_ = a.Close() // locked again
 	h, err := NewHandler(Config{Assets: testAssets, App: a}, 7420)
@@ -382,6 +392,7 @@ func TestUnlockAttemptsAreLimited(t *testing.T) {
 }
 
 func TestInternalErrorsStayInternal(t *testing.T) {
+	t.Parallel()
 	a := newAPI(newApp(t), localHosts(7420))
 	w := httptest.NewRecorder()
 	a.fail(w, errors.New("secret detail"))

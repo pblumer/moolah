@@ -187,7 +187,7 @@ To change the expected values, edit `testdata/proposal.py` and run it in its fol
 
 ## Accuracy of forecasts
 
-`TestAccuracy` in `internal/storage/sqlite/accuracy_test.go` lets invented households live through a year and compares kept forecasts with it; `make accuracy` prints the table. Under the race detector, as in `make test`, each household lives through its year twice instead of eight times, so that the package stays within the time limit of `go test`. Each household has a `limit` for the miss of its expenses. If a change makes forecasts worse, do not raise the limit without saying why in the PR; if it makes them better, lower it and update the table in the M4 plan.
+`TestAccuracy` in `internal/storage/sqlite/accuracy_test.go` lets invented households live through a year and compares kept forecasts with it; `make accuracy` prints the table. Under the race detector, as in `make test`, each household lives through its year once instead of eight times. Each household has a `limit` for the miss of its expenses. If a change makes forecasts worse, do not raise the limit without saying why in the PR; if it makes them better, lower it and update the table in the M4 plan.
 
 ## Export
 
@@ -272,3 +272,11 @@ Charts turn amounts into numbers only to place lines and bars. Texts beside them
 - The search covers the current space, only current versions, and takes a limit for the amount in any currency without converting. The page keeps the filters out of its address, because browsers store that in their history.
 - Each posting repeats the day of its entry, so that one index is enough for a balance. A trigger compares the two.
 - SQLite does not know how the values are spread. Where it chose badly, a `+` before a column rules out its index and `CROSS JOIN` fixes the order of the tables. Run `make measure` after changing such a query.
+
+## Test speed
+
+`make test` runs every package under the race detector, which makes tests several times slower; the job «Check and build» in CI has 15 minutes, the launch jobs 10. To stay within them:
+
+- Tests in `internal/storage/sqlite` and `internal/transport/httpserver` call `t.Parallel()`; each has its own database. A test that depends on the clock, such as `TestRateLimitResponse`, runs alone and says why.
+- Under the race detector (`raceDetector` in `internal/storage/sqlite/race_test.go`), random tests take a quarter of their rounds (`rounds`), and tests that measure quality or volume skip (`withoutRace`). The launch jobs on Linux, macOS and Windows run all tests in full without the race detector.
+- Do not raise a time limit in CI to make a slow test pass; make the test faster or say in the PR why it cannot be.

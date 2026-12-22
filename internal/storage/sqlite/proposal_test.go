@@ -19,6 +19,7 @@ import (
 // TestProposals compares the program with values that testdata/proposal.py
 // calculated.
 func TestProposals(t *testing.T) {
+	t.Parallel()
 	content, err := os.ReadFile("testdata/proposal.json")
 	if err != nil {
 		t.Fatal(err)

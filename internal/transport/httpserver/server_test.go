@@ -37,6 +37,7 @@ func request(t *testing.T, method, host, target string, header ...string) *http.
 }
 
 func TestRoutes(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		method, target string
 		status         int
@@ -69,6 +70,7 @@ func TestRoutes(t *testing.T) {
 // TestAgentsWithoutTokens checks that /mcp refuses everything without an open
 // instance, and that the host check comes first.
 func TestAgentsWithoutTokens(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		host   string
 		header []string
@@ -85,6 +87,7 @@ func TestAgentsWithoutTokens(t *testing.T) {
 }
 
 func TestIndexContainsProductName(t *testing.T) {
+	t.Parallel()
 	body, _ := io.ReadAll(request(t, "GET", "localhost:7420", "/").Body)
 	if strings.Contains(string(body), "{{") || !strings.Contains(string(body), "<title>") {
 		t.Fatalf("template was not rendered: %s", body)
@@ -92,6 +95,7 @@ func TestIndexContainsProductName(t *testing.T) {
 }
 
 func TestHostValidation(t *testing.T) {
+	t.Parallel()
 	for host, want := range map[string]int{
 		"127.0.0.1:7420":             200,
 		"localhost:7420":             200,
@@ -109,6 +113,7 @@ func TestHostValidation(t *testing.T) {
 }
 
 func TestSecurityHeadersOnEveryResponse(t *testing.T) {
+	t.Parallel()
 	for _, res := range []*http.Response{
 		request(t, "GET", "localhost:7420", "/"),
 		request(t, "GET", "localhost:7420", "/missing"),
@@ -128,6 +133,7 @@ func TestSecurityHeadersOnEveryResponse(t *testing.T) {
 }
 
 func TestAssetRevalidation(t *testing.T) {
+	t.Parallel()
 	etag := request(t, "GET", "localhost:7420", "/js/main.js").Header.Get("ETag")
 	if etag == "" {
 		t.Fatal("no ETag")
@@ -138,12 +144,14 @@ func TestAssetRevalidation(t *testing.T) {
 }
 
 func TestMissingFrontendIsAnError(t *testing.T) {
+	t.Parallel()
 	if _, err := NewHandler(Config{Assets: fstest.MapFS{".gitkeep": {}}}, 7420); err == nil {
 		t.Fatal("expected an error for a build without frontend")
 	}
 }
 
 func TestListenRejectsInvalidPort(t *testing.T) {
+	t.Parallel()
 	for _, port := range []int{-1, 65536} {
 		if ln, err := Listen(port); err == nil {
 			_ = ln.Close()
@@ -153,6 +161,7 @@ func TestListenRejectsInvalidPort(t *testing.T) {
 }
 
 func TestServeRefusesNonLoopback(t *testing.T) {
+	t.Parallel()
 	ln, err := net.Listen("tcp4", "0.0.0.0:0")
 	if err != nil {
 		t.Skip(err)
@@ -163,6 +172,7 @@ func TestServeRefusesNonLoopback(t *testing.T) {
 }
 
 func TestServeStopsWithContext(t *testing.T) {
+	t.Parallel()
 	ln, err := Listen(0)
 	if err != nil {
 		t.Fatal(err)
