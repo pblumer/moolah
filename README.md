@@ -26,6 +26,7 @@ Moolah is a planned open-source, local-first personal finance application for in
 - [Domain model](docs/architecture/domain-model.md)
 - [Bank statement import](docs/architecture/statement-import.md)
 - [Security, privacy and MCP](docs/architecture/security-privacy-mcp.md)
+- [Connecting an agent](docs/agents.md)
 - [Threat model](docs/architecture/threat-model.md)
 - [Architecture decision records](docs/adr/README.md)
 - [Beta delivery program](docs/planning/beta-program.md)
