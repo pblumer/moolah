@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 	"uuid"
 
+	"github.com/pblumer/moolah/internal/localmodel"
 	"github.com/pblumer/moolah/internal/money"
 )
 
@@ -23,6 +24,7 @@ var (
 	ErrInvalid   = errors.New("the space needs a name, kind, currency and first month")
 	ErrConflict  = errors.New("the space was changed meanwhile")
 	ErrMember    = errors.New("not possible for this space, person or role")
+	ErrModel     = errors.New("a language model needs an address such as http://127.0.0.1:11434 and a name")
 )
 
 // Kind says whether a space can have several members.
@@ -109,6 +111,10 @@ type Details struct {
 	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
 	// KeepOriginals says whether the files of new imports are stored.
 	KeepOriginals bool `json:"keep_originals"`
+	// ModelAddress and ModelName name a language model on this computer
+	// that may suggest categories; both are empty when it is off.
+	ModelAddress string `json:"model_address"`
+	ModelName    string `json:"model_name"`
 }
 
 func (d Details) normalize() (Details, error) {
@@ -118,6 +124,14 @@ func (d Details) normalize() (Details, error) {
 		strings.ContainsFunc(d.Name, func(r rune) bool { return !unicode.IsPrint(r) }) ||
 		!money.Supported(d.Currency) || d.FiscalYearStartMonth < 1 || d.FiscalYearStartMonth > 12 {
 		return Details{}, ErrInvalid
+	}
+	d.ModelAddress, d.ModelName = strings.TrimSpace(d.ModelAddress), strings.TrimSpace(d.ModelName)
+	if d.ModelAddress != "" || d.ModelName != "" {
+		address, err := localmodel.Address(d.ModelAddress)
+		if err != nil || localmodel.CheckName(d.ModelName) != nil {
+			return Details{}, ErrModel
+		}
+		d.ModelAddress = address
 	}
 	return d, nil
 }

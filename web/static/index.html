@@ -1183,6 +1183,18 @@
           <p><span id="space-kind"></span>. <span id="space-role"></span></p>
           <form id="edit-space">
             <div class="space-fields"></div>
+            <fieldset id="space-model">
+              <legend data-i18n="model.title">Category suggestions from a language model</legend>
+              <p class="hint" data-i18n="model.hint">Off unless you name a model that runs on this computer, such as one in Ollama. When someone asks for a suggestion under «Without a category», the model gets the date, amount, currency, counterparty and text of that transaction and the names of your categories of its kind, nothing else. It only suggests; nothing counts until a person saves it.</p>
+              <label>
+                <span data-i18n="field.model_address">Address of the model</span>
+                <input name="model_address" maxlength="64" inputmode="url" autocomplete="off" placeholder="http://127.0.0.1:11434" />
+              </label>
+              <label>
+                <span data-i18n="field.model_name">Name of the model</span>
+                <input name="model_name" maxlength="128" autocomplete="off" placeholder="llama3.2" />
+              </label>
+            </fieldset>
             <button type="submit" data-i18n="action.save">Save</button>
           </form>
           <section id="stored-files" class="fields" hidden>

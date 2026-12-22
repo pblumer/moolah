@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, type TestContext, test } from "node:test";
@@ -58,6 +60,64 @@ async function arrive(page: Page, view: string): Promise<void> {
     return found;
   })()`);
   assert.deepEqual(problems, [], view);
+}
+
+/** Names a fake model in the space settings, asks it in the inbox, and
+ * switches it off again. The answer only preselects a category. */
+async function askModel(page: Page, row: string): Promise<void> {
+  const asked: string[] = [];
+  const model = createServer((req, res) => {
+    let body = "";
+    req.on("data", (chunk) => {
+      body += chunk;
+    });
+    req.on("end", () => {
+      asked.push(body);
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: "1" } }] }));
+    });
+  });
+  await new Promise<void>((done) => model.listen(0, "127.0.0.1", done));
+  const address = `http://127.0.0.1:${(model.address() as AddressInfo).port}`;
+  try {
+    const settings = async (fields: Record<string, string>) => {
+      await openFromMenu(page, "space");
+      await fill(page, "#edit-space", fields);
+      await page.waitFor(`!document.querySelector("#saved").matches(":empty")`);
+      await page.idle();
+    };
+    // Only this computer.
+    await openFromMenu(page, "space");
+    await fill(page, "#edit-space", { model_address: "http://192.168.1.2:11434", model_name: "llama3.2" });
+    await page.waitFor(hasError);
+    await page.idle();
+    await settings({ model_address: address, model_name: "llama3.2" });
+    await openFromMenu(page, "inbox");
+    const ask = `[...${row}.querySelectorAll("button")].find((b) => b.dataset.i18n === "inbox.ask_model")`;
+    await page.waitFor(ask);
+    await arrive(page, "signed_in");
+    await page.evaluate(`${ask}.click()`);
+    await page.waitFor(`${row}.querySelector("[role=status]").innerText`);
+    await arrive(page, "signed_in");
+    assert.equal(asked.length, 1);
+    const request = JSON.parse(asked[0] ?? "{}") as { model: string; messages: { content: string }[] };
+    assert.equal(request.model, "llama3.2");
+    const first = /\n1\. ([^\n]+)\n/.exec(request.messages[1]?.content ?? "")?.[1] ?? "";
+    const chosen = await page.evaluate<string>(`(() => {
+      const select = ${row}.querySelector("[name=category]");
+      return select.selectedOptions[0].text;
+    })()`);
+    assert.ok(first, request.messages[1]?.content);
+    assert.equal(chosen.replace(/\s*›\s*/g, " / ").trim(), first);
+    assert.equal(await page.evaluate(`document.querySelector("#save-inbox").disabled`), false);
+    await settings({ model_address: "", model_name: "" });
+    await openFromMenu(page, "inbox");
+    await page.waitFor(row);
+    await page.idle();
+    assert.equal(await page.evaluate(`${ask} === undefined`), true);
+  } finally {
+    model.close();
+  }
 }
 
 /** Follows a link of the page and checks the result. */
@@ -1172,6 +1232,9 @@ async function sortPayments(page: Page, folder: string): Promise<void> {
   await openFromMenu(page, "inbox");
   await page.waitFor(`${count("#inbox > li", before - 1)} && ${entry("#inbox", "Bakery")}`);
   await page.idle();
+
+  // A model on this computer suggests; only a person saves.
+  await askModel(page, entry("#inbox", "Bookshop"));
 
   await openPage(page, "rules");
   await page.waitFor(count("#rules > li", 1));

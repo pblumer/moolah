@@ -74,7 +74,8 @@ export async function openInSpace(id: string, path: string): Promise<void> {
 
 function fillForm(form: HTMLFormElement, details: SpaceDetails): void {
   for (const [name, content] of Object.entries(details)) {
-    const field = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+    const field = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null;
+    if (!field) continue; // the model is chosen after creating a space
     if (typeof content === "boolean") (field as HTMLInputElement).checked = content;
     else field.value = String(content);
   }
@@ -86,6 +87,8 @@ function readForm(form: HTMLFormElement): SpaceDetails {
     currency: value(form, "currency"),
     fiscal_year_start_month: Number(value(form, "fiscal_year_start_month")),
     keep_originals: (form.elements.namedItem("keep_originals") as HTMLInputElement).checked,
+    model_address: value(form, "model_address").trim(),
+    model_name: value(form, "model_name").trim(),
   };
 }
 
@@ -104,8 +107,15 @@ function fillPages(): void {
   find<HTMLElement>("#overview-title").textContent = space.name;
   find<HTMLElement>("#space-kind").dataset["i18n"] = `kind.${space.kind}`;
   find<HTMLElement>("#space-role").dataset["i18n"] = `role.${space.role}`;
-  const { name, currency, fiscal_year_start_month, keep_originals } = space;
-  fillForm(editForm, { name, currency, fiscal_year_start_month, keep_originals });
+  const {
+    name,
+    currency,
+    fiscal_year_start_month,
+    keep_originals,
+    model_address = "",
+    model_name = "",
+  } = space;
+  fillForm(editForm, { name, currency, fiscal_year_start_month, keep_originals, model_address, model_name });
   find<HTMLElement>("#to-export").hidden = !mayPost(space);
   find<HTMLElement>("#stored-files").hidden = space.role !== "owner";
   askDeletion(false);

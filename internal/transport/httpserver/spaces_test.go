@@ -107,6 +107,7 @@ var spaceCases = map[string]string{
 	"POST /api/v1/spaces/{space}/rules/{rule}/deletion":                `{"version":1}`,
 	"GET /api/v1/spaces/{space}/inbox":                                 "",
 	"POST /api/v1/spaces/{space}/inbox":                                `{"operation":"{operation}","transactions":[{"transaction_id":"{unsorted}","version":"{unsorted}","category_id":"{category}"}]}`,
+	"POST /api/v1/spaces/{space}/inbox/{transaction}/model":            "",
 	"GET /api/v1/spaces/{space}/proposals":                             "",
 	"POST /api/v1/spaces/{space}/proposals/{proposal}/approval":        `{"hash":"{hash}"}`,
 	"POST /api/v1/spaces/{space}/proposals/{proposal}/refusal":         `{"hash":"{hash}"}`,
@@ -416,10 +417,12 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 	switch path[strings.LastIndex(path, "/"):] {
 	case "/candidates", "/link", "/unlinking":
 		path = strings.Replace(path, "{transaction}", "{movement}", 1)
+	case "/model": // only for a transaction in the inbox
+		path = strings.Replace(path, "{transaction}", "{unsorted}", 1)
 	}
 	request := func(who, id string) (int, map[string]any) {
 		need := path + body
-		if strings.Contains(body, "{unsorted}") {
+		if strings.Contains(path+body, "{unsorted}") {
 			need += "{import}"
 		}
 		fill := h.fill(t, who, need)
@@ -427,7 +430,7 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 			h.post(t, "owner", "/api/v1/spaces/"+h.shared+"/imports/"+fill("{import}")+"/booking", fill(`{"operation":"{operation}","review":"{review}"}`))
 			fill = strings.NewReplacer("{import}", fill("{import}"), "{operation}", uuid.New().String()).Replace
 		}
-		if strings.Contains(body, "{unsorted}") {
+		if strings.Contains(path+body, "{unsorted}") {
 			at := "/api/v1/spaces/" + h.shared + "/imports/" + fill("{import}")
 			h.post(t, "owner", at+"/booking", fill(`{"operation":"{operation}","review":"{review}"}`))
 			_, page, _ := h.people["owner"].do("GET", at+"/rows", "")

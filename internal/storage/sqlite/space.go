@@ -18,11 +18,11 @@ func (s *Store) Role(ctx context.Context, personID, spaceID string) (role space.
 	return role, noSpace(err)
 }
 
-const selectSpace = `SELECT s.id, s.kind, s.name, s.currency, s.fiscal_year_start_month, s.keep_originals, s.version, m.role
-	FROM membership m JOIN space s ON s.id = m.space_id WHERE m.person_id = ?`
+const selectSpace = `SELECT s.id, s.kind, s.name, s.currency, s.fiscal_year_start_month, s.keep_originals, coalesce(sm.address, ''), coalesce(sm.name, ''), s.version, m.role
+	FROM membership m JOIN space s ON s.id = m.space_id LEFT JOIN space_model sm ON sm.space_id = s.id WHERE m.person_id = ?`
 
 func scanSpace(scan func(...any) error) (out space.Space, err error) {
-	err = scan(&out.ID, &out.Kind, &out.Name, &out.Currency, &out.FiscalYearStartMonth, &out.KeepOriginals, &out.Version, &out.Role)
+	err = scan(&out.ID, &out.Kind, &out.Name, &out.Currency, &out.FiscalYearStartMonth, &out.KeepOriginals, &out.ModelAddress, &out.ModelName, &out.Version, &out.Role)
 	return out, err
 }
 
@@ -61,6 +61,9 @@ func insertSpace(ctx context.Context, tx *sql.Tx, personID string, created space
 		created.FiscalYearStartMonth, created.KeepOriginals, created.Version, at); err != nil {
 		return err
 	}
+	if err := setModel(ctx, tx, created.ID, created.Details); err != nil {
+		return err
+	}
 	_, err := tx.ExecContext(ctx, "INSERT INTO membership (space_id, person_id, role, created_at) VALUES (?, ?, ?, ?)",
 		created.ID, personID, space.Owner, at)
 	if err != nil {
@@ -83,7 +86,13 @@ func (s *Store) UpdateSpace(ctx context.Context, scope space.Scope, version int6
 	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "space.changed", space: scope.SpaceID()}, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE space SET name = ?, currency = ?, fiscal_year_start_month = ?, keep_originals = ?, version = version + 1
 			WHERE id = ? AND version = ?`, d.Name, d.Currency, d.FiscalYearStartMonth, d.KeepOriginals, scope.SpaceID(), version)
-		return expectOne(res, err, space.ErrConflict)
+		if err := expectOne(res, err, space.ErrConflict); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM space_model WHERE space_id = ?", scope.SpaceID()); err != nil {
+			return err
+		}
+		return setModel(ctx, tx, scope.SpaceID(), d)
 	})
 }
 
@@ -122,5 +131,19 @@ func noSpace(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return space.ErrNotFound
 	}
+	return err
+}
+
+func (s *Store) AuditModel(ctx context.Context, scope space.Scope, transactionID, outcome string) error {
+	return s.record(ctx, event{person: scope.PersonID(), action: "model.asked", outcome: outcome, space: scope.SpaceID(), subject: transactionID},
+		func(*sql.Tx) error { return nil })
+}
+
+// setModel stores the language model of a space, if it has one.
+func setModel(ctx context.Context, tx *sql.Tx, spaceID string, d space.Details) error {
+	if d.ModelAddress == "" {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, "INSERT INTO space_model (space_id, address, name) VALUES (?, ?, ?)", spaceID, d.ModelAddress, d.ModelName)
 	return err
 }
