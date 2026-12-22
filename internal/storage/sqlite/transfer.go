@@ -101,7 +101,7 @@ func takeTransfer(ctx context.Context, tx *sql.Tx, scope space.Scope, id string,
 }
 
 func (s *Store) ChangeTransfer(ctx context.Context, scope space.Scope, t recurring.Transfer) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "transfer.changed", space: scope.SpaceID(), subject: t.ID}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "transfer.changed", space: scope.SpaceID(), subject: t.ID}, func(tx *sql.Tx) error {
 		if err := takeTransfer(ctx, tx, scope, t.ID, t.Version); err != nil {
 			return err
 		}
@@ -113,7 +113,7 @@ func (s *Store) ChangeTransfer(ctx context.Context, scope space.Scope, t recurri
 }
 
 func (s *Store) DeleteTransfer(ctx context.Context, scope space.Scope, id string, version int64) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "transfer.deleted", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "transfer.deleted", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		if err := takeTransfer(ctx, tx, scope, id, version); err != nil {
 			return err
 		}
@@ -206,7 +206,7 @@ func (s *Store) Limits(ctx context.Context, scope space.Scope) ([]forecast.Limit
 // SetLimit expects version 0 if the account has none yet. Without an amount,
 // the account goes back to the usual limit.
 func (s *Store) SetLimit(ctx context.Context, scope space.Scope, accountID string, version int64, amount *money.Amount) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "limit.changed", space: scope.SpaceID(), subject: accountID}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "limit.changed", space: scope.SpaceID(), subject: accountID}, func(tx *sql.Tx) error {
 		var res sql.Result
 		var err error
 		switch {

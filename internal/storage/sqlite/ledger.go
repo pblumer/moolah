@@ -17,18 +17,39 @@ import (
 
 var _ ledger.Store = (*Store)(nil)
 
+// countBooking counts a booking by an agent and refuses one beyond its
+// daily limit.
+func countBooking(ctx context.Context, tx *sql.Tx, scope space.Scope, op ledger.Operation) error {
+	if scope.AgentID() == "" {
+		return nil
+	}
+	if op.Agent != scope.AgentID() || op.PerDay <= 0 {
+		return ledger.Refusal{Reason: "level"} // not checked against a grant
+	}
+	day := time.Now().UTC().Format(time.DateOnly)
+	if _, err := tx.ExecContext(ctx, "DELETE FROM agent_booking WHERE day < ?", day); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO agent_booking (agent_id, space_id, day, bookings) VALUES (?, ?, ?, 1)
+		ON CONFLICT DO UPDATE SET bookings = bookings + 1 WHERE bookings < ?`, op.Agent, scope.SpaceID(), day, op.PerDay)
+	return expectOne(res, err, ledger.Refusal{Reason: "per_day"})
+}
+
 // once runs f unless the operation was already done. It returns the ID of the
 // first result.
 func (s *Store) once(ctx context.Context, scope space.Scope, op ledger.Operation, action, id string, f func(tx *sql.Tx) error) (string, error) {
 	errDone := errors.New("already done")
 	result := id
-	err := s.record(ctx, event{person: scope.PersonID(), action: action, space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	err := s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: action, space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		// Writing first takes the write lock at once, so everything read
 		// afterwards is current.
 		res, err := tx.ExecContext(ctx, `INSERT INTO operation (space_id, id, content_hash, result_id, created_at)
 			VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, scope.SpaceID(), op.ID, op.Hash[:], id, now())
 		if err := expectOne(res, err, errDone); !errors.Is(err, errDone) {
 			if err != nil {
+				return err
+			}
+			if err := countBooking(ctx, tx, scope, op); err != nil {
 				return err
 			}
 			return f(tx)
@@ -45,6 +66,9 @@ func (s *Store) once(ctx context.Context, scope space.Scope, op ledger.Operation
 	})
 	if errors.Is(err, errDone) {
 		err = nil
+		if r := ledger.ReceiptOf(ctx); r != nil {
+			r.Replayed = true
+		}
 	}
 	if err != nil {
 		return "", err
@@ -68,7 +92,7 @@ func (s *Store) Post(ctx context.Context, scope space.Scope, op ledger.Operation
 			if i == len(entries)-1 {
 				break // once adds its event
 			}
-			if err := insertEvent(ctx, tx, event{person: scope.PersonID(), action: "entry.reversed", space: scope.SpaceID(), subject: e.ID}); err != nil {
+			if err := insertEvent(ctx, tx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "entry.reversed", space: scope.SpaceID(), subject: e.ID}); err != nil {
 				return err
 			}
 		}

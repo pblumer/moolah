@@ -131,7 +131,7 @@ func takeGoal(ctx context.Context, tx *sql.Tx, scope space.Scope, id string, ver
 }
 
 func (s *Store) ChangeGoal(ctx context.Context, scope space.Scope, g goal.Goal) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "goal.changed", space: scope.SpaceID(), subject: g.ID}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "goal.changed", space: scope.SpaceID(), subject: g.ID}, func(tx *sql.Tx) error {
 		if err := takeGoal(ctx, tx, scope, g.ID, g.Version); err != nil {
 			return err
 		}
@@ -149,7 +149,7 @@ func (s *Store) ChangeGoal(ctx context.Context, scope space.Scope, g goal.Goal) 
 }
 
 func (s *Store) DeleteGoal(ctx context.Context, scope space.Scope, id string, version int64) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "goal.deleted", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "goal.deleted", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		if err := takeGoal(ctx, tx, scope, id, version); err != nil {
 			return err
 		}

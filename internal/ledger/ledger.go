@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -131,6 +132,10 @@ type Operation struct {
 	ID string
 	// Hash covers everything the command does.
 	Hash [sha256.Size]byte
+	// Agent and PerDay are set for a booking by an agent: the store counts it
+	// in the same transaction and refuses it beyond PerDay a day.
+	Agent  string
+	PerDay int
 }
 
 // NewOperation checks the ID. The input is everything the command does.
@@ -139,11 +144,49 @@ func NewOperation(scope space.Scope, id, kind string, input any) (Operation, err
 	if err != nil || parsed.String() != id {
 		return Operation{}, ErrOperation
 	}
-	content, err := json.Marshal([]any{kind, scope.PersonID(), input})
+	who := []any{kind, scope.PersonID(), input}
+	if scope.AgentID() != "" {
+		who = append(who, scope.AgentID())
+	}
+	content, err := json.Marshal(who)
 	if err != nil {
 		return Operation{}, err
 	}
-	return Operation{id, sha256.Sum256(content)}, nil
+	return Operation{ID: id, Hash: sha256.Sum256(content)}, nil
+}
+
+// ErrBeyondGrant is the error of a Refusal.
+var ErrBeyondGrant = errors.New("beyond the limits of the grant of the agent")
+
+// Refusal says which limit of its grant a booking by an agent exceeds:
+// "level", "account", "category", "amount", "rate", "kind" or "per_day".
+type Refusal struct{ Reason string }
+
+func (r Refusal) Error() string        { return ErrBeyondGrant.Error() + ": " + r.Reason }
+func (r Refusal) Is(target error) bool { return target == ErrBeyondGrant }
+
+// Limiter checks bookings by agents against their grants (ADR-0015). It
+// returns how many bookings the agent may make a day in the space, or a
+// Refusal.
+type Limiter interface {
+	Allow(ctx context.Context, scope space.Scope, entries []Entry) (perDay int, err error)
+}
+
+// Receipt tells the caller of a command whether it was done before.
+type Receipt struct{ Replayed bool }
+
+type receiptKey struct{}
+
+// WithReceipt returns a context whose commands fill in the receipt.
+func WithReceipt(ctx context.Context) (context.Context, *Receipt) {
+	r := &Receipt{}
+	return context.WithValue(ctx, receiptKey{}, r), r
+}
+
+// ReceiptOf is the receipt of a context, or nil.
+func ReceiptOf(ctx context.Context) *Receipt {
+	r, _ := ctx.Value(receiptKey{}).(*Receipt)
+	return r
 }
 
 // Store persists the ledger. A change records operation and audit event in the
@@ -256,17 +299,47 @@ type Store interface {
 
 // Service implements the use cases.
 type Service struct {
-	store  Store
-	spaces Spaces
-	now    func() time.Time
+	store   Store
+	spaces  Spaces
+	now     func() time.Time
+	limiter Limiter
 }
 
 // NewService returns a service on a store.
-func NewService(store Store, spaces Spaces) *Service { return &Service{store, spaces, time.Now} }
+func NewService(store Store, spaces Spaces) *Service {
+	return &Service{store: store, spaces: spaces, now: time.Now}
+}
+
+// SetLimiter sets what checks bookings by agents. Without it, agents cannot
+// book.
+func (s *Service) SetLimiter(l Limiter) { s.limiter = l }
+
+// limit checks entries that an agent is about to book; people pass.
+func (s *Service) limit(ctx context.Context, scope space.Scope, op *Operation, entries ...Entry) error {
+	if scope.AgentID() == "" {
+		return nil
+	}
+	for _, e := range entries {
+		// Opening balances, journal entries and movements to other spaces
+		// are for people.
+		if !slices.Contains([]EntryKind{Spending, Earning, Transfer, Refund, Exchange}, e.Kind) {
+			return Refusal{"kind"}
+		}
+	}
+	if s.limiter == nil {
+		return Refusal{"level"}
+	}
+	perDay, err := s.limiter.Allow(ctx, scope, entries)
+	if err != nil {
+		return err
+	}
+	op.Agent, op.PerDay = scope.AgentID(), perDay
+	return nil
+}
 
 // Post records an entry of any form. People use Record instead.
 func (s *Service) Post(ctx context.Context, scope space.Scope, operation string, d Draft) (Entry, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Entry{}, space.ErrForbidden
 	}
 	if err := d.validate(); err != nil {
@@ -291,7 +364,7 @@ func (s *Service) Post(ctx context.Context, scope space.Scope, operation string,
 // Reverse cancels an entry with a new one of the same day that has the
 // opposite amounts.
 func (s *Service) Reverse(ctx context.Context, scope space.Scope, operation, entryID string) (Entry, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return Entry{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "entry.reverse", entryID)

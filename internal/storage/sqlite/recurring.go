@@ -92,7 +92,7 @@ func takeRecurring(ctx context.Context, tx *sql.Tx, scope space.Scope, id string
 }
 
 func (s *Store) ChangeRecurring(ctx context.Context, scope space.Scope, r recurring.Recurring) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "recurring.changed", space: scope.SpaceID(), subject: r.ID}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "recurring.changed", space: scope.SpaceID(), subject: r.ID}, func(tx *sql.Tx) error {
 		if err := takeRecurring(ctx, tx, scope, r.ID, r.Version); err != nil {
 			return err
 		}
@@ -104,7 +104,7 @@ func (s *Store) ChangeRecurring(ctx context.Context, scope space.Scope, r recurr
 }
 
 func (s *Store) DeleteRecurring(ctx context.Context, scope space.Scope, id string, version int64) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "recurring.deleted", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "recurring.deleted", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		if err := takeRecurring(ctx, tx, scope, id, version); err != nil {
 			return err
 		}

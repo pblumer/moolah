@@ -95,7 +95,7 @@ func (s *Store) AddRule(ctx context.Context, scope space.Scope, op ledger.Operat
 
 // changeRule runs a statement for one version of a rule.
 func (s *Store) changeRule(ctx context.Context, scope space.Scope, action, id, statement string, args ...any) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: action, space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: action, space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, statement, args...)
 		if err := expectOne(res, err, ledger.ErrConflict); !errors.Is(err, ledger.ErrConflict) {
 			return err
@@ -127,7 +127,7 @@ func (s *Store) DeleteRule(ctx context.Context, scope space.Scope, id string, ve
 }
 
 func (s *Store) OrderRules(ctx context.Context, scope space.Scope, ids []string) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "rule.ordered", space: scope.SpaceID(), subject: scope.SpaceID()}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "rule.ordered", space: scope.SpaceID(), subject: scope.SpaceID()}, func(tx *sql.Tx) error {
 		seen := map[string]bool{}
 		for i, id := range ids {
 			res, err := tx.ExecContext(ctx, "UPDATE rule SET position = ? WHERE space_id = ? AND id = ?", i, scope.SpaceID(), id)
@@ -205,7 +205,7 @@ func (s *Store) Categorize(ctx context.Context, scope space.Scope, op ledger.Ope
 					return err
 				}
 			}
-			if err := insertEvent(ctx, tx, event{person: scope.PersonID(), action: "entry.corrected", space: scope.SpaceID(), subject: next.ID}); err != nil {
+			if err := insertEvent(ctx, tx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "entry.corrected", space: scope.SpaceID(), subject: next.ID}); err != nil {
 				return err
 			}
 			if err := checkRules(ctx, tx, scope, next); err != nil {

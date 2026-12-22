@@ -480,7 +480,7 @@ func changeDraft(ctx context.Context, tx *sql.Tx, scope space.Scope, id string, 
 }
 
 func (s *Store) SaveChoices(ctx context.Context, scope space.Scope, id string, version int64, choices []ledger.Choice) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "import.reviewed", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "import.reviewed", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		if err := changeDraft(ctx, tx, scope, id, version); err != nil {
 			return err
 		}
@@ -497,7 +497,7 @@ func (s *Store) SaveChoices(ctx context.Context, scope space.Scope, id string, v
 }
 
 func (s *Store) DeleteImport(ctx context.Context, scope space.Scope, id string, version int64) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "import.discarded", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "import.discarded", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		if err := changeDraft(ctx, tx, scope, id, version); err != nil {
 			return err
 		}

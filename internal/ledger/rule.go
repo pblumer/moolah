@@ -488,7 +488,7 @@ func (s *Service) Categorize(ctx context.Context, scope space.Scope, operation s
 		}
 		seen[c.TransactionID] = true
 	}
-	return s.store.Categorize(ctx, scope, op, choices, func(old Entry, categoryID string) (reversal, next Entry, err error) {
+	change := func(old Entry, categoryID string) (reversal, next Entry, err error) {
 		next = Entry{Kind: old.Kind, TransactionID: old.TransactionID, Original: old.Original, Draft: Draft{Date: old.Date}}
 		if next.Kind != Spending && next.Kind != Earning {
 			return reversal, next, ErrTransaction
@@ -516,5 +516,25 @@ func (s *Service) Categorize(ctx context.Context, scope space.Scope, operation s
 			return reversal, next, ErrReversed // somebody chose one already
 		}
 		return s.stamp(scope, old.opposite()), s.stamp(scope, next), next.validate()
-	})
+	}
+	if scope.AgentID() != "" {
+		// The versions are fixed, so the entries are those the store will
+		// write; it refuses them if a version is no longer current.
+		var entries []Entry
+		for _, c := range choices {
+			old, err := s.version(ctx, scope, c.TransactionID, c.Version)
+			if err != nil {
+				return err
+			}
+			reversal, next, err := change(old, c.CategoryID)
+			if err != nil {
+				return err
+			}
+			entries = append(entries, reversal, next)
+		}
+		if err := s.limit(ctx, scope, &op, entries...); err != nil {
+			return err
+		}
+	}
+	return s.store.Categorize(ctx, scope, op, choices, change)
 }

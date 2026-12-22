@@ -66,7 +66,7 @@ func (s *Store) CreateAccount(ctx context.Context, scope space.Scope, op ledger.
 		if err := insertEntry(ctx, tx, scope, *opening); err != nil {
 			return err
 		}
-		return insertEvent(ctx, tx, event{person: scope.PersonID(), action: "entry.posted", space: scope.SpaceID(), subject: opening.ID})
+		return insertEvent(ctx, tx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "entry.posted", space: scope.SpaceID(), subject: opening.ID})
 	})
 }
 
@@ -79,7 +79,7 @@ func insertAccount(ctx context.Context, tx *sql.Tx, spaceID string, a ledger.Acc
 }
 
 func (s *Store) AddCategories(ctx context.Context, scope space.Scope, categories []ledger.Account) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "category.starter_added", space: scope.SpaceID()}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "category.starter_added", space: scope.SpaceID()}, func(tx *sql.Tx) error {
 		return insertCategories(ctx, tx, scope.SpaceID(), categories)
 	})
 }
@@ -99,7 +99,7 @@ func insertCategories(ctx context.Context, tx *sql.Tx, spaceID string, categorie
 }
 
 func (s *Store) UpdateAccount(ctx context.Context, scope space.Scope, id string, version int64, d ledger.Details) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "account.changed", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "account.changed", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE account SET name = ?, institution = ?, reference = ?, version = version + 1
 			WHERE space_id = ? AND id = ? AND version = ? AND kind NOT IN ('opening', 'clearing', 'exchange')`,
 			d.Name, d.Institution, d.Reference, scope.SpaceID(), id, version)
@@ -112,7 +112,7 @@ func (s *Store) SetClosed(ctx context.Context, scope space.Scope, id string, ver
 	if closed {
 		action = "account.closed"
 	}
-	return s.record(ctx, event{person: scope.PersonID(), action: action, space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: action, space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE account SET closed = ?, version = version + 1
 			WHERE space_id = ? AND id = ? AND version = ? AND kind NOT IN ('opening', 'clearing', 'exchange')`, closed, scope.SpaceID(), id, version)
 		if err := expectOne(res, err, ledger.ErrConflict); err != nil {

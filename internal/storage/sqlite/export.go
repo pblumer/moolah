@@ -18,6 +18,6 @@ func (s *Store) Entries(ctx context.Context, scope space.Scope, ids []string) ([
 }
 
 func (s *Store) Exported(ctx context.Context, scope space.Scope, action, subject string) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: action, space: scope.SpaceID(), subject: subject},
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: action, space: scope.SpaceID(), subject: subject},
 		func(*sql.Tx) error { return nil })
 }

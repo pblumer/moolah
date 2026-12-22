@@ -70,7 +70,7 @@ func (s *Store) ChangeScenario(ctx context.Context, scope space.Scope, one forec
 	if err != nil {
 		return err
 	}
-	return s.record(ctx, event{person: scope.PersonID(), action: "scenario.changed", space: scope.SpaceID(), subject: one.ID}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "scenario.changed", space: scope.SpaceID(), subject: one.ID}, func(tx *sql.Tx) error {
 		if err := takeScenario(ctx, tx, scope, one.ID, one.Version); err != nil {
 			return err
 		}
@@ -81,7 +81,7 @@ func (s *Store) ChangeScenario(ctx context.Context, scope space.Scope, one forec
 }
 
 func (s *Store) DeleteScenario(ctx context.Context, scope space.Scope, id string, version int64) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "scenario.deleted", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "scenario.deleted", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		if err := takeScenario(ctx, tx, scope, id, version); err != nil {
 			return err
 		}

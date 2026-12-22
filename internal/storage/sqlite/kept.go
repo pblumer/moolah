@@ -67,7 +67,7 @@ func (s *Store) KeepForecast(ctx context.Context, scope space.Scope, op ledger.O
 }
 
 func (s *Store) ForgetForecast(ctx context.Context, scope space.Scope, id string) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "forecast.forgotten", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "forecast.forgotten", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, "DELETE FROM kept_forecast WHERE space_id = ? AND id = ?", scope.SpaceID(), id)
 		return expectOne(res, err, forecast.ErrKeptNotFound)
 	})

@@ -285,6 +285,9 @@ func (s *Service) Record(ctx context.Context, scope space.Scope, operation strin
 			return History{}, err
 		}
 	}
+	if err := s.limit(ctx, scope, &op, s.stamp(scope, e)); err != nil {
+		return History{}, err
+	}
 	var id string
 	if in.OtherSpaceID != "" {
 		id, err = s.recordBoth(ctx, scope, op, e, in)
@@ -315,7 +318,7 @@ func (s *Service) version(ctx context.Context, scope space.Scope, id, version st
 // If version is no longer current, the result is ErrReversed. The other side
 // of a movement changes along if the person may change it.
 func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id, version string, in Input) (History, error) {
-	if !scope.Can(space.Post) {
+	if !scope.CanAsPerson(space.Post) {
 		return History{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "transaction.correct", []any{id, version, in})
@@ -357,7 +360,7 @@ func (s *Service) Correct(ctx context.Context, scope space.Scope, operation, id,
 // Delete reverses the current version. The history remains. The other side of a
 // movement is reversed along if the person may change it.
 func (s *Service) Delete(ctx context.Context, scope space.Scope, operation, id, version string) (History, error) {
-	if !scope.CanAsPerson(space.Post) {
+	if !scope.Can(space.Post) {
 		return History{}, space.ErrForbidden
 	}
 	op, err := NewOperation(scope, operation, "transaction.delete", []string{id, version})
@@ -366,6 +369,9 @@ func (s *Service) Delete(ctx context.Context, scope space.Scope, operation, id, 
 	}
 	old, err := s.version(ctx, scope, id, version)
 	if err != nil {
+		return History{}, err
+	}
+	if err := s.limit(ctx, scope, &op, s.stamp(scope, old.opposite())); err != nil {
 		return History{}, err
 	}
 	other, theirs, err := s.counterpart(ctx, scope, old)
