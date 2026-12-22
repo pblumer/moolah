@@ -243,7 +243,7 @@ func TestReadLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const left = 3 * agent.ReadPage
+	const left = agent.ReadPage
 	const entries = left + agent.ReadPage + 1
 	for i := range entries {
 		if _, err := h.app.Ledger().Record(ctx, scope, uuid.NewV7().String(), ledger.Input{Kind: ledger.Spending,

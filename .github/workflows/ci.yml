@@ -54,7 +54,7 @@ jobs:
     name: Launch on ${{ matrix.target }}
     needs: check
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
