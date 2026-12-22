@@ -252,7 +252,7 @@ func TestExportedTransactions(t *testing.T) {
 func TestExportBatches(t *testing.T) {
 	t.Parallel()
 	withoutRace(t)
-	p := newPlanner(t)
+	p := newVolumePlanner(t)
 	giro, food := p.account(t, ledger.Asset, "CHF"), p.category(t, ledger.Expense, "Eating", "")
 	for i := range 1003 {
 		p.record(t, spend(giro, fmt.Sprintf("2026-%02d-%02d", 12-i%12, 1+i%28), food, fmt.Sprintf("1.%02d", i%100)))

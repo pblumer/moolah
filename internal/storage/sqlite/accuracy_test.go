@@ -170,7 +170,7 @@ type miss struct {
 // measureHousehold lives through the year of a family, keeps forecasts on
 // the days and compares them with what happened.
 func measureHousehold(t *testing.T, h family, seed uint64) []miss {
-	p := newPlanner(t)
+	p := newVolumePlanner(t)
 	giro := p.account(t, ledger.Asset, "CHF")
 	ids := map[string]string{}
 	for _, name := range incomeNames {

@@ -286,7 +286,7 @@ func TestRepeatedOperations(t *testing.T) {
 // TestRandomEntries compares the ledger with a simple model.
 func TestRandomEntries(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newStore(t)
+	s := newVolumeStore(t)
 	b := newBook(t, s, "anna")
 	r := rand.New(rand.NewPCG(5, 6))
 	currencies := []string{"CHF", "EUR", "JPY"}

@@ -27,6 +27,17 @@ type planner struct {
 func newPlanner(t *testing.T) planner {
 	t.Helper()
 	s, _, _ := newStore(t)
+	return plannerOn(t, s)
+}
+
+// newVolumePlanner is newPlanner on a store for tests of volume or quality.
+func newVolumePlanner(t *testing.T) planner {
+	t.Helper()
+	return plannerOn(t, newVolumeStore(t))
+}
+
+func plannerOn(t *testing.T, s *Store) planner {
+	t.Helper()
 	b := newBook(t, s, "anna")
 	return planner{b, budget.NewService(s, b.Service, space.NewService(s), recurring.NewService(s, b.Service)), s}
 }

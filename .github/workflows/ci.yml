@@ -83,7 +83,7 @@ jobs:
         shell: bash
         run: |
           grep -E '^(ok|FAIL)\s' tests.log
-          grep -E '^--- (PASS|FAIL)' tests.log | sed -E 's/^--- [A-Z]+: (\S+) \(([0-9.]+)s\)/\2 \1/' | sort -rn | head -20
+          grep -E '^--- (PASS|FAIL)' tests.log | sed -E 's/^--- [A-Z]+: ([^ ]+) \(([0-9.]+)s\)/\2 \1/' | sort -rn | head -20
       - name: Launch the cross-compiled binary
         shell: bash
         run: |
