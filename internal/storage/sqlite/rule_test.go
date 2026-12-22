@@ -408,7 +408,7 @@ func TestInbox(t *testing.T) {
 func TestSuggestionQuality(t *testing.T) {
 	t.Parallel()
 	withoutRace(t)
-	s, _, _ := newStore(t)
+	s := newVolumeStore(t)
 	b := newBook(t, s, "anna")
 	bank := b.account(t, ledger.Asset, "CHF")
 	var ids []string

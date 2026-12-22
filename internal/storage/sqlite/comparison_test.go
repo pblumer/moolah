@@ -42,7 +42,7 @@ func (p planner) compare(t *testing.T, id, month string) budget.Comparison {
 // calculated, and with the monthly reports.
 func TestComparison(t *testing.T) {
 	t.Parallel()
-	p := newPlanner(t)
+	p := newVolumePlanner(t)
 	content, err := os.ReadFile("testdata/comparison.json")
 	if err != nil {
 		t.Fatal(err)

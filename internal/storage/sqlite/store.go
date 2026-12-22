@@ -31,6 +31,14 @@ type Store struct {
 
 // Create makes a new database with the current schema.
 func Create(ctx context.Context, path string, key vault.DatabaseKey) (*Store, error) {
+	return create(ctx, path, key, true)
+}
+
+// create leaves out waiting for the disk after each commit unless durable.
+// Only tests of volume or quality do that, to run in a reasonable time on
+// Windows, where this wait is slow; a commit can then be lost when the power
+// fails, which no such test checks.
+func create(ctx context.Context, path string, key vault.DatabaseKey, durable bool) (*Store, error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, err
@@ -38,7 +46,7 @@ func Create(ctx context.Context, path string, key vault.DatabaseKey) (*Store, er
 	if err := f.Close(); err != nil {
 		return nil, err
 	}
-	s, err := Open(ctx, path, key)
+	s, err := open(ctx, path, key, durable)
 	if err != nil {
 		return nil, err
 	}
@@ -50,6 +58,14 @@ func Create(ctx context.Context, path string, key vault.DatabaseKey) (*Store, er
 
 // Open opens an existing database. It does not change the schema.
 func Open(ctx context.Context, path string, key vault.DatabaseKey) (*Store, error) {
+	return open(ctx, path, key, true)
+}
+
+func open(ctx context.Context, path string, key vault.DatabaseKey, durable bool) (*Store, error) {
+	synchronous := "FULL"
+	if !durable {
+		synchronous = "OFF"
+	}
 	if _, err := os.Stat(path); err != nil {
 		return nil, err
 	}
@@ -64,7 +80,7 @@ func Open(ctx context.Context, path string, key vault.DatabaseKey) (*Store, erro
 		return c.Exec(`PRAGMA busy_timeout=60000;
 			PRAGMA trusted_schema=OFF;
 			PRAGMA foreign_keys=ON;
-			PRAGMA synchronous=FULL;
+			PRAGMA synchronous=` + synchronous + `;
 			PRAGMA journal_mode=WAL;
 			PRAGMA temp_store=MEMORY;`)
 	})

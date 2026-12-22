@@ -74,7 +74,16 @@ jobs:
           path: bin/release
       - name: Package tests on this system
         # Ends before the job does, so that a test that hangs shows where.
-        run: go test -count=1 -timeout 7m ./cmd/... ./internal/...
+        # The full log is shown only when a test fails.
+        shell: bash
+        run: |
+          go test -count=1 -timeout 7m -v ./cmd/... ./internal/... > tests.log 2>&1 || { cat tests.log; exit 1; }
+      - name: Slowest tests on this system
+        if: always()
+        shell: bash
+        run: |
+          grep -E '^(ok|FAIL)\s' tests.log
+          grep -E '^--- (PASS|FAIL)' tests.log | sed -E 's/^--- [A-Z]+: ([^ ]+) \(([0-9.]+)s\)/\2 \1/' | sort -rn | head -20
       - name: Launch the cross-compiled binary
         shell: bash
         run: |

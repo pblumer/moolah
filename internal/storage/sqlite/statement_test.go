@@ -637,7 +637,7 @@ func TestSimultaneousImports(t *testing.T) {
 // days. Importing them in any order must give the same as one import.
 func TestRandomOverlaps(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newStore(t)
+	s := newVolumeStore(t)
 	// In one space, the opposite amounts would look like transfers.
 	r := rand.New(rand.NewPCG(11, 12))
 	for round := range rounds(24) {

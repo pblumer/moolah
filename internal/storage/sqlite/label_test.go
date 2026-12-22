@@ -218,7 +218,7 @@ func TestSearch(t *testing.T) {
 // TestSearchPages goes through more results than one page has.
 func TestSearchPages(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newStore(t)
+	s := newVolumeStore(t)
 	b := newBook(t, s, "anna")
 	bank, food := b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Expense, "")
 	for i := range 205 {

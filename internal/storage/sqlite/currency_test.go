@@ -342,7 +342,7 @@ func TestRates(t *testing.T) {
 // TestRandomCurrencies compares reports with a model that uses fractions.
 func TestRandomCurrencies(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newStore(t)
+	s := newVolumeStore(t)
 	b := newBook(t, s, "anna")
 	r := rand.New(rand.NewPCG(10, 6))
 	currencies := []string{"CHF", "EUR", "JPY"}

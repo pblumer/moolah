@@ -66,7 +66,7 @@ func (b book) sums(t *testing.T) map[string]string {
 // second statement arrives.
 func TestMonthsInAnyOrder(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newStore(t)
+	s := newVolumeStore(t)
 	bankFiles, cardFiles := months()
 	orders := map[string][]string{
 		"bank first":  {"b0", "b1", "b2", "c0", "c1", "c2"},

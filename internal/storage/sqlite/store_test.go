@@ -17,10 +17,24 @@ import (
 
 func newStore(t *testing.T) (*Store, string, vault.DatabaseKey) {
 	t.Helper()
+	return makeStore(t, true)
+}
+
+// newVolumeStore is for tests of volume or quality: it does not wait for the
+// disk after each commit, which takes minutes on Windows. Tests of
+// durability, crashes and reopening use newStore.
+func newVolumeStore(t *testing.T) *Store {
+	t.Helper()
+	s, _, _ := makeStore(t, false)
+	return s
+}
+
+func makeStore(t *testing.T, durable bool) (*Store, string, vault.DatabaseKey) {
+	t.Helper()
 	// The name checks that special characters are escaped.
 	path := filepath.Join(t.TempDir(), "a #1%20ü&x.db")
 	key := vault.NewDatabaseKey()
-	s, err := Create(t.Context(), path, key)
+	s, err := create(t.Context(), path, key, durable)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,4 +282,36 @@ func rounds(n int) int {
 		return max(1, n/4)
 	}
 	return n
+}
+
+// The app waits for the disk after each commit; only the store for tests of
+// volume or quality does not.
+func TestSynchronous(t *testing.T) {
+	t.Parallel()
+	mode := func(s *Store) int {
+		t.Helper()
+		var n int
+		if err := s.db.QueryRowContext(t.Context(), "PRAGMA synchronous").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	s, path, key := newStore(t)
+	if got := mode(s); got != 2 {
+		t.Errorf("created: synchronous %d, want 2 (FULL)", got)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(t.Context(), path, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reopened.Close() }()
+	if got := mode(reopened); got != 2 {
+		t.Errorf("opened: synchronous %d, want 2 (FULL)", got)
+	}
+	if got := mode(newVolumeStore(t)); got != 0 {
+		t.Errorf("volume store: synchronous %d, want 0 (OFF)", got)
+	}
 }

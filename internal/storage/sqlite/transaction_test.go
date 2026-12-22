@@ -414,7 +414,7 @@ func TestRefusedTransactions(t *testing.T) {
 // TestRandomTransactions compares lists and totals with a simple model.
 func TestRandomTransactions(t *testing.T) {
 	t.Parallel()
-	s, _, _ := newStore(t)
+	s := newVolumeStore(t)
 	b := newBook(t, s, "anna")
 	r := rand.New(rand.NewPCG(7, 8))
 	accounts := []string{b.account(t, ledger.Asset, "CHF"), b.account(t, ledger.Liability, "CHF")}
