@@ -139,9 +139,13 @@ func TestModelSuggestions(t *testing.T) {
 	mu.Lock()
 	answer = says("1")
 	mu.Unlock()
+	var first string // what the model chose for the expense
 	for id, kind := range map[string]string{expense: "expense", income: "income"} {
 		status, got := ask("owner", id)
 		chosen, _ := got["category_id"].(string)
+		if id == expense {
+			first = chosen
+		}
 		if status != 200 || got["outcome"] != "suggested" || mine[chosen] != kind {
 			t.Errorf("%s: %d %v", kind, status, got)
 		}
@@ -176,13 +180,6 @@ func TestModelSuggestions(t *testing.T) {
 	}
 	if status, got := ask("owner", uuid.New().String()); status != 404 {
 		t.Errorf("unknown: %d %v", status, got)
-	}
-	var first string
-	for id, kind := range mine {
-		if kind == "expense" {
-			first = id
-			break
-		}
 	}
 	h.post(t, "owner", path+"/inbox", `{"operation":"{operation}","transactions":[{"transaction_id":"`+expense+`","version":"`+
 		before[slices.IndexFunc(before, func(m map[string]any) bool { return m["id"] == expense })]["version"].(string)+`","category_id":"`+first+`"}]}`)
