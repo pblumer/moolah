@@ -216,6 +216,7 @@
   "error.agent_revoked": "Dieser Agent wurde widerrufen und kann nicht mehr geändert werden.",
   "error.amount_invalid": "Dieser Betrag ist in dieser Währung nicht möglich.",
   "error.amount_unclear": "Der Betrag ist nicht eindeutig. Bitte schreib ihn so: 1234.50.",
+  "error.beyond_grant": "Das liegt ausserhalb dessen, was dieser Agent darf.",
   "error.budget_category_closed": "Der Entwurf enthält archivierte Kategorien. Entferne sie aus dem Budget oder stelle sie wieder her.",
   "error.budget_category_twice": "Eine Kategorie und ihre Unterkategorie können nicht beide ein Budget haben.",
   "error.budget_empty": "Der Entwurf ist noch leer.",

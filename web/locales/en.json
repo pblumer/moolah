@@ -216,6 +216,7 @@
   "error.agent_revoked": "This agent was revoked and cannot change.",
   "error.amount_invalid": "This amount is not possible in this currency.",
   "error.amount_unclear": "The amount is not clear. Please write it like 1234.50.",
+  "error.beyond_grant": "This is beyond what this agent may do.",
   "error.budget_category_closed": "The draft has archived categories. Remove them from the budget or restore them.",
   "error.budget_category_twice": "A category and its subcategory cannot both have a budget.",
   "error.budget_empty": "The draft is still empty.",
