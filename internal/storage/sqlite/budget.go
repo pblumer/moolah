@@ -224,7 +224,7 @@ func takeDraft(ctx context.Context, tx *sql.Tx, scope space.Scope, id string, ve
 }
 
 func (s *Store) SaveBudget(ctx context.Context, scope space.Scope, id string, version int64, lines []budget.Line) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "budget.saved", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "budget.saved", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		if err := takeDraft(ctx, tx, scope, id, version); err != nil {
 			return err
 		}
@@ -236,7 +236,7 @@ func (s *Store) SaveBudget(ctx context.Context, scope space.Scope, id string, ve
 }
 
 func (s *Store) DiscardBudget(ctx context.Context, scope space.Scope, id string, version int64) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "budget.discarded", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "budget.discarded", space: scope.SpaceID(), subject: id}, func(tx *sql.Tx) error {
 		if err := deleteDraft(ctx, tx, scope, id, version); err != nil {
 			return err
 		}

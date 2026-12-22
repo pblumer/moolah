@@ -46,13 +46,13 @@ func (s *Store) PostPair(ctx context.Context, op ledger.Operation, action string
 				} else if i == 0 {
 					break // once adds its event
 				}
-				if err := insertEvent(ctx, tx, event{person: change.Scope.PersonID(), action: a, space: change.Scope.SpaceID(), subject: e.ID}); err != nil {
+				if err := insertEvent(ctx, tx, event{person: change.Scope.PersonID(), agent: change.Scope.AgentID(), action: a, space: change.Scope.SpaceID(), subject: e.ID}); err != nil {
 					return err
 				}
 			}
 		}
 		if len(other.Entries) == 0 {
-			if err := insertEvent(ctx, tx, event{person: other.Scope.PersonID(), action: action, space: other.Scope.SpaceID(), subject: pair.Other}); err != nil {
+			if err := insertEvent(ctx, tx, event{person: other.Scope.PersonID(), agent: other.Scope.AgentID(), action: action, space: other.Scope.SpaceID(), subject: pair.Other}); err != nil {
 				return err
 			}
 		}

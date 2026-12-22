@@ -70,7 +70,7 @@ func (s *Store) SetFine(ctx context.Context, scope space.Scope, kind unusual.Kin
 	if !fine {
 		action = "unusual.unfine"
 	}
-	return s.record(ctx, event{person: scope.PersonID(), action: action, space: scope.SpaceID(), subject: string(kind) + ":" + subject}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: action, space: scope.SpaceID(), subject: string(kind) + ":" + subject}, func(tx *sql.Tx) error {
 		if fine {
 			_, err := tx.ExecContext(ctx, `INSERT INTO unusual_fine (space_id, kind, subject, changed_by, changed_at) VALUES (?, ?, ?, ?, ?)
 				ON CONFLICT DO NOTHING`, scope.SpaceID(), kind, subject, scope.PersonID(), now())

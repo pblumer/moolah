@@ -145,9 +145,11 @@ type Spaces interface {
 	Get(ctx context.Context, scope space.Scope) (space.Space, error)
 }
 
-// Accounts lists the accounts and categories of a space.
+// Accounts lists the accounts and categories of a space and converts amounts
+// into its currency.
 type Accounts interface {
 	Accounts(ctx context.Context, scope space.Scope) ([]ledger.Account, error)
+	Converted(ctx context.Context, scope space.Scope, a money.Amount, day ledger.Date, currency string) (money.Amount, bool, error)
 }
 
 // Service implements the use cases.
@@ -310,6 +312,61 @@ func (s *Service) Scope(ctx context.Context, a Agent, spaceID string, c space.Ca
 		return space.Scope{}, Grant{}, err
 	}
 	return scope, g, nil
+}
+
+// Allow checks entries that an agent is about to book against its grant as it
+// is now: the accounts and categories it names, and the largest amount on an
+// account, converted into the currency of the space with the rate of the day
+// of the entry. Without a rate it is beyond the limit. "Not categorized" is
+// no category and always allowed. The store counts the bookings of a day.
+func (s *Service) Allow(ctx context.Context, scope space.Scope, entries []ledger.Entry) (int, error) {
+	a, err := s.store.Agent(ctx, scope.PersonID(), scope.AgentID())
+	if err != nil {
+		return 0, err
+	}
+	g, ok := a.Grant(scope.SpaceID())
+	if !ok || !a.Active(s.now()) || g.Level != Book {
+		return 0, ledger.Refusal{Reason: "level"}
+	}
+	all, err := s.accounts.Accounts(ctx, scope)
+	if err != nil {
+		return 0, err
+	}
+	byID := map[string]ledger.Account{}
+	for _, one := range all {
+		byID[one.ID] = one
+	}
+	for _, e := range entries {
+		for _, p := range e.Postings {
+			account, known := byID[p.AccountID]
+			switch {
+			case !known:
+				return 0, ledger.Refusal{Reason: "account"}
+			case account.Kind == ledger.Category:
+				if !account.Uncategorized && !slices.Contains(g.Categories, p.AccountID) {
+					return 0, ledger.Refusal{Reason: "category"}
+				}
+				continue
+			case !slices.Contains(g.Accounts, p.AccountID):
+				return 0, ledger.Refusal{Reason: "account"}
+			}
+			size := p.Amount
+			if size.Sign() < 0 {
+				size = size.Neg()
+			}
+			converted, ok, err := s.accounts.Converted(ctx, scope, size, e.Date, g.Max.Currency())
+			if err != nil {
+				return 0, err
+			}
+			if !ok {
+				return 0, ledger.Refusal{Reason: "rate"}
+			}
+			if beyond, err := converted.Compare(g.Max); err != nil || beyond > 0 {
+				return 0, errors.Join(ledger.Refusal{Reason: "amount"}, err)
+			}
+		}
+	}
+	return g.PerDay, nil
 }
 
 // Read counts the rows a tool returns in a space. A page that would exceed

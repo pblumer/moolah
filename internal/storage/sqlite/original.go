@@ -33,7 +33,7 @@ func (s *Store) Original(ctx context.Context, scope space.Scope, importID string
 }
 
 func (s *Store) DeleteOriginal(ctx context.Context, scope space.Scope, importID string) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "import.original_deleted", space: scope.SpaceID(), subject: importID}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "import.original_deleted", space: scope.SpaceID(), subject: importID}, func(tx *sql.Tx) error {
 		var fingerprint []byte
 		err := tx.QueryRowContext(ctx, "SELECT fingerprint FROM statement_import WHERE space_id = ? AND id = ?", scope.SpaceID(), importID).Scan(&fingerprint)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -48,7 +48,7 @@ func (s *Store) DeleteOriginal(ctx context.Context, scope space.Scope, importID 
 }
 
 func (s *Store) DeleteOriginals(ctx context.Context, scope space.Scope) error {
-	return s.record(ctx, event{person: scope.PersonID(), action: "space.originals_deleted", space: scope.SpaceID()}, func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "space.originals_deleted", space: scope.SpaceID()}, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, "DELETE FROM original WHERE space_id = ?", scope.SpaceID())
 		return err
 	})

@@ -105,13 +105,14 @@ func TestReadTools(t *testing.T) {
 	var names []string
 	for _, tool := range tools.Tools {
 		names = append(names, tool.Name)
-		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint || tool.InputSchema == nil || tool.OutputSchema == nil {
-			t.Errorf("%s: no schema or not read-only", tool.Name)
+		books := strings.HasSuffix(tool.Name, "_transaction")
+		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint == books || tool.InputSchema == nil || tool.OutputSchema == nil {
+			t.Errorf("%s: no schema or read-only wrong", tool.Name)
 		}
 	}
 	slices.Sort(names)
-	want := []string{"get_balances", "get_budget_comparison", "get_forecast", "get_month", "get_version", "list_accounts", "list_budgets",
-		"list_categories", "list_recurring", "list_spaces", "list_unusual", "search_transactions"}
+	want := []string{"categorize_transaction", "get_balances", "get_budget_comparison", "get_forecast", "get_month", "get_version", "list_accounts", "list_budgets",
+		"list_categories", "list_recurring", "list_spaces", "list_unusual", "record_transaction", "reverse_transaction", "search_transactions"}
 	if !slices.Equal(names, want) {
 		t.Fatal(names)
 	}

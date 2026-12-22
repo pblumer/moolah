@@ -152,6 +152,7 @@ func (a *api) tools(server *mcp.Server) {
 		func(ctx context.Context, _ *mcp.CallToolRequest, in spaceInput) (*mcp.CallToolResult, readOutput, error) {
 			return a.readTool(ctx, "list_recurring", in.SpaceID, restCall{method: "GET", path: "recurring", handler: a.getRecurring, today: true})
 		})
+	a.bookingTools(server)
 }
 
 // toolAgent returns the agent of a call and the services on behalf of its
@@ -224,46 +225,16 @@ func (a *api) readTool(ctx context.Context, tool, spaceID string, call restCall)
 			call.query = url.Values{"today": {string(day)}}
 		}
 	}
-	var body bytes.Buffer
-	if call.body != nil {
-		if err := json.NewEncoder(&body).Encode(call.body); err != nil {
-			return nil, readOutput{}, err
-		}
-	}
-	target := "/api/v1/spaces/" + url.PathEscape(spaceID) + "/" + call.path
-	if len(call.query) > 0 {
-		target += "?" + call.query.Encode()
-	}
-	r, err := http.NewRequestWithContext(ctx, call.method, "/", &body)
+	w, err := serve(ctx, c, scope, spaceID, call)
 	if err != nil {
 		return nil, readOutput{}, err
 	}
-	r.URL, err = url.Parse(target)
-	if err != nil {
-		return nil, readOutput{}, toolError("invalid_input")
-	}
-	r.Header.Set("Content-Type", "application/json")
-	r.SetPathValue("space", spaceID)
-	for key, value := range call.values {
-		r.SetPathValue(key, value)
-	}
-	w := httptest.NewRecorder()
-	call.handler(w, r, c, scope)
-
-	var answer struct {
-		Error struct {
-			Code string `json:"code"`
-		} `json:"error"`
-	}
 	if w.Code != http.StatusOK {
-		_ = json.Unmarshal(w.Body.Bytes(), &answer)
 		if w.Code == http.StatusNotFound || w.Code == http.StatusForbidden {
 			outcome = "denied"
 		}
-		if answer.Error.Code == "" {
-			answer.Error.Code = "internal"
-		}
-		return nil, readOutput{}, toolError(answer.Error.Code)
+		code, _ := failure(w)
+		return nil, readOutput{}, toolError(code)
 	}
 	var data any
 	if err := json.Unmarshal(w.Body.Bytes(), &data); err != nil {
@@ -286,6 +257,51 @@ func (a *api) readTool(ctx context.Context, tool, spaceID string, call restCall)
 	}
 	outcome = "success"
 	return nil, out, nil
+}
+
+// serve runs the handler of a REST route for the scope of an agent.
+func serve(ctx context.Context, c caller, scope space.Scope, spaceID string, call restCall) (*httptest.ResponseRecorder, error) {
+	var body bytes.Buffer
+	if call.body != nil {
+		if err := json.NewEncoder(&body).Encode(call.body); err != nil {
+			return nil, err
+		}
+	}
+	target := "/api/v1/spaces/" + url.PathEscape(spaceID) + "/" + call.path
+	if len(call.query) > 0 {
+		target += "?" + call.query.Encode()
+	}
+	r, err := http.NewRequestWithContext(ctx, call.method, "/", &body)
+	if err != nil {
+		return nil, err
+	}
+	if r.URL, err = url.Parse(target); err != nil {
+		return nil, toolError("invalid_input")
+	}
+	r.Header.Set("Content-Type", "application/json")
+	r.SetPathValue("space", spaceID)
+	for key, value := range call.values {
+		r.SetPathValue(key, value)
+	}
+	w := httptest.NewRecorder()
+	call.handler(w, r, c, scope)
+	return w, nil
+}
+
+// failure reads the code of an error of the REST API, and the reason of a
+// refusal.
+func failure(w *httptest.ResponseRecorder) (code, reason string) {
+	var answer struct {
+		Error struct {
+			Code   string `json:"code"`
+			Reason string `json:"reason"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &answer)
+	if answer.Error.Code == "" {
+		return "internal", ""
+	}
+	return answer.Error.Code, answer.Error.Reason
 }
 
 // page cuts a list after a position.

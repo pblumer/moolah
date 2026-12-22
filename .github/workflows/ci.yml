@@ -73,7 +73,8 @@ jobs:
           name: binaries
           path: bin/release
       - name: Package tests on this system
-        run: go test -count=1 ./cmd/... ./internal/...
+        # Ends before the job does, so that a test that hangs shows where.
+        run: go test -count=1 -timeout 7m ./cmd/... ./internal/...
       - name: Launch the cross-compiled binary
         shell: bash
         run: |

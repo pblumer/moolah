@@ -504,7 +504,10 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 	var twice budget.TwiceError
 	var closed budget.ClosedError
 	var letters pdftext.UnknownError
+	var refusal ledger.Refusal
 	switch {
+	case errors.As(err, &refusal):
+		failWith(w, http.StatusForbidden, "beyond_grant", map[string]any{"reason": refusal.Reason})
 	case errors.As(err, &parts):
 		failWith(w, http.StatusConflict, "import_account_unclear", map[string]any{"accounts": parts.Parts})
 	case errors.As(err, &undo):
