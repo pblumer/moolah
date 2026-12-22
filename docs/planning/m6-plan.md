@@ -1,6 +1,6 @@
 # M6 implementation plan
 
-Status: proposed on 2026-12-22, waiting for the approval of the product owner together with [ADR-0016](../adr/0016-remote-access.md) and [ADR-0017](../adr/0017-people-and-invitations.md). Scope is work package M6 of the [beta program](beta-program.md).
+Status: approved by the product owner on 2026-12-22, together with [ADR-0016](../adr/0016-remote-access.md) and [ADR-0017](../adr/0017-people-and-invitations.md). Scope is work package M6 of the [beta program](beta-program.md).
 
 ## Outcome
 
@@ -150,9 +150,9 @@ Acceptance: a trial run creates the draft with all files; each target was launch
 - **Automatic backups on the same disk** protect against mistakes, not against losing the computer. The page says so when the folder is on the same disk as the data, where this can be recognized.
 - **Automatic checks find only a part** of the problems with accessibility. The rest needs people.
 
-## To decide
+## Decided on 2026-12-22
 
-| Question | Proposal |
+| Decision | Result |
 | --- | --- |
 | ADR-0016: how other devices reach the program | A door of its own; HTTPS through a proxy on the same computer, or with certificate files; none made by the program |
 | ADR-0016: setup and passphrase from other devices | No, only on the computer itself |

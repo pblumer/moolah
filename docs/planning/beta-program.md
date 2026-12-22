@@ -66,7 +66,7 @@ Plan: [M5 plan](m5-plan.md), approved on 2026-12-21.
 - **Exit gate**: denied/approved/replayed/expired/conflict flows demonstrate no mutation bypass. Negative cross-space and batch extraction tests. A sample agent records only allowed fixture transactions and sees committed state; no actual bank transactions exposed. Authenticated remote MCP strictly opt-in.
 
 ### M6 — Multi-user, UX, reliability and packaging (V0.7)
-Plan: [M6 plan](m6-plan.md), proposed on 2026-12-22.
+Plan: [M6 plan](m6-plan.md), approved on 2026-12-22.
 - [ ] Complete shared membership/permissions (secure invitation/revocation), authorized consolidated views with explicit privacy, protected original retention controls.
 - [ ] Responsive on desktop/tablet/mobile, accessible navigation, i18n and multi-currency formatting, errors, empty states and review workflows; PWA installability on tested browsers when secure context available.
 - [ ] At-rest protection and key recovery verified, TLS/remote setup documentation, no unexpected telemetry, log redaction, backup/restore end-to-end and integrity checks. Update/migration strategy and backup before migration, known limitations.

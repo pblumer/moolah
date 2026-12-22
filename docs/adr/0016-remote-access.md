@@ -1,7 +1,7 @@
 # ADR-0016 — Access from other devices
 
 Date: 2026-12-22
-Status: Proposed. Builds on [ADR-0003](0003-staged-local-first.md), [ADR-0007](0007-sqlite-driver-and-encryption.md), [ADR-0008](0008-authentication.md) and the [security design](../architecture/security-privacy-mcp.md).
+Status: Accepted by the product owner on 2026-12-22. Builds on [ADR-0003](0003-staged-local-first.md), [ADR-0007](0007-sqlite-driver-and-encryption.md), [ADR-0008](0008-authentication.md) and the [security design](../architecture/security-privacy-mcp.md).
 
 ## Context
 

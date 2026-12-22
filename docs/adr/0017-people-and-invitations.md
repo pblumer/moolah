@@ -1,7 +1,7 @@
 # ADR-0017 — People, invitations and the administrator
 
 Date: 2026-12-22
-Status: Proposed. Builds on [ADR-0004](0004-spaces-and-agent-access.md), [ADR-0007](0007-sqlite-driver-and-encryption.md) and [ADR-0008](0008-authentication.md).
+Status: Accepted by the product owner on 2026-12-22. Builds on [ADR-0004](0004-spaces-and-agent-access.md), [ADR-0007](0007-sqlite-driver-and-encryption.md) and [ADR-0008](0008-authentication.md).
 
 ## Context
 
