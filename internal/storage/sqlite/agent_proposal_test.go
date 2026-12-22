@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -97,7 +98,11 @@ func TestAgentProposals(t *testing.T) {
 	if _, err := books.Approve(ctx, scope, p.ID, p.Hash); !errors.Is(err, space.ErrForbidden) {
 		t.Error("the agent approved:", err)
 	}
-	if _, err := books.Approve(ctx, b.scope, p.ID, p.Hash[:63]+"0"); !errors.Is(err, ledger.ErrOperation) {
+	other := "0"
+	if strings.HasSuffix(p.Hash, other) {
+		other = "1"
+	}
+	if _, err := books.Approve(ctx, b.scope, p.ID, p.Hash[:63]+other); !errors.Is(err, ledger.ErrOperation) {
 		t.Error("approved another content:", err)
 	}
 	before := transactions()
