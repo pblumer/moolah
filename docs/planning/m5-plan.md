@@ -119,17 +119,17 @@ All tests named here run in CI on Linux, macOS (arm64) and Windows (amd64), exce
 | Authenticated remote MCP strictly opt-in | `/mcp` only on 127.0.0.1 with a Bearer key; browsers are refused (`TestRefused`, `TestAttacks`). Remote access needs M6 and its own decision |
 | Optional AI adapter: minimal data, no silent upload, no authority; prompt injection and leakage tested | Off by default, only a model on 127.0.0.1 named by the owner; only the number of a sent category counts and only preselects (`TestModelSuggestions`, `TestAnswers`, `TestNowhereElse`, M5.7) |
 
-Measured with 100,000 entries (`make measure`; the middle of five calls through the whole server, locally on 2026-12-22; the CI runner measures the same in each run):
+Measured with 100,000 entries (`make measure`; the middle of five calls through the whole server) on the CI runner in run 51116480878 for PR #59, and locally on 2026-12-22:
 
-| Tool | Time | Limit |
-| --- | --- | --- |
-| `list_accounts` | 191 ms | 300 ms |
-| `get_balances` | 98 ms | 300 ms |
-| `get_month` | 33 ms | 300 ms |
-| `search_transactions` | 21 ms | 300 ms |
-| `search_transactions` with a text | 158 ms | 300 ms |
-| `record_transaction` | 8 ms (582 ms before the fix) | 300 ms |
-| The first page refused by the daily limit | 8 ms | 1 s |
+| Tool | CI runner | Locally | Limit |
+| --- | --- | --- | --- |
+| `list_accounts` | 118 ms | 191 ms | 300 ms |
+| `get_balances` | 61 ms | 98 ms | 300 ms |
+| `get_month` | 20 ms | 33 ms | 300 ms |
+| `search_transactions` | 10 ms | 21 ms | 300 ms |
+| `search_transactions` with a text | 96 ms | 158 ms | 300 ms |
+| `record_transaction` | 5 ms | 8 ms (582 ms before the fix) | 300 ms |
+| The first page refused by the daily limit | 5 ms | 8 ms | 1 s |
 
 Limits: the measurement is one agent alone; the program answers one booking at a time anyway. Proposals are not measured separately; they use the same checks. What an agent does with the data it may read cannot be controlled by the program.
 
