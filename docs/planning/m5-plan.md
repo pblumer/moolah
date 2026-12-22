@@ -102,15 +102,36 @@ Done: the owner names a model in the settings of the space (`model_address`, `mo
 
 With 100,000 entries on the CI runner: a read tool within 300 ms, a booking within 300 ms, the daily limit within 1 second of the first refused page. Attacks from the security design as tests: payload substitution, replay, approval after a change, an agent of another person, a token in a URL or with a browser origin. Updated threat model and user texts.
 
-## Exit gate evidence to collect
+Done: `TestMeasureAgents` in `internal/transport/httpserver/measure_test.go` calls the tools through the whole server, as an agent does, in a space with 100,000 entries; `make measure` runs it after `TestMeasure`, one package after the other. The filling moved to `FillForMeasure`, which, like the test, exists only in builds with the tag `measure`. `TestAttacks` in `internal/transport/httpserver/attacks_test.go` plays the attacks against the whole server: the hash of another proposal, another payload with the same operation, a replay, approval after the grant was narrowed, an agent of another person (it cannot be granted a space of others and gets `space_not_found` there), and the key in the URL, the path, a cookie, with a browser origin, with another scheme or at the REST API; a request with the right key is the control. Nothing is booked twice.
+
+Found and fixed: a booking in a space with 100,000 entries took 582 ms. Without statistics, SQLite read all entries of the space to find the entries of one transaction, its refunds, and to check that no refund exceeds its expense. Writing `+space_id` keeps the condition but makes it use the index for the transaction (`internal/storage/sqlite/ledger.go`). A booking takes 8 ms now; showing a transaction and recording one by a person are faster, too.
+
+## Exit gate evidence
+
+All tests named here run in CI on Linux, macOS (arm64) and Windows (amd64), except the browser test and the measurements, which run on Linux only. Their data is invented.
 
 | Gate requirement | Evidence |
 | --- | --- |
-| Denied, approved, replayed, expired and conflict flows show no way around the checks | M5.4, M5.5, M5.8 |
-| Negative tests for other spaces and for copying many rows | M5.3, M5.8 |
-| A sample agent records only allowed fixture transactions and sees committed state | M5.6 |
-| No real bank transaction is exposed | ADR-0015; the tools list; M5.8 |
-| Authenticated remote MCP strictly opt-in | Only 127.0.0.1 in M5; remote access needs M6 and its own decision |
+| Denied, approved, replayed, expired and conflict flows show no way around the checks | `TestAgentProposals` (store: replay, another payload, a wrong hash, approved, refused, expired, narrowed grant, a changed transaction, eight approvals at once book once), `TestAgentLimits`, `TestBookingTools`, `TestProposalTools`, `TestAttacks`; the store refuses a second decision and an expired approval itself (`proposal_fixed`, `approveProposal`) |
+| Negative tests for other spaces and for copying many rows | `TestReadTools` (every tool in a space without grant and in an unknown one, with every account and category of another space), `TestReadLimit`, `TestAttacks` (an agent of another person), `TestSpaceRoutes` for the new routes, `TestModelSuggestions` (nothing of another space reaches the model); with 100,000 entries the limit stops copying after 20 pages, the refused page in milliseconds |
+| A sample agent records only allowed fixture transactions and sees committed state | `TestSampleAgent` through `moolah mcp` on all three systems (M5.6) |
+| No real bank transaction is exposed | The tools are only those of ADR-0015 (`TestReadTools` checks the list of all 18); none pays, transfers or trades, and an agent's booking only records. The code opens no connection except to 127.0.0.1 (searched for M5.8; `TestMCPEndpoint`, `TestLoopbackOnly`) |
+| Authenticated remote MCP strictly opt-in | `/mcp` only on 127.0.0.1 with a Bearer key; browsers are refused (`TestRefused`, `TestAttacks`). Remote access needs M6 and its own decision |
+| Optional AI adapter: minimal data, no silent upload, no authority; prompt injection and leakage tested | Off by default, only a model on 127.0.0.1 named by the owner; only the number of a sent category counts and only preselects (`TestModelSuggestions`, `TestAnswers`, `TestNowhereElse`, M5.7) |
+
+Measured with 100,000 entries (`make measure`; the middle of five calls through the whole server) on the CI runner in run 51116480878 for PR #59, and locally on 2026-12-22:
+
+| Tool | CI runner | Locally | Limit |
+| --- | --- | --- | --- |
+| `list_accounts` | 118 ms | 191 ms | 300 ms |
+| `get_balances` | 61 ms | 98 ms | 300 ms |
+| `get_month` | 20 ms | 33 ms | 300 ms |
+| `search_transactions` | 10 ms | 21 ms | 300 ms |
+| `search_transactions` with a text | 96 ms | 158 ms | 300 ms |
+| `record_transaction` | 5 ms | 8 ms (582 ms before the fix) | 300 ms |
+| The first page refused by the daily limit | 5 ms | 8 ms | 1 s |
+
+Limits: the measurement is one agent alone; the program answers one booking at a time anyway. Proposals are not measured separately; they use the same checks. What an agent does with the data it may read cannot be controlled by the program.
 
 ## Not in M5
 

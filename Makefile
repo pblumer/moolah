@@ -67,7 +67,7 @@ test:
 
 # Times with 100,000 entries, without the race detector and without CGO.
 measure:
-	MEASURE=100000 CGO_ENABLED=0 go test -count=1 -v -run '^TestMeasure$$' ./internal/storage/sqlite
+	MEASURE=100000 CGO_ENABLED=0 go test -tags measure -p 1 -count=1 -v -run '^TestMeasure' ./internal/storage/sqlite ./internal/transport/httpserver
 
 # How far kept forecasts were from the year that followed, in invented households.
 accuracy:
