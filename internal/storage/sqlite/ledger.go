@@ -130,7 +130,7 @@ func checkRules(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Ent
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1
 			FROM (SELECT id FROM entry WHERE transaction_id = ? UNION ALL SELECT id FROM entry WHERE refunds_id = ?) e
 			JOIN posting p ON p.entry_id = e.id JOIN account a ON a.id = p.account_id
-			WHERE p.space_id = ? AND a.type = 'expense' GROUP BY p.account_id, p.currency HAVING sum(p.minor) < 0)`,
+			WHERE +p.space_id = ? AND a.type = 'expense' GROUP BY p.account_id, p.currency HAVING sum(p.minor) < 0)`,
 			expense, expense, scope.SpaceID()).Scan(&broken); err != nil {
 			return err
 		}
@@ -149,6 +149,10 @@ func checkRules(ctx context.Context, tx *sql.Tx, scope space.Scope, e ledger.Ent
 	}
 	return nil
 }
+
+// The queries for one transaction write +space_id: without statistics, SQLite
+// would otherwise read all entries or postings of the space instead of using
+// the index for the transaction (M5.8).
 
 // currentEntry selects entries e that are neither reversed nor reversals. The
 // plus sign excludes the index on this column: nearly all entries have NULL, but
@@ -379,7 +383,7 @@ func collectIDs(rows *sql.Rows, err error) ([]string, error) {
 }
 
 func (s *Store) Transaction(ctx context.Context, scope space.Scope, id string) ([]ledger.Entry, error) {
-	entries, err := s.entriesWhere(ctx, scope, `SELECT id FROM entry WHERE space_id = ? AND transaction_id = ?
+	entries, err := s.entriesWhere(ctx, scope, `SELECT id FROM entry WHERE +space_id = ? AND transaction_id = ?
 		ORDER BY created_at, id`, scope.SpaceID(), id)
 	if err == nil && len(entries) == 0 {
 		err = ledger.ErrNotFound
@@ -388,7 +392,7 @@ func (s *Store) Transaction(ctx context.Context, scope space.Scope, id string) (
 }
 
 func (s *Store) Refunds(ctx context.Context, scope space.Scope, id string) ([]ledger.Entry, error) {
-	return s.entriesWhere(ctx, scope, "SELECT id FROM entry e WHERE space_id = ? AND refunds_id = ? AND "+currentEntry+
+	return s.entriesWhere(ctx, scope, "SELECT id FROM entry e WHERE +space_id = ? AND refunds_id = ? AND "+currentEntry+
 		" ORDER BY date, transaction_id", scope.SpaceID(), id)
 }
 

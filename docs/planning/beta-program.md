@@ -58,10 +58,11 @@ Plan: [M4 plan](m4-plan.md), approved on 2026-12-20.
 
 ### M5 — Agent interface and AI policy (V0.6)
 Plan: [M5 plan](m5-plan.md), approved on 2026-12-21.
-- [ ] MCP implementation/version/transport spike; tool schema aligned with versioned application services.
-- [ ] Scoped agent credentials, grants, expiry and revocation, read and draft tools first.
-- [ ] Internal create/split/categorize/reverse tools with idempotency, capability, amount and time limits; persisted approval with exact operation/version; commit revalidation, audit and safe errors. Dedicated agent UI/settings.
-- [ ] Optional configured AI adapter for suggestions (local provider or explicitly authorized external provider), minimal schema-validated data, no silent uploads/no autonomous authority; test prompt injection and leakage.
+- [x] MCP implementation/version/transport spike; tool schema aligned with versioned application services.
+- [x] Scoped agent credentials, grants, expiry and revocation, read and draft tools first.
+- [x] Internal create/split/categorize/reverse tools with idempotency, capability, amount and time limits; persisted approval with exact operation/version; commit revalidation, audit and safe errors. Dedicated agent UI/settings.
+- [x] Optional configured AI adapter for suggestions (local provider or explicitly authorized external provider), minimal schema-validated data, no silent uploads/no autonomous authority; test prompt injection and leakage. In M5 only a local provider, as decided; external providers later.
+- Evidence for checked items: PRs #49 to #59. Details and limits: [M5 plan](m5-plan.md#exit-gate-evidence).
 - **Exit gate**: denied/approved/replayed/expired/conflict flows demonstrate no mutation bypass. Negative cross-space and batch extraction tests. A sample agent records only allowed fixture transactions and sees committed state; no actual bank transactions exposed. Authenticated remote MCP strictly opt-in.
 
 ### M6 — Multi-user, UX, reliability and packaging (V0.7)
