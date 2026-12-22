@@ -162,3 +162,22 @@ func (a *api) categorize(w http.ResponseWriter, r *http.Request, c caller, scope
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// askModel asks the language model of the space for a category. The answer
+// only preselects one in the inbox; nothing is booked.
+func (a *api) askModel(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
+	details, err := c.spaces.Get(r.Context(), scope)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	answer, err := c.ledger.AskModel(r.Context(), scope, details.Details, a.model, r.PathValue("transaction"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	reply(w, http.StatusOK, struct {
+		Outcome    string `json:"outcome"`
+		CategoryID string `json:"category_id,omitempty"`
+	}{answer.Outcome, answer.CategoryID})
+}

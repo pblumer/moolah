@@ -87,8 +87,40 @@ function row(names: Names, rules: readonly Rule[], one: InboxItem): HTMLLIElemen
   const area = text("div", "", "pair");
   area.append(label, propose);
   entry.append(area);
+  if (currentSpace()?.model_address && !one.suggestion?.category_id) entry.append(...askModel(one, select));
   shown.push({ one, select });
   return entry;
+}
+
+/** A button that asks the model of the space and only preselects its answer. */
+function askModel(one: InboxItem, select: HTMLSelectElement): HTMLElement[] {
+  const ask = translated("button", "inbox.ask_model") as HTMLButtonElement;
+  ask.type = "button";
+  ask.className = "secondary";
+  const said = text("p", "", "hint");
+  said.setAttribute("role", "status");
+  ask.addEventListener(
+    "click",
+    () =>
+      void run(async () => {
+        ask.disabled = true;
+        try {
+          const { outcome, category_id = "" } = await api.askModel(spaceId(), one.id);
+          const known = [...select.options].some((option) => option.value === category_id);
+          const shown =
+            outcome === "suggested" && known ? "suggested" : outcome === "suggested" ? "none" : outcome;
+          if (shown === "suggested") {
+            select.value = category_id;
+            select.dispatchEvent(new Event("change"));
+          }
+          said.dataset["i18n"] = `inbox.model_${shown}`;
+          render();
+        } finally {
+          ask.disabled = false;
+        }
+      }),
+  );
+  return [ask, said];
 }
 
 async function add(): Promise<void> {

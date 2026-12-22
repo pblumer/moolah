@@ -26,6 +26,9 @@ export interface SpaceDetails {
   fiscal_year_start_month: number;
   /** Whether the files of new imports are stored. */
   keep_originals: boolean;
+  /** A language model on this computer that suggests categories; empty when off. */
+  model_address?: string;
+  model_name?: string;
 }
 
 export interface Space extends SpaceDetails {
@@ -1070,6 +1073,12 @@ export const api = {
     call("POST", `spaces/${space}/proposals/${encodeURIComponent(id)}/${decision}`, {
       hash,
     }) as Promise<AgentProposal>,
+  /** Asks the model of the space; the answer only preselects a category. */
+  askModel: (space: string, transaction: string) =>
+    call("POST", `spaces/${space}/inbox/${encodeURIComponent(transaction)}/model`) as Promise<{
+      outcome: "suggested" | "none" | "unreachable" | "off";
+      category_id?: string;
+    }>,
   categorize: (
     space: string,
     operation: string,

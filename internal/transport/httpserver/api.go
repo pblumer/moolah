@@ -20,6 +20,7 @@ import (
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/importer"
 	"github.com/pblumer/moolah/internal/ledger"
+	"github.com/pblumer/moolah/internal/localmodel"
 	"github.com/pblumer/moolah/internal/money"
 	"github.com/pblumer/moolah/internal/pdftext"
 	"github.com/pblumer/moolah/internal/recurring"
@@ -45,6 +46,8 @@ type api struct {
 	spaceRoutes                 map[string]space.Capability
 	// uploads has room for one file at a time, which bounds memory.
 	uploads chan struct{}
+	// model asks the language models that spaces name (M5.7).
+	model *localmodel.Client
 }
 
 type caller struct {
@@ -66,7 +69,7 @@ type caller struct {
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
 	a := &api{mux: http.NewServeMux(), app: application, origins: map[string]bool{}, spaceRoutes: map[string]space.Capability{},
-		uploads: make(chan struct{}, 1)}
+		uploads: make(chan struct{}, 1), model: localmodel.New()}
 	for host := range hosts {
 		a.origins["http://"+host] = true
 	}
@@ -110,6 +113,7 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.space("POST /api/v1/spaces/{space}/rules/{rule}/deletion", space.Post, a.deleteRule)
 	a.space("GET /api/v1/spaces/{space}/inbox", space.View, a.getInbox)
 	a.space("POST /api/v1/spaces/{space}/inbox", space.Post, a.categorize)
+	a.space("POST /api/v1/spaces/{space}/inbox/{transaction}/model", space.Post, a.askModel)
 	a.space("GET /api/v1/spaces/{space}/proposals", space.Post, a.listProposals)
 	a.space("POST /api/v1/spaces/{space}/proposals/{proposal}/approval", space.Post, a.approveProposal)
 	a.space("POST /api/v1/spaces/{space}/proposals/{proposal}/refusal", space.Post, a.refuseProposal)
@@ -662,6 +666,10 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusForbidden, "role_insufficient")
 	case errors.Is(err, space.ErrInvalid):
 		fail(w, http.StatusUnprocessableEntity, "space_invalid")
+	case errors.Is(err, ledger.ErrNotInInbox):
+		fail(w, http.StatusConflict, "not_in_inbox")
+	case errors.Is(err, space.ErrModel):
+		fail(w, http.StatusUnprocessableEntity, "model_invalid")
 	case errors.Is(err, ledger.ErrNotFound):
 		fail(w, http.StatusNotFound, "transaction_not_found")
 	case errors.Is(err, ledger.ErrAccount):

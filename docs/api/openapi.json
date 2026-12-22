@@ -575,6 +575,16 @@
                   "keep_originals": {
                     "type": "boolean",
                     "description": "Whether the files of new imports are stored. Without it, they are not."
+                  },
+                  "model_address": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "A language model on this computer that may suggest categories, such as http://127.0.0.1:11434; empty when off. Only 127.0.0.1 is accepted."
+                  },
+                  "model_name": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "The name of that model, such as llama3.2; empty exactly when the address is."
                   }
                 }
               }
@@ -5764,6 +5774,62 @@
           }
         }
       }
+    },
+    "/api/v1/spaces/{space}/inbox/{transaction}/model": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        },
+        {
+          "$ref": "#/components/parameters/Transaction"
+        }
+      ],
+      "post": {
+        "summary": "Ask the language model of the space for a category",
+        "description": "Only if the owner named a model on 127.0.0.1 (model_address, model_name of the space). Sends the date, amount, currency, counterparty and note of a transaction in the inbox and the names of the open categories of its type, nothing else. The answer counts only if it is the number of one of them; it is a suggestion that a person confirms, never a booking. Persons who may post only; agents cannot use the REST API.",
+        "responses": {
+          "200": {
+            "description": "What became of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "outcome"
+                  ],
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "suggested",
+                        "none",
+                        "unreachable",
+                        "off"
+                      ]
+                    },
+                    "category_id": {
+                      "type": "string",
+                      "description": "Only for suggested: a category of this space"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5902,7 +5968,9 @@
           "fiscal_year_start_month",
           "version",
           "role",
-          "keep_originals"
+          "keep_originals",
+          "model_address",
+          "model_name"
         ],
         "properties": {
           "id": {
@@ -5931,6 +5999,16 @@
           "keep_originals": {
             "type": "boolean",
             "description": "Whether the files of new imports are stored. Without it, they are not."
+          },
+          "model_address": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "A language model on this computer that may suggest categories, such as http://127.0.0.1:11434; empty when off. Only 127.0.0.1 is accepted."
+          },
+          "model_name": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The name of that model, such as llama3.2; empty exactly when the address is."
           }
         }
       },

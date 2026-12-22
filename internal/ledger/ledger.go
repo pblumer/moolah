@@ -290,6 +290,9 @@ type Store interface {
 	// AgentOperation returns the proposal of an operation of the agent, or
 	// a Proposal in state Booked if the agent booked it itself.
 	AgentOperation(ctx context.Context, scope space.Scope, agentID, operation string) (Proposal, error)
+	// AuditModel notes that a person asked the language model about a
+	// transaction, without what was sent or answered.
+	AuditModel(ctx context.Context, scope space.Scope, transactionID, outcome string) error
 	// CreateImport keeps the file only if the space wants that.
 	CreateImport(ctx context.Context, scope space.Scope, op Operation, im Import, rows []StatementRow, file []byte) (id string, err error)
 	// Original returns ErrNoOriginal if the file is not kept.
