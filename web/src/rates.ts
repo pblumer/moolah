@@ -33,11 +33,11 @@ export function describeRates(language: string, currencies: readonly string[]): 
 }
 
 /** For example "1 EUR = 0.95 CHF". */
-function equation(rate: Rate): string {
+export function equation(rate: Rate): string {
   return `1 ${rate.base} = ${formatDecimal(rate.value, locale())} ${rate.quote}`;
 }
 
-function describeRate(rate: Rate): HTMLElement {
+export function describeRate(rate: Rate): HTMLElement {
   const about = document.createElement("span");
   about.className = "hint";
   about.textContent = `${day(rate.date)} · ${rate.source}`;

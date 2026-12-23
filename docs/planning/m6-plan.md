@@ -63,6 +63,8 @@ Done: migration 0031 with `invitation`, and triggers that refuse an invitation b
 
 Acceptance: the sums agree with a separately calculated fixture with a movement between spaces, two currencies and a missing rate; after losing access to a space its amounts are gone with the next request; no member of one space can see that another is included.
 
+Done: `internal/together` with `GET /api/v1/together/{month}` and `PUT /api/v1/together`; migration 0032 stores the chosen spaces and the currency, and a choice ends with the membership. The page "My spaces together" appears with two spaces or more and shows all of them until somebody chooses. Decided while implementing: a movement cancels out only if both sides are linked and have the same amount in the same month; otherwise both stay visible, because hiding them would hide the difference. Both sides are taken out with the rate of their own space, so different rates leave nothing behind. Categories are not added up, because every space has its own; from each space a button leads to its overview. The audit entry of a choice names no space. Tests: `TestTogether` against sums calculated by hand (three spaces, movements in two currencies, two rates for the same currency, one missing), `TestTogetherSides` (other day, month and amount, corrected, no longer linked), `TestTogetherAccess`, `TestTogetherRoutes`, browser test.
+
 ### M6.4 - Access from other devices
 
 - First a short trial of `tailscale serve` and Caddy in front of the program; the result goes to ADR-0016.

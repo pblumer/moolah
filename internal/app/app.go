@@ -20,6 +20,7 @@ import (
 	"github.com/pblumer/moolah/internal/recurring"
 	"github.com/pblumer/moolah/internal/space"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
+	"github.com/pblumer/moolah/internal/together"
 	"github.com/pblumer/moolah/internal/unusual"
 	"github.com/pblumer/moolah/internal/vault"
 )
@@ -60,6 +61,7 @@ type opened struct {
 	unusual   *unusual.Service
 	goals     *goal.Service
 	agents    *agent.Service
+	together  *together.Service
 }
 
 // New takes over a locked directory; Close releases it.
@@ -87,6 +89,14 @@ func (a *App) Identity() *identity.Service {
 func (a *App) Agents() *agent.Service {
 	if o := a.open.Load(); o != nil {
 		return o.agents
+	}
+	return nil
+}
+
+// Together returns nil until the instance is open.
+func (a *App) Together() *together.Service {
+	if o := a.open.Load(); o != nil {
+		return o.together
 	}
 	return nil
 }
@@ -301,7 +311,7 @@ func (a *App) publish(i *instance.Instance) *identity.Service {
 	accounts.SetLimiter(agents)
 	a.open.Store(&opened{i, s, spaces, accounts, budgets, payments, export.NewService(i.Store(), accounts, budgets),
 		forecasts, transfers, unusual.NewService(i.Store(), payments), goal.NewService(i.Store(), accounts, forecasts, payments, spaces),
-		agents})
+		agents, together.NewService(i.Store(), spaces, accounts)})
 	return s
 }
 

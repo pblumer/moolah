@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"uuid"
 
@@ -119,4 +120,24 @@ func (s *Store) MovementSums(ctx context.Context, scope space.Scope, from, to le
 		WHERE e.space_id = ? AND e.date BETWEEN ? AND ? AND a.kind = 'clearing' AND e.kind IN ('sent', 'received')
 		GROUP BY e.kind, p.currency, p.scale ORDER BY p.currency`, scope.SpaceID(), from, to)
 	return collectAmounts(rows, err)
+}
+
+func (s *Store) InnerMovements(ctx context.Context, scope space.Scope, among []space.Scope, from, to ledger.Date) ([]ledger.DatedPosting, error) {
+	spaces := make([]string, len(among))
+	for i, one := range among {
+		spaces[i] = one.SpaceID()
+	}
+	ids, err := json.Marshal(spaces)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT p.account_id, p.minor, p.currency, p.scale, e.kind, e.date
+		FROM entry e CROSS JOIN posting p ON p.entry_id = e.id JOIN account a ON a.id = p.account_id
+		WHERE e.space_id = ? AND e.date BETWEEN ? AND ? AND a.kind = 'clearing' AND e.kind IN ('sent', 'received')
+		AND `+currentEntry+` AND EXISTS (SELECT 1 FROM `+linked+" AND "+active+`
+			AND o.date BETWEEN ? AND ? AND o.space_id IN (SELECT value FROM json_each(?))
+			AND EXISTS (SELECT 1 FROM posting q JOIN account b ON b.id = q.account_id
+				WHERE q.entry_id = o.id AND b.kind = 'clearing' AND q.minor = -p.minor AND q.currency = p.currency))
+		ORDER BY e.date, e.id`, scope.SpaceID(), from, to, from, to, string(ids))
+	return datedPostings(rows, err)
 }

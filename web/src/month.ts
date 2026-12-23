@@ -1,6 +1,6 @@
 // Reports about a month: its page and the short form on the overview.
 
-import { api, type Month, type MonthTotals, type Part } from "./api.ts";
+import { api, type Month, type MonthTotals, type Part, type Sums } from "./api.ts";
 import { load, locale, money, month, rounded, setText, text, today, translated } from "./content.ts";
 import { categoryColor, categoryName, loadNames, type Names } from "./names.ts";
 import { find, render } from "./page.ts";
@@ -24,7 +24,7 @@ export function shortMonth(date: string): string {
 }
 
 /** Sums as a list of terms; what is left comes first on the screen. */
-function describeSums(total: MonthTotals): HTMLElement {
+export function describeSums(total: Sums): HTMLElement {
   const summary = document.createElement("dl");
   summary.className = "sums";
   for (const [key, amount] of [

@@ -82,6 +82,12 @@ func (s *Store) ForeignPostings(ctx context.Context, scope space.Scope, home str
 		FROM entry e CROSS JOIN posting p ON p.entry_id = e.id JOIN account a ON a.id = p.account_id
 		WHERE e.space_id = ? AND e.date BETWEEN ? AND ? AND p.currency <> ? AND a.kind IN ('category', 'opening', 'clearing')
 		AND `+currentEntry+" ORDER BY e.date, e.id, p.position", scope.SpaceID(), from, to, home)
+	return datedPostings(rows, err)
+}
+
+// datedPostings reads rows with the columns account, minor, currency, scale,
+// kind and date.
+func datedPostings(rows *sql.Rows, err error) ([]ledger.DatedPosting, error) {
 	if err != nil {
 		return nil, err
 	}

@@ -27,6 +27,7 @@ import (
 	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/space"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
+	"github.com/pblumer/moolah/internal/together"
 	"github.com/pblumer/moolah/internal/unusual"
 	"github.com/pblumer/moolah/internal/vault"
 )
@@ -65,6 +66,7 @@ type caller struct {
 	unusual   *unusual.Service
 	goals     *goal.Service
 	agents    *agent.Service
+	together  *together.Service
 }
 
 func newAPI(application *app.App, hosts map[string]bool) *api {
@@ -95,6 +97,8 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.private("POST /api/v1/people/{person}/blocking", a.decidePerson((*identity.Service).Block))
 	a.private("POST /api/v1/people/{person}/unblocking", a.decidePerson((*identity.Service).Unblock))
 	a.private("POST /api/v1/people/{person}/administration", a.decidePerson((*identity.Service).HandOver))
+	a.private("GET /api/v1/together/{month}", a.getTogether)
+	a.private("PUT /api/v1/together", a.saveTogether)
 	a.private("GET /api/v1/spaces", a.listSpaces)
 	a.private("POST /api/v1/spaces", a.createSpace)
 	a.space("GET /api/v1/spaces/{space}", space.View, a.getSpace)
@@ -272,7 +276,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 // services are those of the open instance, on behalf of a person.
 func (a *api) services(p identity.Person, token string) caller {
 	return caller{p, token, a.app.Identity(), a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(),
-		a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents()}
+		a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents(), a.app.Together()}
 }
 
 func sessionToken(r *http.Request) string {
@@ -700,6 +704,8 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusNotFound, "space_not_found")
 	case errors.Is(err, space.ErrForbidden):
 		fail(w, http.StatusForbidden, "role_insufficient")
+	case errors.Is(err, together.ErrInvalid):
+		fail(w, http.StatusUnprocessableEntity, "together_invalid")
 	case errors.Is(err, space.ErrInvitation):
 		fail(w, http.StatusNotFound, "invitation_invalid")
 	case errors.Is(err, space.ErrAlreadyMember):
