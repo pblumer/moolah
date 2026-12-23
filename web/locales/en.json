@@ -303,7 +303,7 @@
   "error.member_not_possible": "This is only possible in a shared space.",
   "error.model_invalid": "A model needs an address on the computer this runs on, such as http://127.0.0.1:11434, and a name without spaces.",
   "error.movements_differ": "The amounts or dates differ. Check them, then press the button again to link anyway.",
-  "error.network": "The program cannot be reached. Is it still running?",
+  "error.network": "The program cannot be reached. This device needs a connection to the computer {name} runs on.",
   "error.newer_data": "The data was written by a newer version of this program. Please update the program.",
   "error.not_in_inbox": "This transaction already has its category.",
   "error.not_signed_in": "You are no longer signed in.",

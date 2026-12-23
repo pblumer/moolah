@@ -2,18 +2,27 @@ package httpserver
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"image/png"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/pblumer/moolah/internal/branding"
 )
 
 var testAssets = fstest.MapFS{
 	"index.html":       {Data: []byte(`<title>{{.Name}}</title>`)},
+	"unreachable.html": {Data: []byte(`<h1>{{.Name}}</h1>`)},
+	"icons/192.png":    {Data: []byte("\x89PNG")},
 	"js/main.js":       {Data: []byte(`export {};`)},
 	"locales/en.json":  {Data: []byte(`{}`)},
 	".gitkeep":         {Data: nil},
@@ -47,6 +56,8 @@ func TestRoutes(t *testing.T) {
 		{"HEAD", "/", 200, "text/html; charset=utf-8"},
 		{"GET", "/js/main.js", 200, "text/javascript; charset=utf-8"},
 		{"GET", "/locales/en.json", 200, "application/json"},
+		{"GET", "/icons/192.png", 200, "image/png"},
+		{"GET", "/manifest.webmanifest", 200, "application/manifest+json"},
 		{"GET", "/healthz", 200, "application/json"},
 		{"GET", "/js/", 404, ""},
 		{"GET", "/.gitkeep", 404, ""},
@@ -86,11 +97,13 @@ func TestAgentsWithoutTokens(t *testing.T) {
 	}
 }
 
-func TestIndexContainsProductName(t *testing.T) {
+func TestPagesContainProductName(t *testing.T) {
 	t.Parallel()
-	body, _ := io.ReadAll(request(t, "GET", "localhost:7420", "/").Body)
-	if strings.Contains(string(body), "{{") || !strings.Contains(string(body), "<title>") {
-		t.Fatalf("template was not rendered: %s", body)
+	for _, path := range []string{"/", "/unreachable.html", "/manifest.webmanifest"} {
+		body, _ := io.ReadAll(request(t, "GET", "localhost:7420", path).Body)
+		if !strings.Contains(string(body), branding.Name) || strings.Contains(string(body), "{{") {
+			t.Errorf("%s: %s", path, body)
+		}
 	}
 }
 
@@ -140,6 +153,26 @@ func TestAssetRevalidation(t *testing.T) {
 	}
 	if got := request(t, "GET", "localhost:7420", "/js/main.js", "If-None-Match", etag).StatusCode; got != 304 {
 		t.Fatalf("status = %d, want 304", got)
+	}
+}
+
+// TestManifest checks that the files the manifest names are part of the page.
+func TestManifest(t *testing.T) {
+	t.Parallel()
+	var m struct{ Icons []struct{ Src, Sizes string } }
+	if err := json.Unmarshal(manifest(), &m); err != nil || len(m.Icons) != 3 {
+		t.Fatal(m, err)
+	}
+	for _, icon := range m.Icons {
+		f, err := os.Open(filepath.Join("../../../web/static", icon.Src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		size, err := png.DecodeConfig(f)
+		_ = f.Close()
+		if err != nil || fmt.Sprintf("%dx%d", size.Width, size.Height) != icon.Sizes {
+			t.Errorf("%s: %dx%d, %v", icon.Src, size.Width, size.Height, err)
+		}
 	}
 }
 

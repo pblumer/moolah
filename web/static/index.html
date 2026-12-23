@@ -5,8 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="application-name" content="{{.Name}}" />
     <title>{{.Name}}</title>
+    <meta name="theme-color" content="#0e4a5c" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="stylesheet" href="/style.css" />
+    <script defer src="/js/reload.js"></script>
     <script type="module" src="/js/main.js"></script>
   </head>
   <body data-state="loading">
@@ -60,7 +64,22 @@
         <p id="message" class="message" role="alert" hidden></p>
         <p id="saved" role="status"></p>
       </div>
-      <p data-view="loading" data-i18n="view.loading">Loading…</p>
+      <div data-view="loading">
+        <p data-i18n="view.loading">Loading…</p>
+        <!-- Appears after a while without any script, because one may be missing. -->
+        <div id="not-loaded" class="every-language" role="alert">
+          <div class="fields" lang="en">
+            <h2>{{.Name}} did not load completely</h2>
+            <p>Something did not arrive. This device needs a connection to the computer {{.Name}} runs on.</p>
+            <p><a class="button reload" href="/">Load again</a></p>
+          </div>
+          <div class="fields" lang="de">
+            <h2>{{.Name}} wurde nicht vollständig geladen</h2>
+            <p>Etwas ist nicht angekommen. Dieses Gerät braucht eine Verbindung zum Computer, auf dem {{.Name}} läuft.</p>
+            <p><a class="button reload" href="/">Nochmals laden</a></p>
+          </div>
+        </div>
+      </div>
       <p data-view="needs_link" data-i18n="view.needs_link" hidden>{{.Name}} has not been set up yet. Open the setup link that the program showed when it started.</p>
 
       <div data-view="closed" class="fields" hidden>

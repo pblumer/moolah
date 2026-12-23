@@ -1,0 +1,66 @@
+/* The page "not reachable" stands alone: the browser keeps it with this file
+   only. The colors are those of the theme "mountains". */
+:root {
+  color-scheme: light dark;
+  font:
+    1rem / 1.5 system-ui,
+    sans-serif;
+  color: light-dark(#12262d, #e6eff1);
+  background: light-dark(#0e4a5c, #0a3442);
+}
+
+body {
+  display: grid;
+  gap: 1rem;
+  place-content: center;
+  min-height: 100dvh;
+  margin: 0;
+}
+
+section {
+  box-sizing: border-box;
+  max-width: 27rem;
+  margin: 1.25rem;
+  padding: 1.5rem;
+  border-radius: 1.75rem;
+  background: light-dark(#ffffff, #172a31);
+}
+
+[hidden] {
+  display: none;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+
+ul {
+  padding-inline-start: 1.25rem;
+}
+
+li + li {
+  margin-top: 0.5rem;
+}
+
+.reload {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0 1.375rem;
+  border-radius: 1.5rem;
+  font-weight: 600;
+  color: light-dark(#ffffff, #0b2129);
+  background: light-dark(#0e4a5c, #8fd0e2);
+  text-decoration: none;
+}
+
+.reload:focus-visible {
+  outline: 3px solid light-dark(#0e4a5c, #8fd0e2);
+  outline-offset: 2px;
+}
+
+[aria-busy="true"] .reload {
+  opacity: 0.6;
+}

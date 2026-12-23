@@ -13,7 +13,7 @@ PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 win
 STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
-.PHONY: build web release smoke browser check measure accuracy notices fmt vet staticcheck vuln test web-check clean
+.PHONY: build web release smoke browser check measure accuracy notices icons fmt vet staticcheck vuln test web-check clean
 
 build: web
 	$(GOBUILD) -o bin/$(NAME) ./cmd/moolah
@@ -51,6 +51,12 @@ fmt:
 # Run after changing a dependency and reviewing its license.
 notices:
 	UPDATE_NOTICES=1 go test -count=1 ./internal/notices
+
+# Run after changing an icon. Needs rsvg-convert; the results are checked in.
+icons:
+	for size in 192 512; do rsvg-convert -w $$size web/static/icon.svg -o web/static/icons/$$size.png; done
+	rsvg-convert -w 512 web/icons/full.svg -o web/static/icons/full.png
+	rsvg-convert -w 180 web/icons/full.svg -o web/static/icons/apple.png
 
 vet:
 	go vet ./...

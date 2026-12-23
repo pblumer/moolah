@@ -85,6 +85,12 @@
     U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+@keyframes appear {
+  to {
+    visibility: visible;
+  }
+}
+
 /* Everything that makes up the look; the rest of this file only uses it. Every
    theme sets the same values, so that the examples in the settings can stand
    inside of another theme. */
@@ -795,6 +801,23 @@
 
   body:not([data-state="signed_in"]) :is(#early, #status p) {
     border-radius: var(--radius);
+  }
+
+  /* See reload.ts. The time passes only while the page is loading. */
+  #not-loaded {
+    display: grid;
+    gap: 1.5rem;
+    visibility: hidden;
+    animation: appear 0s 10s forwards;
+  }
+
+  [data-state="failed"] #not-loaded {
+    visibility: visible;
+    animation: none;
+  }
+
+  [data-state="failed"] [data-view="loading"] > p {
+    display: none;
   }
 
   #scenery {

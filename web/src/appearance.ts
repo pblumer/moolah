@@ -13,6 +13,8 @@ export function useAppearance(chosen: Appearance): void {
     (form.elements.namedItem(name) as RadioNodeList).value = chosen[name];
     remember(name, chosen[name]);
   }
+  // Phones color the edge of the screen like the top of the page.
+  find<HTMLMetaElement>('meta[name="theme-color"]').content = getComputedStyle(find("#top")).backgroundColor;
   redraw();
 }
 
