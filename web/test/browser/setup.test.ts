@@ -2303,6 +2303,7 @@ describe("setup", { concurrency: true }, () => {
       await chooseAppearance(page, expected.saved);
       await openFromMenu(page, "settings");
       await openPage(page, "people");
+      await page.waitFor("document.querySelector('#defaults [name=currency]').value"); // loaded
       await arrive(page, "signed_in");
       await page.evaluate("document.querySelector('#defaults [name=currency]').value = 'SEK'");
       await page.idle();
@@ -2362,6 +2363,7 @@ describe("setup", { concurrency: true }, () => {
       assert.equal(await choice("#settings", "time_zone"), "Europe/Zurich");
       assert.equal(await choice("#settings", "locale"), expected.lang);
       await openPage(page, "people");
+      await page.waitFor("document.querySelector('#defaults [name=currency]').value"); // loaded
       assert.equal(await choice("#defaults", "currency"), "SEK");
       assert.equal(await choice("#defaults", "fiscal_year_start_month"), "4");
       await importTransfer(page, root);
