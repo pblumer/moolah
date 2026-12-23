@@ -46,3 +46,16 @@ The program opens no connection to other computers. Fetching a certificate by it
 - A proxy sees everything in clear text, so it has to run on the same computer.
 - Password only, no second factor. Passkeys become possible with HTTPS (ADR-0008) and are left for later. Until then the documentation advises a private network and against opening the port to the internet.
 - To check in the spike (M6.4): whether `tailscale serve` and Caddy pass on the original `Host`, and what each does with `Origin`. If one does not, the documentation says how to set it, or does not recommend it.
+
+## Result of the trial (M6.4, 2026-12-23)
+
+- **Caddy 2.11.9**, tried in front of the program: passes on `Host`, `Origin` and cookies unchanged, replaces forged `X-Forwarded-*`, and sets `X-Forwarded-Proto`. A site without HTTPS passes requests on as well, with `http` there. It accepts TLS 1.2 unless told otherwise.
+- **Tailscale 1.106.7**, read in its source code (`ipn/ipnlocal/serve.go`), not tried, because it needs an account: passes on `Host` to an address and port (not to a Unix socket), and sets `X-Forwarded-Proto` only for HTTPS. `Origin` is not touched. The trial with real devices belongs to M6.11.
+- Both can therefore be recommended without special settings. A proxy that was set up without HTTPS would have let passwords cross the network in clear text. So the remote door refuses, behind a proxy, every request without `X-Forwarded-Proto: https`. The header only ever refuses; it opens nothing.
+
+Details decided while implementing:
+
+- `--public-url` switches the remote door on; `--proxy-port` (7443) is its port behind a proxy. The address needs a name with a dot, not an IP address.
+- At the remote door, an instance that is not set up, has no owner or is locked gives one answer, `closed`, so the network does not learn which.
+- `Strict-Transport-Security` lasts 30 days from the last visit. Longer would only make it harder to stop using the address, and browsers apply it to all ports of the name.
+- Every name, invented or not, has the same limit on guessing. Before, the limits told which names exist. Only one password is checked at a time for the remote door, so one of the two places stays free for the computer itself.

@@ -349,7 +349,7 @@ func TestMigratePeople(t *testing.T) {
 	var administrator, states string
 	var ids int
 	if err := s.db.QueryRow(`SELECT (SELECT group_concat(person_id) FROM administrator),
-		(SELECT group_concat(person_id || signed_in_at) FROM person_state), (SELECT count(DISTINCT id) FROM session WHERE length(id) = 32)`).
+		(SELECT group_concat(person_id || signed_in_at) FROM person_state), (SELECT count(DISTINCT id) FROM session WHERE length(id) = 32 AND door = 'local')`).
 		Scan(&administrator, &states, &ids); err != nil || administrator != "z" || states != "z2026-03" || ids != 2 {
 		t.Errorf("%q %q %d %v", administrator, states, ids, err)
 	}
@@ -360,6 +360,7 @@ func TestMigratePeople(t *testing.T) {
 		"INSERT INTO person_state (person_id, blocked_at) VALUES ('z', '2026')",
 		`INSERT INTO person_state (person_id, blocked_at) VALUES ('a', '2026'); UPDATE administrator SET person_id = 'a'`,
 		`INSERT INTO session (token_hash, person_id, created_at, last_seen_at, expires_at, id) VALUES (randomblob(32), 'a', '', '', '', 'new')`,
+		"UPDATE session SET door = 'remote'",
 		`INSERT INTO agent (id, person_id, name, token_hash, expires_at, created_at) VALUES ('g', 'a', 'A', randomblob(32), '', '')`,
 	} {
 		if _, err := s.db.Exec(change); err == nil {

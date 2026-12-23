@@ -22,6 +22,7 @@ import "./month.ts";
 import { mountains } from "./mountains.ts";
 import {
   find,
+  onClick,
   onSubmit,
   parameters,
   remember,
@@ -223,6 +224,7 @@ onSubmit(ownerForm, async () => {
   await show(await (confirmation ? api.finish(owner, confirmation) : api.createOwner(owner)));
 });
 
+onClick("#try-again", load);
 onSubmit(unlockForm, async () => show(await api.unlock(value(unlockForm, "passphrase"))));
 
 onSubmit(signInForm, async () =>

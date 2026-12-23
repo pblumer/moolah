@@ -36,8 +36,10 @@ func (b *bucket) take(now time.Time) {
 	b.used++
 }
 
-// Limiter slows down guessing. Callers must use a fixed set of names: only people who exist get their
-// own; all other names share "", so invented names cannot fill the memory.
+// Limiter slows down guessing. Every name gets its own bucket, whether it
+// exists or not, so that the answers do not tell which names exist. Names are
+// forgotten when all their attempts have counted back; the total bounds how
+// many there can be before that, so invented names cannot fill the memory.
 type Limiter struct {
 	mu    sync.Mutex
 	total bucket
@@ -53,14 +55,19 @@ func NewLimiter() *Limiter {
 func (l *Limiter) Take(name string, now time.Time) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	for other, b := range l.names {
+		if b.wait(now); b.used == 0 {
+			delete(l.names, other)
+		}
+	}
 	b := l.names[name]
 	if b == nil {
 		b = &bucket{burst: 5, interval: 30 * time.Second}
-		l.names[name] = b
 	}
 	if wait := max(l.total.wait(now), b.wait(now)); wait > 0 {
 		return wait
 	}
+	l.names[name] = b
 	l.total.take(now)
 	b.take(now)
 	return 0

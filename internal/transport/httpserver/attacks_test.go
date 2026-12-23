@@ -143,7 +143,7 @@ func TestAttacks(t *testing.T) {
 		"key in the path":  {"/mcp/" + token, nil},
 		"browser origin":   {"/mcp", map[string]string{"Authorization": "Bearer " + token, "Origin": "http://127.0.0.1:7420"}},
 		"browser request":  {"/mcp", map[string]string{"Authorization": "Bearer " + token, "Sec-Fetch-Site": "same-origin"}},
-		"key as a cookie":  {"/mcp", map[string]string{"Cookie": cookieName + "=" + token}},
+		"key as a cookie":  {"/mcp", map[string]string{"Cookie": localDoor(7420).cookieName() + "=" + token}},
 		"another scheme":   {"/mcp", map[string]string{"Authorization": "Basic " + token}},
 		"revoked or wrong": {"/mcp", map[string]string{"Authorization": "Bearer " + token + "x"}},
 		"control":          {"/mcp", map[string]string{"Authorization": "Bearer " + token}},

@@ -1,4 +1,5 @@
-// Package httpserver delivers the embedded UI and the API on the loopback interface.
+// Package httpserver delivers the embedded UI and the API: on the loopback
+// interface, and to other devices if somebody asks for it (ADR-0016).
 package httpserver
 
 import (
@@ -47,7 +48,7 @@ var contentTypes = map[string]string{
 }
 
 // Listen opens a loopback listener. Port 0 selects a free port.
-// There is deliberately no way to pass another address.
+// There is deliberately no way to pass another address; see ListenRemote.
 func Listen(port int) (net.Listener, error) {
 	if port < 0 || port > 65535 {
 		return nil, fmt.Errorf("port %d is outside 0-65535", port)
@@ -59,67 +60,114 @@ func Listen(port int) (net.Listener, error) {
 type Config struct {
 	Assets fs.FS
 	App    *app.App
+	Remote *Remote // nil unless other devices may get in
+	port   int     // of the local door
 }
 
 // Serve handles requests until ctx is cancelled, then shuts down gracefully.
-func Serve(ctx context.Context, ln net.Listener, config Config) error {
-	addr, ok := ln.Addr().(*net.TCPAddr)
-	if !ok || !addr.IP.IsLoopback() {
-		_ = ln.Close()
-		return fmt.Errorf("refusing to serve on non-loopback address %s", ln.Addr())
-	}
-	handler, err := NewHandler(config, addr.Port)
+// The second listener is for other devices and nil without config.Remote.
+func Serve(ctx context.Context, local, remote net.Listener, config Config) error {
+	servers, err := prepare(local, remote, config)
 	if err != nil {
-		_ = ln.Close()
+		_ = local.Close()
+		if remote != nil {
+			_ = remote.Close()
+		}
 		return err
 	}
-	srv := &http.Server{
-		Handler:           handler,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
-		MaxHeaderBytes:    maxHeaderBytes,
+	served := make(chan error, len(servers))
+	for _, s := range servers {
+		go func() { served <- s.run() }()
 	}
-
-	served := make(chan error, 1)
-	go func() { served <- srv.Serve(ln) }()
-
+	open := len(servers)
 	select {
-	case err := <-served:
-		return err
+	case err = <-served: // one door alone is not what was asked for
+		open--
 	case <-ctx.Done():
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		_ = srv.Close()
-		return fmt.Errorf("shut down: %w", err)
+	for _, s := range servers {
+		if failed := s.srv.Shutdown(shutdownCtx); failed != nil {
+			_ = s.srv.Close()
+			err = errors.Join(err, fmt.Errorf("shut down: %w", failed))
+		}
 	}
-	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
-		return err
+	for range open {
+		if ended := <-served; !errors.Is(ended, http.ErrServerClosed) {
+			err = errors.Join(err, ended)
+		}
 	}
-	return nil
+	return err
 }
 
-// NewHandler registers one exact route per embedded file, so directories are
-// never listed. The port is needed to validate the Host header.
-func NewHandler(config Config, port int) (http.Handler, error) {
-	assets, hosts := config.Assets, localHosts(port)
-	mux := http.NewServeMux()
-	rest := newAPI(config.App, hosts)
-	mux.Handle("/api/", rest)
-	var agents mcpserver.Authenticator
-	var tools func(*mcp.Server)
-	if config.App != nil {
-		agents, tools = mcpAgents{config.App}, rest.tools
+// served is one door.
+type served struct {
+	srv *http.Server
+	ln  net.Listener
+}
+
+func (s served) run() error {
+	if s.srv.TLSConfig != nil {
+		return s.srv.ServeTLS(s.ln, "", "")
 	}
-	mux.Handle("/mcp", mcpserver.New(agents, tools))
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		_, _ = w.Write([]byte(`{"status":"ok"}` + "\n"))
-	})
+	return s.srv.Serve(s.ln)
+}
+
+func prepare(local, remote net.Listener, config Config) ([]served, error) {
+	if !isLoopback(local) {
+		return nil, fmt.Errorf("refusing to serve on non-loopback address %s", local.Addr())
+	}
+	if (remote == nil) != (config.Remote == nil) {
+		return nil, errors.New("the door to other devices needs a listener and an address")
+	}
+	uploads := make(chan struct{}, 1)
+	config.port = local.Addr().(*net.TCPAddr).Port
+	handler, err := newHandler(config, localDoor(config.port), uploads)
+	if err != nil {
+		return nil, err
+	}
+	out := []served{{newServer(handler, nil), limited(local, maxConnections)}}
+	if remote == nil {
+		return out, nil
+	}
+	if err := checkRemote(remote, config.Remote.Certificate); err != nil {
+		return nil, err
+	}
+	if handler, err = newHandler(config, config.Remote.door(), uploads); err != nil {
+		return nil, err
+	}
+	return append(out, served{newServer(handler, config.Remote), limited(remote, maxConnections)}), nil
+}
+
+// NewHandler serves the local door. The port is needed to validate the Host
+// header.
+func NewHandler(config Config, port int) (http.Handler, error) {
+	config.port = port
+	return newHandler(config, localDoor(port), make(chan struct{}, 1))
+}
+
+// newHandler registers one exact route per embedded file, so directories are
+// never listed. The doors share uploads, see api.
+func newHandler(config Config, d door, uploads chan struct{}) (http.Handler, error) {
+	assets := config.Assets
+	mux := http.NewServeMux()
+	rest := newAPI(config, d, uploads)
+	mux.Handle("/api/", rest)
+	// Agents stay on the computer itself.
+	if !d.remote() {
+		var agents mcpserver.Authenticator
+		var tools func(*mcp.Server)
+		if config.App != nil {
+			agents, tools = mcpAgents{config.App}, rest.tools
+		}
+		mux.Handle("/mcp", mcpserver.New(agents, tools))
+		mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write([]byte(`{"status":"ok"}` + "\n"))
+		})
+	}
 
 	index, err := renderIndex(assets)
 	if err != nil {
@@ -145,7 +193,14 @@ func NewHandler(config Config, port int) (http.Handler, error) {
 		return nil, fmt.Errorf("read embedded frontend: %w", err)
 	}
 
-	return secureHeaders(requireHost(hosts, http.MaxBytesHandler(mux, maxUploadBytes))), nil
+	inner := http.MaxBytesHandler(mux, maxUploadBytes)
+	if d.proxied {
+		inner = requireHTTPS(inner)
+	}
+	if d.remote() {
+		inner = strictTransportSecurity(inner)
+	}
+	return secureHeaders(requireHost(d.hosts, inner)), nil
 }
 
 func renderIndex(assets fs.FS) ([]byte, error) {

@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M6.3 (2026-12-23). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M6.4 (2026-12-23). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -9,12 +9,13 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 ## Assumptions
 
 - The operating system, the browser and the person's user account are not compromised. Malware running as the same user can read the passphrase while it is typed and the data while it is unlocked. Nothing here prevents that.
-- The program listens on 127.0.0.1 only. There is no option for another address.
+- Without options the program listens on 127.0.0.1 only. Whoever switches on access from other devices (ADR-0016) keeps the address in a private network, and a proxy runs on the same computer.
 - The owner keeps the recovery key away from the computer.
 
 ## Boundaries
 
 1. Browser to program: HTTP on loopback. Other users, programs and websites can try to reach the port.
+   If switched on, a second door for other devices, always over HTTPS. Everybody in that network can try to reach it.
 2. Program to disk: data directory and backups.
 3. Person to data: the passphrase unlocks all data; a password identifies one person.
 4. Source code to executable: dependencies and build.
@@ -28,6 +29,9 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Another user of the computer reads files | Private file modes; secret files with wider access are refused | Instance and command tests on Linux and macOS | Access rights are not checked on Windows |
 | Another local user or program calls the port | Session required on every route not on the public list; setup needs the one-time link; attempts are limited | API tests compare the public routes with a fixed list | Can see whether the instance is set up and locked, and can delay sign-in or unlocking by guessing |
 | Another program takes the port first and imitates the page | None. The program fails to start if its port is taken | - | Check that the program started before typing the passphrase |
+| Somebody in the network reads or changes what a device sends | The remote door exists only with HTTPS: either TLS 1.3 with a certificate checked at the start, whose key others cannot read, or a proxy on this computer, and then only requests that it received over HTTPS. Without a certificate the program refuses every address except 127.0.0.1. `Secure` cookie, `Strict-Transport-Security` | `TestHTTPS`, `TestRemoteNeedsHTTPS`, `TestRemoteNames`, `TestRefusedCertificates`, launch tests on three systems | The proxy sees everything in clear text. The first visit with `http://` can be redirected by an attacker |
+| Somebody in the network gets in, or learns something | One public name for `Host` and `Origin`; without it not even the certificate is shown. The remote door has no setup, passphrase, MCP or health route, and does not tell whether the instance is set up or locked. A door is a property of the listener, never of a header. A session works only at its door | `TestRemoteHasLess`, `TestLockedRemote`, `TestSessionsOfOneDoor`, `TestOtherDevices`, browser test over HTTPS | Password only, no second factor. The documentation advises against opening the address to the internet, but the program cannot prevent it |
+| Guessing from the network locks people out at the computer | Each door counts for itself, and one of the two places for password calculations stays free for the computer | `TestDoors`, `TestRemoteGuesses` | People on other devices can be delayed by somebody in the network who guesses |
 | Website attacks the port (CSRF, DNS rebinding) | Exact `Origin` and `Host`, JSON only, `SameSite=Strict` cookie | API and server tests | Browser defects |
 | Injected script (XSS) | Strict content security policy, no inline code, texts set as text, cookie hidden from scripts | Server tests, browser test | Names, notes and tags are the only foreign text so far; texts of statements are covered by the browser test |
 | A signed-in person reaches a space of somebody else | One decision per request; storage accepts only its result. Unknown and foreign spaces give the same answer | A test runs every space route with every role and a stranger; new routes fail without a case | Routes outside of spaces need a manual review. Whoever knows the passphrase can reset passwords and so reach all spaces |
@@ -64,7 +68,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | A local language model is misled by a transaction text, or a model setting sends data elsewhere | Off by default; only the owner names it, only `http://127.0.0.1:PORT`; the client dials nothing but 127.0.0.1, uses no proxy and follows no redirect. Only the transaction asked about and the category names of its kind in this space are sent, with the texts inside JSON. Only the number of a sent category counts, and it only preselects; a person saves. Time and size limits | `TestModelSuggestions`, `TestAnswers`, `TestNowhereElse`, `TestLoopbackOnly` | Another program of the same user can listen on the port and receive what is sent |
 | `moolah mcp` leaks the key or reaches another computer | It forwards only to a loopback address with a port, opens no database, and refuses a key file that other users can read; the key is never on the command line. Everything is checked by the instance as for any call to `/mcp` | `TestMCPEndpoint`, `TestForward`, `TestSampleAgent` | A key in the environment of a client can be read by other programs of the same user, like the browser's cookies. Windows file permissions are not checked |
 | A web page or another program uses `/mcp` | `Origin` and `Sec-Fetch-Site` are refused, only a Bearer token counts, the host check applies, at most 1 MB per request, no sessions on the server | `TestRefused`, `TestAgentsWithoutTokens` | Any local program that holds a token can call |
-| Guessed password or stolen session | Argon2id, rate limits, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
+| Guessed password or stolen session | Argon2id, rate limits that are the same for names that exist and invented ones, expiry, sign-out everywhere | Identity tests | No second factor. Limits restart with the program. Another web server on the same host name can receive the cookie |
 | The administrator reaches the finances of others, or somebody else gets the rights of the administrator | The administrator sees names and sign-ins, never spaces; every right is checked in the transaction of the change; exactly one person has it, who cannot be blocked, enforced by triggers (ADR-0017) | `TestAdministrator`, `TestOneAdministrator`, `TestPeople`, `TestMigratePeople` | Whoever knows the passphrase can read everything and reset passwords, usually the administrator. The page says so |
 | A blocked person continues with an open browser or an agent | Blocking ends the sessions and revokes the agents in one transaction; triggers refuse new ones from requests that were already running | `TestAdministrator`, `TestPeople`, `TestMigratePeople` | A request that already runs is finished. What the person exported stays with them |
 | Somebody at an open browser takes over the account | Changing the password needs the current one, with the limits of the sign-in; a person sees their sessions and can end each | `TestChangePassword`, `TestSessions` | They can use the session until it ends. The description of a browser is what the browser claims |
@@ -78,7 +82,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Full account or card numbers leak | Never requested; at most four characters are accepted by application and database | `TestRefusedAccounts`, `TestCategories` | Somebody can type a number into a name |
 | Changed database or backup file | Encrypted backup detects changes; integrity check for the database | Vault and spike tests | Someone with write access can restore an older state unnoticed |
 | Lost passphrase or device | Recovery key, backup and restore on another computer | Smoke test | If both secrets are lost, so is the data. Backups are started by hand |
-| Excessive requests | Body and header limits, timeouts, at most two password calculations at once | API and server tests | No limit for connections. A search through 100,000 entries stays below 300 ms, but a signed-in person can repeat it at will. The same goes for a budget proposal and a forecast, which take longer. Exports are made one at a time |
+| Excessive requests | Body and header limits, timeouts, at most 200 connections for each door, at most two password calculations at once | API and server tests, `TestConnectionLimit` | One device in the network can use up the connections of the remote door, not those of the computer itself. A search through 100,000 entries stays below 300 ms, but a signed-in person can repeat it at will. The same goes for a budget proposal and a forecast, which take longer. Exports are made one at a time |
 | Malicious or vulnerable dependency | Few and pinned dependencies, govulncheck and npm audit in CI, actions pinned by hash, license test | CI | Executables are not signed. The encryption module has no known independent audit |
 | Data leaves the computer | The code opens no outgoing connection except two to this computer: `moolah mcp` to the instance and the optional language model, both only to 127.0.0.1; no telemetry. The pages may only call the program itself (content security policy) | Code review for M0.6, searched again for M3.7, M4.8 and M5.8; `TestMCPEndpoint`, `TestLoopbackOnly`; server tests for the policy | The search is not enforced by a test |
 
@@ -92,7 +96,7 @@ Each later area starts with tests for what must be refused, next to the feature:
 | M2 | Oversized, malformed and malicious files; texts in statements used as markup or instructions; repeated imports |
 | M3 | Formulas in exported spreadsheets; exports across spaces |
 | M5 | Expired, revoked, replayed and altered approvals; prompt injection; bulk reading by agents. Done in M5.8: `TestAttacks` plays payload substitution, replay, approval after a change, an agent of another person, and the key in a URL, a path, a cookie, with a browser origin or at the REST API, against the whole server |
-| M6 | Remote access without HTTPS or sign-in; invitations used twice |
+| M6 | Remote access without HTTPS or sign-in (done in M6.4); invitations used twice (done in M6.2) |
 
 ## Required before real financial data
 

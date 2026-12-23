@@ -115,7 +115,7 @@ func (s *Store) HandOver(ctx context.Context, by, id string) error {
 }
 
 func (s *Store) Sessions(ctx context.Context, personID string, now, idleSince time.Time) ([]identity.Session, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, token_hash, device, created_at, last_seen_at, expires_at FROM session
+	rows, err := s.db.QueryContext(ctx, `SELECT id, token_hash, device, door, created_at, last_seen_at, expires_at FROM session
 		WHERE person_id = ? AND expires_at > ? AND last_seen_at > ? ORDER BY last_seen_at DESC, id`, personID, stamp(now), stamp(idleSince))
 	if err != nil {
 		return nil, err
@@ -126,7 +126,7 @@ func (s *Store) Sessions(ctx context.Context, personID string, now, idleSince ti
 		one := identity.Session{PersonID: personID}
 		var hash []byte
 		var created, seen, until string
-		if err := rows.Scan(&one.ID, &hash, &one.Device, &created, &seen, &until); err != nil {
+		if err := rows.Scan(&one.ID, &hash, &one.Device, &one.Door, &created, &seen, &until); err != nil {
 			return nil, err
 		}
 		copy(one.Token[:], hash)

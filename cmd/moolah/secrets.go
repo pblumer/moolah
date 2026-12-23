@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"runtime"
 	"strings"
 
 	"golang.org/x/term"
+
+	"github.com/pblumer/moolah/internal/privatefile"
 )
 
 const maxSecretBytes = 4 << 10
@@ -70,24 +71,9 @@ func (a app) newSecret(file, option, kind string) (string, error) {
 }
 
 func readSecretFile(path string) (string, error) {
-	f, err := os.Open(path)
+	data, err := privatefile.Read(path, maxSecretBytes)
 	if err != nil {
 		return "", err
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil {
-		return "", err
-	}
-	if runtime.GOOS != "windows" && info.Mode().IsRegular() && info.Mode().Perm()&0o077 != 0 {
-		return "", fmt.Errorf("other users can access %s; restrict it with: chmod 600", path)
-	}
-	data, err := io.ReadAll(io.LimitReader(f, maxSecretBytes+1))
-	if err != nil {
-		return "", err
-	}
-	if len(data) > maxSecretBytes {
-		return "", fmt.Errorf("%s is too large for a secret", path)
 	}
 	// Editors add one line ending; anything else belongs to the secret.
 	return strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r"), nil

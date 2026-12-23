@@ -435,7 +435,7 @@ func (h household) newAccount(t *testing.T) string {
 // route fails here until it has a case.
 func TestSpaceRoutes(t *testing.T) {
 	t.Parallel()
-	routes := newAPI(newApp(t), localHosts(7420)).spaceRoutes
+	routes := newAPI(Config{App: newApp(t)}, localDoor(7420), nil).spaceRoutes
 	for pattern := range spaceCases {
 		if _, ok := routes[pattern]; !ok {
 			t.Errorf("%s no longer exists", pattern)
@@ -565,7 +565,7 @@ func TestReviewedRoutes(t *testing.T) {
 		"GET /api/v1/spaces", "POST /api/v1/spaces",
 		"GET /api/v1/agents", "POST /api/v1/agents", "PUT /api/v1/agents/{agent}", "POST /api/v1/agents/{agent}/renewal",
 		"POST /api/v1/agents/{agent}/revocation", "DELETE /api/v1/session", "DELETE /api/v1/sessions", "/api/"}
-	if got := newAPI(newApp(t), localHosts(7420)).privateRoutes; !slices.Equal(got, want) {
+	if got := newAPI(Config{App: newApp(t)}, localDoor(7420), nil).privateRoutes; !slices.Equal(got, want) {
 		t.Errorf("got %v", got)
 	}
 }
@@ -644,7 +644,7 @@ func TestDescription(t *testing.T) {
 			}
 		}
 	}
-	a := newAPI(newApp(t), localHosts(7420))
+	a := newAPI(Config{App: newApp(t)}, localDoor(7420), nil)
 	routes := slices.Concat(a.publicRoutes, a.privateRoutes)
 	for pattern := range a.spaceRoutes {
 		routes = append(routes, pattern)

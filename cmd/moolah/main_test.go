@@ -66,6 +66,10 @@ func TestVersion(t *testing.T) {
 func TestInvalidUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{"unknown"}, {""}, {"serve", "extra"}, {"serve", "--listen", "0.0.0.0"}, {"--port", "x"},
+		{"--listen", "0.0.0.0:7443", "--tls-cert", "a", "--tls-key", "b"}, {"--proxy-port", "7443"}, {"--public-url", ""},
+		{"--public-url", "http://a.example"}, {"--public-url", "https://a.example", "--listen", "0.0.0.0:7443"},
+		{"--public-url", "https://a.example", "--tls-cert", "a", "--tls-key", "b"},
+		{"--public-url", "https://a.example", "--proxy-port", "1", "--listen", "0.0.0.0:7443", "--tls-cert", "a", "--tls-key", "b"},
 		{"backup", "--data-dir", "x"}, {"restore", "--data-dir", "x"}, {"init", "--passphrase", "secret"},
 		{"structure"}, {"structure", "--data-dir", "x"},
 	} {

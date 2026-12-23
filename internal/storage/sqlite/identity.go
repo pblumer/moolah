@@ -154,8 +154,8 @@ func (s *Store) CreateSession(ctx context.Context, session identity.Session, pas
 }
 
 func insertSession(ctx context.Context, tx *sql.Tx, s identity.Session) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO session (token_hash, person_id, created_at, last_seen_at, expires_at, id, device)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`, s.Token[:], s.PersonID, stamp(s.Created), stamp(s.LastSeen), stamp(s.Until), s.ID, s.Device); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO session (token_hash, person_id, created_at, last_seen_at, expires_at, id, device, door)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, s.Token[:], s.PersonID, stamp(s.Created), stamp(s.LastSeen), stamp(s.Until), s.ID, s.Device, s.Door); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO person_state (person_id, signed_in_at) VALUES (?, ?)
@@ -168,10 +168,10 @@ func (s *Store) SessionByToken(ctx context.Context, t identity.TokenHash) (ident
 	session := identity.Session{Token: t}
 	var created, seen, until string
 	err := s.db.QueryRowContext(ctx, `SELECT p.id, p.login_name, p.password_hash, p.locale, p.time_zone, p.theme, p.scheme,
-		EXISTS (SELECT 1 FROM administrator WHERE person_id = p.id), s.id, s.device, s.created_at, s.last_seen_at, s.expires_at
+		EXISTS (SELECT 1 FROM administrator WHERE person_id = p.id), s.id, s.device, s.door, s.created_at, s.last_seen_at, s.expires_at
 		FROM session s JOIN person p ON p.id = s.person_id WHERE s.token_hash = ?`, t[:]).
 		Scan(&p.ID, &p.LoginName, &p.PasswordHash, &p.Locale, &p.TimeZone, &p.Appearance.Theme, &p.Appearance.Scheme,
-			&p.Administrator, &session.ID, &session.Device, &created, &seen, &until)
+			&p.Administrator, &session.ID, &session.Device, &session.Door, &created, &seen, &until)
 	if err != nil {
 		return identity.Session{}, identity.Person{}, notFound(err)
 	}

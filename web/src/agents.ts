@@ -67,10 +67,10 @@ function describeGrants(agent: Agent, spaces: Space[]): HTMLElement {
 
 onPage("agents", async () => {
   list.replaceChildren();
-  const [{ agents }, spaces] = await Promise.all([api.agents(), api.spaces()]);
+  const [{ agents, address }, spaces] = await Promise.all([api.agents(), api.spaces()]);
   keyArea.hidden = newKey === "";
   setText("#agent-key-value", newKey);
-  setText("#agent-address", `${location.origin}/mcp`);
+  setText("#agent-address", address);
   copyButton.dataset["i18n"] = "agent.copy";
   newKey = "";
   list.replaceChildren(

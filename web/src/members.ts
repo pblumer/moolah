@@ -134,11 +134,11 @@ onPage("members", async () => {
 });
 
 onSubmit(inviteForm, async () => {
-  const { token } = await api.invite(spaceId(), value(inviteForm, "role"));
+  const { token, address } = await api.invite(spaceId(), value(inviteForm, "role"));
   await show();
   // The fragment is not sent to any server, so no log contains it.
-  setText("#invite-link-value", `${location.origin}/#invite=${token}`);
-  find<HTMLElement>("#invite-link-local").hidden = !["127.0.0.1", "localhost"].includes(location.hostname);
+  setText("#invite-link-value", `${address || location.origin}/#invite=${token}`);
+  find<HTMLElement>("#invite-link-local").hidden = address !== "";
   copyButton.dataset["i18n"] = "member.copy_link";
   linkArea.hidden = false;
   render();

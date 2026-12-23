@@ -51,6 +51,7 @@ type App struct {
 type opened struct {
 	instance  *instance.Instance
 	identity  *identity.Service
+	remote    *identity.Service
 	spaces    *space.Service
 	ledger    *ledger.Service
 	budgets   *budget.Service
@@ -81,6 +82,15 @@ func (a *App) Close() error {
 func (a *App) Identity() *identity.Service {
 	if o := a.open.Load(); o != nil {
 		return o.identity
+	}
+	return nil
+}
+
+// RemoteIdentity is for requests from other devices. It returns nil until the
+// instance is open.
+func (a *App) RemoteIdentity() *identity.Service {
+	if o := a.open.Load(); o != nil {
+		return o.remote
 	}
 	return nil
 }
@@ -309,7 +319,7 @@ func (a *App) publish(i *instance.Instance) *identity.Service {
 	forecasts := forecast.NewService(accounts, budgets, spaces, i.Store(), transfers, i.Store(), i.Store())
 	agents := agent.NewService(i.Store(), spaces, accounts)
 	accounts.SetLimiter(agents)
-	a.open.Store(&opened{i, s, spaces, accounts, budgets, payments, export.NewService(i.Store(), accounts, budgets),
+	a.open.Store(&opened{i, s, s.Remote(), spaces, accounts, budgets, payments, export.NewService(i.Store(), accounts, budgets),
 		forecasts, transfers, unusual.NewService(i.Store(), payments), goal.NewService(i.Store(), accounts, forecasts, payments, spaces),
 		agents, together.NewService(i.Store(), spaces, accounts)})
 	return s

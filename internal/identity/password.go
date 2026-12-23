@@ -39,6 +39,30 @@ func checkPassword(password string) error {
 	return nil
 }
 
+// oneAtATime leaves one of the slots to the computer itself, whatever happens
+// at the remote door.
+var oneAtATime = make(chan struct{}, 1)
+
+func (s *Service) hash(password string) string {
+	defer s.turn()()
+	return hashPassword(password)
+}
+
+func (s *Service) verify(encoded, password string) (bool, error) {
+	defer s.turn()()
+	return verifyPassword(encoded, password)
+}
+
+// turn waits at the remote door until nobody else calculates there, and
+// returns how to let the next one in.
+func (s *Service) turn() func() {
+	if s.door != Remote {
+		return func() {}
+	}
+	oneAtATime <- struct{}{}
+	return func() { <-oneAtATime }
+}
+
 func hashPassword(password string) string {
 	salt := make([]byte, saltLength)
 	_, _ = rand.Read(salt) // never fails; see crypto/rand
