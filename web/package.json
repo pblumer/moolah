@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "check": "biome ci . && tsc -p tsconfig.test.json",
+    "check": "biome ci . && tsc -p tsconfig.test.json && tsc -p tsconfig.worker.json --noEmit",
     "format": "biome check --write .",
     "test": "node --test \"test/*.test.ts\"",
     "test:browser": "node --test \"test/browser/*.test.ts\""

@@ -1,64 +1,14 @@
 // Sets up a new instance with the keyboard only, restarts it and finds the
 // same settings. Runs against the finished executable; see "make browser".
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { createHash, X509Certificate } from "node:crypto";
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, type TestContext, test } from "node:test";
-import { Page, type Secure, waitForOutput } from "./browser.ts";
-
-const passphrase = "synthetic passphrase";
-const password = "synthetic password";
-
-/** The name under which the second person reaches the instance over HTTPS. */
-const publicHost = "moolah.example.net";
-
-/** Makes a certificate for the public name and returns the hash of its key. */
-function makeCertificate(root: string): string {
-  const made = spawnSync("openssl", [
-    ..."req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1".split(" "),
-    ...["-subj", `/CN=${publicHost}`, "-addext", `subjectAltName=DNS:${publicHost}`],
-    ...["-keyout", join(root, "key.pem"), "-out", join(root, "cert.pem")],
-  ]);
-  assert.equal(made.status, 0, String(made.stderr));
-  chmodSync(join(root, "key.pem"), 0o600);
-  const { publicKey } = new X509Certificate(readFileSync(join(root, "cert.pem")));
-  return createHash("sha256")
-    .update(publicKey.export({ type: "spki", format: "der" }))
-    .digest("base64");
-}
-
-/** Starts the program with both doors, with the files of makeCertificate. */
-async function startApp(
-  t: TestContext,
-  root: string,
-  port = "0",
-): Promise<{ app: ChildProcess; address: string; remotePort: string }> {
-  const binary = process.env["APP_BINARY"];
-  assert.ok(binary, "APP_BINARY is not set");
-  const remote = ["--public-url", `https://${publicHost}`, "--listen", "127.0.0.1:0"];
-  remote.push("--tls-cert", join(root, "cert.pem"), "--tls-key", join(root, "key.pem"));
-  const app = spawn(binary, ["serve", "--port", port, "--data-dir", join(root, "data"), ...remote], {
-    env: {},
-  });
-  t.after(() => app.kill());
-  const [, address = "", remotePort = ""] = await waitForOutput(
-    app,
-    "stdout",
-    /(http:\S+\/)\n[\s\S]*listening on 127\.0\.0\.1:(\d+)\)/,
-  );
-  return { app, address, remotePort };
-}
-
-async function stopApp(app: ChildProcess): Promise<void> {
-  const ended = new Promise((resolve) => app.once("exit", resolve));
-  app.kill("SIGINT");
-  assert.equal(await ended, 0);
-}
+import { describe, test } from "node:test";
+import { makeCertificate, passphrase, password, publicHost, startApp, stopApp } from "./app.ts";
+import { keptFiles, Page, type Secure, unreachableFiles } from "./browser.ts";
 
 /** Waits for a view and checks what every view must fulfil. */
 async function arrive(page: Page, view: string): Promise<void> {
@@ -1991,10 +1941,33 @@ async function shareSpace(page: Page, languages: string, own: string, secure: Se
     await click(other, "#confirm-leave-space");
     await other.waitFor(`${isOpen("overview")} && ${spaceTitle} === "${own}"`);
     await other.idle();
+    await lookIntoDevice(other);
     assert.deepEqual(other.problems, []);
   } finally {
     await other.close();
   }
+}
+
+/** The page can be installed, and the browser keeps nothing that Bea saw. */
+async function lookIntoDevice(phone: Page): Promise<void> {
+  await phone.waitFor("navigator.serviceWorker.controller");
+  assert.deepEqual(await phone.send("Page.getInstallabilityErrors"), { installabilityErrors: [] });
+  const { errors, url } = (await phone.send("Page.getAppManifest")) as { errors: unknown[]; url: string };
+  assert.deepEqual([url, errors], [`https://${publicHost}/manifest.webmanifest`, []]);
+  assert.deepEqual(await phone.evaluate("Object.keys(localStorage).sort()"), [
+    "locale",
+    "scheme",
+    "space",
+    "theme",
+  ]);
+  assert.equal(await phone.evaluate("sessionStorage.length"), 0);
+  assert.deepEqual(await phone.evaluate("indexedDB.databases()"), []);
+  assert.deepEqual(await keptFiles(phone), unreachableFiles);
+  // The last text is really there, so the search can find something.
+  const found = await phone.leave(["Joint purse", "Cake from Bea", "synthetic", "cannot be reached"]);
+  const [control = [], ...others] = [...found.values()].reverse();
+  assert.ok(control.length > 0);
+  assert.deepEqual(others, [[], [], []]);
 }
 
 /** Another device sees that the data is locked, and gets in once it is open. */
@@ -2213,6 +2186,10 @@ async function chooseAppearance(page: Page, saved: string): Promise<void> {
     }
   }
   assert.equal(seen.size, 6, "every theme looks different, light and dark");
+  assert.equal(
+    await page.evaluate("document.querySelector('meta[name=theme-color]').content"),
+    await page.evaluate("getComputedStyle(document.querySelector('#top')).backgroundColor"),
+  );
   assert.equal(await page.evaluate(look), "colors dark");
 }
 

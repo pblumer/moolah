@@ -92,6 +92,7 @@ async function useLocale(locale: Locale): Promise<void> {
 // The setup token and invitations arrive in the fragment. Remove them from the
 // address bar and the history; they stay only in this page.
 let setupToken = "";
+const arrived = location.hash;
 function takeTokens(): boolean {
   const fragment = new URLSearchParams(location.hash.slice(1));
   const setup = fragment.get("setup");
@@ -102,7 +103,12 @@ function takeTokens(): boolean {
   history.replaceState(null, "", location.pathname);
   return true;
 }
-takeTokens();
+if (takeTokens()) {
+  // The page did not load completely and starts again (reload.ts): with the link.
+  for (const link of document.querySelectorAll("#not-loaded .reload")) {
+    link.addEventListener("click", () => history.replaceState(null, "", arrived));
+  }
+}
 // Opening the link in a tab that already shows the page does not reload it.
 window.addEventListener("hashchange", () => {
   if (takeTokens()) void run(load);
@@ -260,9 +266,13 @@ language.addEventListener("change", () => {
 async function start(): Promise<void> {
   const saved = remembered("locale");
   whenSignedOut(load);
-  currencies = await api.currencies().catch(() => []);
-  await useLocale(isLocale(saved) ? saved : negotiate(navigator.languages)).catch(console.error);
+  currencies = await api.currencies();
+  await useLocale(isLocale(saved) ? saved : negotiate(navigator.languages));
   setChoices(ownerForm, suggest());
   await run(load);
 }
-void start();
+await start().catch(console.error);
+if (document.body.dataset["state"] === "loading") document.body.dataset["state"] = "failed";
+
+// Shows a page when the instance cannot be reached; keeps nothing else.
+navigator.serviceWorker?.register("/sw.js").catch(console.error);

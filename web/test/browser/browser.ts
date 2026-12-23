@@ -1,7 +1,7 @@
 // A small driver for Chrome's DevTools protocol. It avoids a large test
 // dependency; it supports only what the tests here need.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -126,8 +126,8 @@ export class Page {
       await this.send("Page.navigate", { url });
       const end = Date.now() + 15_000;
       while (!this.#interrupted) {
-        // Set as soon as the page knows what to show.
-        if (await this.evaluate("document.body?.dataset.state").catch(() => undefined)) return;
+        const state = await this.evaluate<string>("document.body?.dataset.state").catch(() => undefined);
+        if (state && state !== "loading" && state !== "failed") return;
         if (Date.now() > end)
           throw new Error(`Timeout: ${url}\n${await this.evaluate("document.body.innerText")}`);
         await sleep(25);
@@ -175,11 +175,42 @@ export class Page {
     await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
   }
 
+  /** Ends the browser like a person does and returns which of its files contain each text. */
+  async leave(texts: string[]): Promise<Map<string, string[]>> {
+    const ended = new Promise((resolve) => this.#process.once("exit", resolve));
+    this.#socket.send(JSON.stringify({ id: ++this.#lastId, method: "Browser.close" }));
+    await ended;
+    const files = readdirSync(this.#profile, { recursive: true, withFileTypes: true })
+      .filter((file) => file.isFile())
+      .map((file) => join(file.parentPath, file.name));
+    const found = new Map<string, string[]>(texts.map((text) => [text, []]));
+    for (const file of files) {
+      const data = readFileSync(file);
+      for (const [text, places] of found) {
+        if (data.includes(text) || data.includes(text, 0, "utf16le")) places.push(file);
+      }
+    }
+    return found;
+  }
+
   async close(): Promise<void> {
     this.#socket.close();
     const ended = new Promise((resolve) => this.#process.once("exit", resolve));
-    this.#process.kill();
-    await ended;
+    if (this.#process.exitCode === null && this.#process.kill()) await ended;
     rmSync(this.#profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
+}
+
+/** What the browser may keep: the page for an instance that cannot be reached. */
+export const unreachableFiles = ["/js/reload.js?kept", "/unreachable.css", "/unreachable.html"];
+
+/** The files in all stores of the page. */
+export function keptFiles(page: Page): Promise<string[]> {
+  return page.evaluate(`(async () => {
+    const found = [];
+    for (const name of await caches.keys()) {
+      for (const { url } of await (await caches.open(name)).keys()) found.push(url.replace(location.origin, ""));
+    }
+    return found.sort();
+  })()`);
 }

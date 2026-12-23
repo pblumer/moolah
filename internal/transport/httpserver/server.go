@@ -34,17 +34,19 @@ const (
 	shutdownTimeout = 5 * time.Second
 
 	contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; " +
-		"img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		"img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 
 // Types are explicit because mime.TypeByExtension depends on the host system.
 var contentTypes = map[string]string{
-	".html":  "text/html; charset=utf-8",
-	".css":   "text/css; charset=utf-8",
-	".js":    "text/javascript; charset=utf-8",
-	".json":  "application/json",
-	".svg":   "image/svg+xml",
-	".woff2": "font/woff2",
+	".html":        "text/html; charset=utf-8",
+	".css":         "text/css; charset=utf-8",
+	".js":          "text/javascript; charset=utf-8",
+	".json":        "application/json",
+	".svg":         "image/svg+xml",
+	".png":         "image/png",
+	".webmanifest": "application/manifest+json",
+	".woff2":       "font/woff2",
 }
 
 // Listen opens a loopback listener. Port 0 selects a free port.
@@ -169,11 +171,15 @@ func newHandler(config Config, d door, uploads chan struct{}) (http.Handler, err
 		})
 	}
 
-	index, err := renderIndex(assets)
+	index, err := renderPage(assets, "index.html")
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, errors.New("this build contains no frontend; run \"make build\"")
+	}
 	if err != nil {
 		return nil, err
 	}
 	mux.Handle("GET /{$}", staticFile("index.html", index))
+	mux.Handle("GET /"+manifestName, staticFile(manifestName, manifest()))
 
 	err = fs.WalkDir(assets, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || name == "index.html" {
@@ -182,7 +188,11 @@ func newHandler(config Config, d door, uploads chan struct{}) (http.Handler, err
 		if contentTypes[path.Ext(name)] == "" {
 			return nil // placeholder or unexpected file: do not serve it
 		}
-		data, err := fs.ReadFile(assets, name)
+		read := fs.ReadFile
+		if path.Ext(name) == ".html" {
+			read = renderPage
+		}
+		data, err := read(assets, name)
 		if err != nil {
 			return err
 		}
@@ -203,21 +213,19 @@ func newHandler(config Config, d door, uploads chan struct{}) (http.Handler, err
 	return secureHeaders(requireHost(d.hosts, inner)), nil
 }
 
-func renderIndex(assets fs.FS) ([]byte, error) {
-	src, err := fs.ReadFile(assets, "index.html")
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, errors.New("this build contains no frontend; run \"make build\"")
-	}
+// renderPage puts the name of the product into a page.
+func renderPage(assets fs.FS, name string) ([]byte, error) {
+	src, err := fs.ReadFile(assets, name)
 	if err != nil {
 		return nil, fmt.Errorf("read embedded frontend: %w", err)
 	}
-	tmpl, err := template.New("index").Parse(string(src))
+	tmpl, err := template.New(name).Parse(string(src))
 	if err != nil {
-		return nil, fmt.Errorf("parse index.html: %w", err)
+		return nil, fmt.Errorf("parse %s: %w", name, err)
 	}
 	var out bytes.Buffer
 	if err := tmpl.Execute(&out, struct{ Name string }{branding.Name}); err != nil {
-		return nil, fmt.Errorf("render index.html: %w", err)
+		return nil, fmt.Errorf("render %s: %w", name, err)
 	}
 	return out.Bytes(), nil
 }

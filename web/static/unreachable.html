@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0e4a5c" />
+    <title>{{.Name}}</title>
+    <link rel="stylesheet" href="/unreachable.css" />
+    <script defer src="/js/reload.js?kept"></script>
+  </head>
+  <body data-state="unreachable">
+    <main class="every-language">
+      <section lang="en">
+        <h1>{{.Name}} cannot be reached</h1>
+        <p>Your data is on the computer {{.Name}} runs on, not on this device. To see it, this device needs a connection to that computer.</p>
+        <ul>
+          <li>Is this device connected, also to your private network if you use one?</li>
+          <li>Is the computer switched on and awake?</li>
+          <li>Is {{.Name}} running there?</li>
+        </ul>
+        <p><a class="reload" href="/">Try again</a></p>
+      </section>
+      <section lang="de">
+        <h1>{{.Name}} ist nicht erreichbar</h1>
+        <p>Deine Daten liegen auf dem Computer, auf dem {{.Name}} läuft, und nicht auf diesem Gerät. Um sie zu sehen, braucht dieses Gerät eine Verbindung zu diesem Computer.</p>
+        <ul>
+          <li>Ist dieses Gerät verbunden, auch mit deinem privaten Netz, falls du eines benutzt?</li>
+          <li>Ist der Computer eingeschaltet und wach?</li>
+          <li>Läuft {{.Name}} dort?</li>
+        </ul>
+        <p><a class="reload" href="/">Nochmals versuchen</a></p>
+      </section>
+    </main>
+  </body>
+</html>

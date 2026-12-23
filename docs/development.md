@@ -19,6 +19,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `make measure` | Times of lists, search and reports with 100,000 entries; fails above 300 ms, or above the targets of the plans for imports, proposals, comparisons and exports |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
 | `make browser` | Test setup and sign-in in Chrome or Chromium; set `BROWSER` if it is not found |
+| `make icons` | Make the PNG icons again after changing `web/static/icon.svg` or `web/icons/full.svg`; needs `rsvg-convert` |
 | `make notices` | Update the license notices after reviewing a changed dependency |
 | `make smoke` | Launch the built executable without PATH in an empty directory |
 | `make release` | Cross-compile all targets into `bin/release/` |
@@ -256,6 +257,12 @@ Every page has a band with its title and the content below. Wide screens show th
 Each person chooses a theme (`mountains`, `ledger` or `colors`) and light, dark or like the device. `PUT /api/v1/appearance` stores it, and the browser remembers it for the sign-in page. `web/static/style.css` uses cascade layers: the layer `theme` holds everything that makes up the look (colors, fonts, corners, the kind of chart), the other layers only use these values. Do not write a color anywhere else.
 
 To add a theme, set all values under `[data-theme="..."]`, add the name to `settings.Themes`, the API description, the settings page and the catalogs. `web/test/themes.test.ts` checks that every theme sets the same values and that texts have a contrast of at least 4.5:1, light and dark.
+
+### Without a connection
+
+`web/worker/sw.ts` is the service worker. It only handles the opening of a page: if the program does not answer within ten seconds, or only a proxy does, it shows `web/static/unreachable.html`. That page, its style and `reload.js` are the only files it keeps. They are renewed with every page that is opened, and everything else always comes from the program, so an update needs no version numbers.
+
+`web/src/reload.ts` is loaded apart from the other scripts and imports nothing, so it works when one of them is missing. The hint in the page appears after ten seconds even without any script. Because the catalogs may be missing, these texts are in the pages themselves, in every language, inside `every-language`. `web/test/browser/unreachable.test.ts` puts a proxy in front of the program that loses files, stays silent or delivers a new version.
 
 The fonts Figtree, Outfit, Archivo and Rubik are part of the program (`web/static/fonts`, SIL Open Font License); nothing is loaded from the internet. `TestNotices` puts their licenses into the notices.
 

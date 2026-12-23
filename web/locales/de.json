@@ -303,7 +303,7 @@
   "error.member_not_possible": "Das geht nur in einem gemeinsamen Raum.",
   "error.model_invalid": "Ein Modell braucht eine Adresse auf dem Computer, auf dem das hier läuft, wie http://127.0.0.1:11434, und einen Namen ohne Leerzeichen.",
   "error.movements_differ": "Beträge oder Daten stimmen nicht überein. Prüfe sie und drücke den Knopf nochmals, um trotzdem zu verknüpfen.",
-  "error.network": "Das Programm ist nicht erreichbar. Läuft es noch?",
+  "error.network": "Das Programm ist nicht erreichbar. Dieses Gerät braucht eine Verbindung zum Computer, auf dem {name} läuft.",
   "error.newer_data": "Die Daten stammen von einer neueren Version dieses Programms. Bitte aktualisiere das Programm.",
   "error.not_in_inbox": "Diese Buchung hat ihre Kategorie schon.",
   "error.not_signed_in": "Du bist nicht mehr angemeldet.",

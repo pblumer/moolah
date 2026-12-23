@@ -76,6 +76,19 @@ moolah serve --public-url https://moolah.example.net:7443 --listen 0.0.0.0:7443 
 - Only TLS 1.3 is accepted. Whoever asks for another name does not get the certificate.
 - `--listen` names an address of this computer; `0.0.0.0` means all. The firewall of the system may ask.
 
+## On the home screen of a phone
+
+The phone can show the page like an app, without the address line. Not tried on real phones yet.
+
+- **iPhone and iPad:** open the address in Safari, tap *Share*, then *Add to Home Screen*.
+- **Android:** open the address in Chrome, open the menu, then *Add to Home screen* or *Install*.
+
+You may have to sign in again there, because it can have cookies of its own. Open an invitation in the browser first.
+
+It needs a connection to the computer, as before. Without one it shows a page that says so. The device keeps only that page, your language, your theme and which space was open last. It keeps no accounts, amounts or other contents; nothing works offline.
+
+To make an app of it, Chrome on Android sends the address, the name "Moolah", the icons and the versions of Chrome and Android to a server of Google. This is done by the browser, not by the program, and contains nothing of your data. If you do not want it, use the address as a bookmark.
+
 ## If it does not work
 
 | What you see | Reason |
@@ -84,6 +97,8 @@ moolah serve --public-url https://moolah.example.net:7443 --listen 0.0.0.0:7443 
 | `only over HTTPS` | The page was opened with `http://`, or the proxy does not set `X-Forwarded-Proto` |
 | "The request was refused" when signing in | Same as above, for `Origin` |
 | "Open it on the computer first" | The data is locked. Enter the passphrase on the computer |
+| "Moolah cannot be reached" | The device is not in your private network, the computer sleeps, or the program is not running. Behind a proxy also: the proxy runs but the program does not |
+| "Moolah did not load completely" | A file did not arrive. Load again |
 | A connection error with certificate files | The certificate is expired, or the name in the address is another one. See the messages of the program |
 
 Browsers remember for 30 days that this name is only used with HTTPS. This is true for every port of the name, so another service with `http://` under the same name can no longer be opened there.

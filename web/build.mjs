@@ -11,6 +11,7 @@ cpSync("locales", "dist/locales", { recursive: true });
 writeFileSync("dist/.gitkeep", "");
 
 const manifest = createRequire(import.meta.url).resolve("typescript/package.json");
-execFileSync(process.execPath, [join(dirname(manifest), "bin", "tsc"), "-p", "tsconfig.json"], {
-  stdio: "inherit",
-});
+const tsc = join(dirname(manifest), "bin", "tsc");
+for (const project of ["tsconfig.json", "tsconfig.worker.json"]) {
+  execFileSync(process.execPath, [tsc, "-p", project], { stdio: "inherit" });
+}
