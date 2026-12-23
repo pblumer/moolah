@@ -69,6 +69,14 @@ const chooseSpace = (page: Page, id: string) =>
     select.dispatchEvent(new Event("change"));
   })()`);
 
+const widths = [320, 820, 1280] as const;
+
+/** One light and one dark appearance, each of another theme. */
+const looksAt = (width: number) => {
+  const first = (widths as readonly number[]).indexOf(width);
+  return looks.filter((_, i) => i === 2 * first || i === (2 * first + 3) % looks.length);
+};
+
 /** What has the focus must be in view, in front, and marked. */
 const problemOfFocus = `(() => {
   const e = document.activeElement;
@@ -149,10 +157,10 @@ async function visit(page: Page, name: string, width: number, empty: boolean): P
   );
   await page.evaluate(complete);
   problems.push(...(await problemsOf(page)));
-  // All six on the phone. The other widths have the same colors in another
-  // arrangement, so there the pages take turns.
-  const turn = looks[name.length % looks.length] ?? { theme: "", scheme: "" };
-  problems.push(...(await axe(page, width === 320 && !empty ? looks : [turn])));
+  // Each width has two of the six appearances, so every page is seen in all.
+  // A page without anything has the same colors as a full one.
+  if (!empty) problems.push(...(await axe(page, looksAt(width))));
+  else if (width === 320) problems.push(...(await axe(page)));
   if (!empty && width !== 820) problems.push(...(await walk(page, name)));
   if (width === 320) {
     // People can need wider lines and letters (WCAG 1.4.12).
@@ -183,7 +191,7 @@ async function visitViews(page: Page, address: string, width: number): Promise<s
       for (const e of document.querySelectorAll("[data-view]")) e.hidden = e.dataset.view !== "${view}";
       document.body.dataset.state = "${view}" === "loading" ? "failed" : "${view}";
     })()`);
-    const found = [...(await problemsOf(page)), ...(await axe(page, looks))];
+    const found = [...(await problemsOf(page)), ...(await axe(page, looksAt(width)))];
     problems.push(...found.map((problem) => `${view}, ${width}: ${problem}`));
   }
   await page.send("Page.navigate", { url: `${address}unreachable.html` });
@@ -447,13 +455,15 @@ describe("accessibility", { concurrency: true }, () => {
     const { address, owner } = await start(t, "de");
     const house = await furnish(owner);
     const found = await Promise.all(
-      [320, 820, 1280].map(async (width) => {
+      widths.map(async (width) => {
         const page = await Page.launch("en-GB");
         t.after(() => page.close());
         return tour(page, address, house, width);
       }),
     );
     assert.deepEqual(found.flat(), []);
+    // Together, the widths have every appearance once.
+    assert.deepEqual(new Set(widths.flatMap(looksAt)), new Set(looks));
     assert.equal(looks.length, 6);
   });
 

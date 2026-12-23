@@ -297,4 +297,5 @@ Charts turn amounts into numbers only to place lines and bars. Texts beside them
 - Under the race detector (`raceDetector` in `internal/storage/sqlite/race_test.go`), random tests take a quarter of their rounds (`rounds`), and tests that measure quality or volume skip (`withoutRace`). The launch jobs on Linux, macOS and Windows run all tests in full without the race detector.
 - Tests of volume or quality (`newVolumeStore`, `newVolumePlanner`) use a database that does not wait for the disk after each commit (`synchronous=OFF`). On Windows that wait made the package take more than seven minutes. The app and every other test keep `synchronous=FULL`; `TestSynchronous` checks both.
 - The launch jobs list the 20 slowest tests on each system in the step «Slowest tests on this system»; look there first when a job gets close to its limit.
+- The browser tests run in two steps, because each needs several browsers at once. A new file has to be added to `test:browser` in `web/package.json`; `web/test/page.test.ts` checks this.
 - Do not raise a time limit in CI to make a slow test pass; make the test faster or say in the PR why it cannot be.

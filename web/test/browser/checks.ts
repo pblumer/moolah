@@ -114,6 +114,10 @@ export async function axe(page: Page, wanted = looks.slice(0, 1)): Promise<strin
       for (const { theme, scheme } of ${JSON.stringify(wanted)}) {
         root.dataset.theme = theme;
         root.dataset.scheme = scheme;
+        // Another appearance has another font. While it arrives, texts still move.
+        root.getBoundingClientRect();
+        await document.fonts.ready;
+        await new Promise(requestAnimationFrame);
         await run(theme + " " + scheme, { runOnly: ["color-contrast"] });
       }
     } finally {

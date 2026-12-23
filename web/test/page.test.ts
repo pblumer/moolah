@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { locales } from "../src/i18n.ts";
 
@@ -30,4 +30,10 @@ test("the worker keeps only files of the page for an unreachable instance", () =
   const page = read("../static/unreachable.html");
   const used = [...page.matchAll(/(?:href|src)="(\/[^"]+)"/g)].map(([, path]) => path);
   assert.deepEqual(files.sort(), ["/unreachable.html", ...used].sort());
+});
+
+test("every browser test is started", () => {
+  const { scripts } = JSON.parse(read("../package.json")) as { scripts: Record<string, string> };
+  for (const file of readdirSync(new URL("browser", import.meta.url)))
+    if (file.endsWith(".test.ts")) assert.ok(scripts["test:browser"]?.includes(`test/browser/${file}`), file);
 });

@@ -8,8 +8,8 @@ Status: M6.6 (2026-12-23). The target is WCAG 2.2, level AA. This is a report of
 
 | Check | Where |
 | --- | --- |
-| All rules of [axe-core](https://github.com/dequelabs/axe-core), also those for good practice | Every page and everything before signing in, at 320, 820 and 1280 pixels; each page also in a space without anything |
-| Contrast of texts | Every page in all six appearances at 320 pixels; on the wider screens the pages take turns. `web/test/themes.test.ts` compares the colors of the themes themselves |
+| All rules of [axe-core](https://github.com/dequelabs/axe-core), also those for good practice | Every page and everything before signing in, at 320, 820 and 1280 pixels; each page also in a space without anything, at 320 pixels |
+| Contrast of texts | Every page in all six appearances, two of them at each width. `web/test/themes.test.ts` compares the colors of the themes themselves |
 | Every control is reached with Tab, is in view while it has the focus, is not behind the navigation, and is visibly marked | Every page at 320 and 1280 pixels |
 | The main tasks without a mouse: sign in, record, import, budget, approve, find, delete, sign out | One run. After each step something has the focus, and the result is in a place that screen readers read out |
 | Size of controls (44 pixels), labels, nothing wider than the screen | Every page at the three widths, and every step of the other browser tests |
