@@ -109,6 +109,18 @@ func (c *collector) finish(accounts []Account) (Totals, error) {
 	return t, nil
 }
 
+// monthDays returns the first and last day of a month such as "2026-12".
+func monthDays(month string) (first, last Date, err error) {
+	if first, err = ParseDate(month + "-01"); err != nil {
+		return "", "", err
+	}
+	start, err := time.Parse(time.DateOnly, string(first))
+	if err != nil {
+		return "", "", err
+	}
+	return first, Date(start.AddDate(0, 1, -1).Format(time.DateOnly)), nil
+}
+
 // Month adds up a month such as "2026-12". Transfers, exchanges and opening
 // balances are left out. Other currencies are converted posting by posting
 // with the rate of the day of the entry.
@@ -123,16 +135,11 @@ func (s *Service) Month(ctx context.Context, scope space.Scope, month string) (M
 // MonthIn is the same report in another currency than that of the space, for a
 // budget that was made before the space changed it.
 func (s *Service) MonthIn(ctx context.Context, scope space.Scope, month, currency string) (Month, error) {
-	first, err := ParseDate(month + "-01")
+	first, last, err := monthDays(month)
 	if err != nil {
 		return Month{}, err
 	}
-	start, err := time.Parse(time.DateOnly, string(first))
-	if err != nil {
-		return Month{}, err
-	}
-	before := Date(start.AddDate(0, 0, -1).Format(time.DateOnly))
-	last := Date(start.AddDate(0, 1, -1).Format(time.DateOnly))
+	before := dayBefore(first)
 
 	conv, err := s.converterTo(ctx, scope, last, currency)
 	if err != nil {
@@ -303,22 +310,11 @@ func (c *converter) value(balance money.Amount, date Date) (money.Amount, bool, 
 // Worth adds up the balances of all accounts at the end of a day, with the
 // rates of that day.
 func (s *Service) Worth(ctx context.Context, scope space.Scope, date Date) (Worth, error) {
-	if _, err := ParseDate(string(date)); err != nil {
-		return Worth{}, err
-	}
-	conv, err := s.converter(ctx, scope, date)
+	about, err := s.spaces.Get(ctx, scope)
 	if err != nil {
 		return Worth{}, err
 	}
-	accounts, err := s.store.Accounts(ctx, scope)
-	if err != nil {
-		return Worth{}, err
-	}
-	balances, err := s.store.Balances(ctx, scope, accountIDs(accounts, Account.holdsMoney), date)
-	if err != nil {
-		return Worth{}, err
-	}
-	return conv.worth(accounts, balances[0], date)
+	return s.WorthIn(ctx, scope, date, about.Currency)
 }
 
 // WorthAt is the value of all accounts at the end of a month, or today for the

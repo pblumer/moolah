@@ -310,6 +310,32 @@ export interface Worth {
   rates: UsedRate[];
 }
 
+export type Sums = Omit<MonthTotals, "categories">;
+
+/** One space in the sums over several. */
+export interface TogetherPart {
+  id: string;
+  name: string;
+  kind: string;
+  worth: string;
+  worth_unconverted: Money[];
+  month: Sums;
+  month_unconverted: Sums[];
+  worth_rates: UsedRate[];
+  month_rates: UsedRate[];
+}
+
+/** The spaces of a person added up, for this person alone. */
+export interface Together {
+  date: string;
+  currency: string;
+  worth: string;
+  month: Sums;
+  complete: boolean;
+  spaces: TogetherPart[];
+  excluded: { id: string; name: string; kind: string }[];
+}
+
 export interface WorthAt {
   date: string;
   currency: string;
@@ -1028,6 +1054,8 @@ export const api = {
   decidePerson: (id: string, decision: "blocking" | "unblocking" | "administration") =>
     call("POST", `people/${id}/${decision}`),
   saveAppearance: (appearance: Appearance) => call("PUT", "appearance", appearance) as Promise<Appearance>,
+  together: (month: string) => call("GET", `together/${month}`) as Promise<Together>,
+  saveTogether: (currency: string, spaces: string[]) => call("PUT", "together", { currency, spaces }),
   spaces: () => call("GET", "spaces") as Promise<Space[]>,
   agents: () => call("GET", "agents") as Promise<{ agents: Agent[]; default_days: number; max_days: number }>,
   /** The key is shown once. */

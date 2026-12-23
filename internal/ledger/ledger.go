@@ -228,6 +228,10 @@ type Store interface {
 	OpenMovements(ctx context.Context, scope space.Scope, kind EntryKind, near Date, amount money.Amount, limit int) ([]Entry, error)
 	// MovementSums has the keys "sent" (positive) and "received" (negative).
 	MovementSums(ctx context.Context, scope space.Scope, from, to Date) (map[string][]money.Amount, error)
+	// InnerMovements returns the postings on the clearing account of current
+	// movements whose other side is in one of the spaces, with the opposite
+	// amount and in the same period.
+	InnerMovements(ctx context.Context, scope space.Scope, among []space.Scope, from, to Date) ([]DatedPosting, error)
 	// ForeignPostings returns those of current entries in other currencies, on
 	// all accounts except those that hold money or belong to exchanges.
 	ForeignPostings(ctx context.Context, scope space.Scope, home string, from, to Date) ([]DatedPosting, error)

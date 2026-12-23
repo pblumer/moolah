@@ -1816,6 +1816,41 @@ async function invite(page: Page, role: string): Promise<string> {
   return page.evaluate<string>("document.querySelector('#invite-link-value').textContent");
 }
 
+/** Adds up both spaces, then one, and opens the other from the list. */
+async function addUp(page: Page, own: string): Promise<void> {
+  const rows = "#together-spaces > li";
+  const total = () => page.evaluate<string>("document.querySelector('#together-worth').innerText");
+  await openFromMenu(page, "together");
+  await page.waitFor(count(rows, 2));
+  await arrive(page, "signed_in");
+  const both = await total();
+  const saved = "document.querySelector('#saved').innerText !== ''";
+  const toggleHome = async (left: number) => {
+    await page.evaluate(
+      `[...document.querySelectorAll("#together-choice label")].find((e) => e.innerText === "Home").click()`,
+    );
+    await click(page, "#together-form button[type=submit]");
+    await page.waitFor(`${count(rows, left)} && ${saved}`);
+    await page.idle();
+    await arrive(page, "signed_in");
+  };
+  await toggleHome(1);
+  assert.notEqual(await total(), both);
+  assert.match(await page.evaluate<string>("document.querySelector('#together-notes').innerText"), /Home/);
+  assert.equal(await page.evaluate(`document.querySelector("${rows}").innerText.includes("${own}")`), true);
+  const month = "document.querySelector('#together-month').innerText";
+  const now = await page.evaluate<string>(month);
+  await click(page, "#together-previous");
+  await page.waitFor(`${month} && ${month} !== "${now}" && ${count(rows, 1)}`);
+  await toggleHome(2);
+  assert.equal(await total(), both);
+  await page.evaluate(
+    `[...document.querySelectorAll("${rows}")].find((e) => e.innerText.startsWith("Home")).querySelector("button").click()`,
+  );
+  await page.waitFor(`${isOpen("overview")} && ${spaceTitle} === "Home"`);
+  await page.idle();
+}
+
 /**
  * Anna invites a second person into "Home", who joins on another phone,
  * records something and never sees what is private. The administrator then
@@ -2268,12 +2303,14 @@ describe("setup", { concurrency: true }, () => {
       await chooseAppearance(page, expected.saved);
       await openFromMenu(page, "settings");
       await openPage(page, "people");
+      await page.waitFor("document.querySelector('#defaults [name=currency]').value"); // loaded
       await arrive(page, "signed_in");
       await page.evaluate("document.querySelector('#defaults [name=currency]').value = 'SEK'");
       await page.idle();
       await page.evaluate("document.querySelector('#defaults').requestSubmit()");
       await page.waitFor(`document.querySelector('#saved').innerText === "${expected.saved}"`);
       await page.idle();
+      await addUp(page, expected.space);
       await shareSpace(page, language, expected.space);
       await changePassword(page);
       await page.evaluate("document.querySelector('#sign-out').click()");
@@ -2326,6 +2363,7 @@ describe("setup", { concurrency: true }, () => {
       assert.equal(await choice("#settings", "time_zone"), "Europe/Zurich");
       assert.equal(await choice("#settings", "locale"), expected.lang);
       await openPage(page, "people");
+      await page.waitFor("document.querySelector('#defaults [name=currency]').value"); // loaded
       assert.equal(await choice("#defaults", "currency"), "SEK");
       assert.equal(await choice("#defaults", "fiscal_year_start_month"), "4");
       await importTransfer(page, root);

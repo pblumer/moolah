@@ -103,6 +103,8 @@ function fillPages(): void {
   find<HTMLElement>("#space-choice").hidden = !space;
   find<HTMLElement>("#record").hidden = !mayPost(space);
   fillForm(newForm, { name: "", ...defaults });
+  for (const link of document.querySelectorAll<HTMLElement>("[data-several]"))
+    link.hidden = spaces.length < 2;
   if (!space) return;
   find<HTMLElement>("#overview-title").textContent = space.name;
   find<HTMLElement>("#space-kind").dataset["i18n"] = `kind.${space.kind}`;

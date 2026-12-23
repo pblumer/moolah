@@ -41,6 +41,7 @@ import "./budget.ts";
 import "./proposal.ts";
 import "./search.ts";
 import { closeSpaces, describeSpaces, openSpaces } from "./spaces.ts";
+import { describeTogether } from "./together.ts";
 import { describeTransactions } from "./transactions.ts";
 
 const passphraseForm = find<HTMLFormElement>("#passphrase");
@@ -78,6 +79,7 @@ async function useLocale(locale: Locale): Promise<void> {
   describeSpaces(locale, currencies);
   describeAccounts(locale, currencies);
   describeRates(locale, currencies);
+  describeTogether(locale, currencies);
   describeRuleCurrencies(locale, currencies);
   describeRecurringCurrencies(locale, currencies);
   describeTransactions(locale, currencies);
