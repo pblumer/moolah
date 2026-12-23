@@ -20,8 +20,10 @@ import {
 } from "./api.ts";
 import {
   allowChanges,
+  belongsTo,
   day,
   field,
+  focusRow,
   item,
   load,
   moment,
@@ -42,7 +44,7 @@ import {
   suggestColumns,
 } from "./mapping.ts";
 import { accountName, categoryName, loadNames, type Names } from "./names.ts";
-import { attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
+import { askAgain, attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { categoryOptions, explain, proposeRule } from "./rules.ts";
 import { currentSpace, mayPost, mayPrepare, onForget } from "./spaces.ts";
@@ -98,6 +100,7 @@ onPage("imports", async (accountId) => {
   showParts([]);
   list.replaceChildren();
   find<HTMLElement>("#no-imports").hidden = true;
+  find<HTMLElement>("#import-needs-account").hidden = true;
   allowChanges();
   const loaded = await load((space) => Promise.all([api.accounts(space), api.imports(space)]));
   if (!loaded) return;
@@ -106,6 +109,8 @@ onPage("imports", async (accountId) => {
   const open = accounts.filter(({ closed }) => !closed);
   select.replaceChildren(...open.map(({ id, name }) => new Option(name, id)));
   if (open.some(({ id }) => id === accountId)) select.value = accountId;
+  find<HTMLElement>("#import-needs-account").hidden = open.length > 0;
+  form.hidden ||= open.length === 0;
   list.replaceChildren(
     ...imports.map((one) => {
       const entry = item(`import/${one.id}`, accounts.find(({ id }) => id === one.account_id)?.name ?? "");
@@ -587,11 +592,12 @@ function aboutTransaction(names: Names, one: Transaction): string {
 function showRow({ names, review, rules }: Opened, row: ImportRow): HTMLLIElement {
   const entry = document.createElement("li");
   entry.dataset["number"] = String(row.number);
-  entry.append(
+  const about = [
     text("span", row.booked ? day(row.booked) : "–", "hint"),
     text("span", row.amount ? money(row.amount.amount, row.amount.currency) : "–", "amount"),
     text("strong", row.counterparty || row.text || "–"),
-  );
+  ];
+  entry.append(...about);
   const more = [
     row.counterparty && row.text,
     row.payment_reference,
@@ -639,6 +645,7 @@ function showRow({ names, review, rules }: Opened, row: ImportRow): HTMLLIElemen
       line.append(phrase("span", "import.result_skip_done"));
     if (line.hasChildNodes()) entry.append(line);
   }
+  belongsTo(entry, about);
   return entry;
 }
 
@@ -784,12 +791,14 @@ async function showRows(target: Opened, count = 0, add = false): Promise<void> {
   const active = document.activeElement as HTMLSelectElement | null;
   const focused = active?.closest<HTMLElement>("#import-rows li")?.dataset["number"];
   const entries = rows.map((row) => showRow(target, row));
+  const before = rowList.childElementCount;
   if (add) rowList.append(...entries);
   else rowList.replaceChildren(...entries);
   find<HTMLElement>("#more-rows").hidden = !next;
   if (focused)
     rowList.querySelector<HTMLElement>(`[data-number="${focused}"] [name=${active?.name}]`)?.focus();
   render();
+  if (add) focusRow(rowList, before);
 }
 
 async function show(id: string, count = 0): Promise<void> {
@@ -887,8 +896,8 @@ for (const [ask, confirm] of [
   ["#delete-original", "#confirm-original"],
 ] as const)
   onClick(ask, async () => {
-    find<HTMLElement>(confirm).hidden = false;
     find<HTMLElement>(ask).hidden = true;
+    askAgain(find(confirm));
   });
 
 onClick("#confirm-discard", () =>

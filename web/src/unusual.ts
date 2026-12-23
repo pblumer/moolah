@@ -123,7 +123,6 @@ onPage("unusual", async () => {
 /** The number on the overview; nothing if there is none. */
 export async function showUnusualCount(): Promise<void> {
   const notice = find<HTMLElement>("#unusual-notice");
-  notice.hidden = true;
   const all = await load((space) => api.unusual(space, today()));
   if (!all || all.findings.length === 0) return;
   const count = phrase("span", "unusual.count", { count: all.findings.length, days: all.window });

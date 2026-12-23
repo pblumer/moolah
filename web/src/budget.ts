@@ -31,7 +31,7 @@ import {
 } from "./content.ts";
 import { shortMonth } from "./month.ts";
 import { categoryName, loadNames, type Names } from "./names.ts";
-import { find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
+import { askAgain, find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { difference, monthsFrom, periods, spread, suggestPeriod } from "./plan.ts";
 import { explainBasis, explainGaps, explainLine, isZero, lineTotal } from "./reasons.ts";
@@ -419,8 +419,7 @@ onClick("#revise", async () => {
 function ask(button: HTMLButtonElement): () => Promise<void> {
   return async () => {
     for (const one of [confirmAdopt, confirmDiscard]) one.hidden = one !== button;
-    button.disabled = false;
-    button.focus();
+    askAgain(button);
   };
 }
 

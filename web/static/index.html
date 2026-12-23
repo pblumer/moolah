@@ -47,8 +47,8 @@
         <a href="#/settings" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-settings" /></svg><span data-i18n="nav.settings">Settings</span></a>
         <a href="#/more" data-for="together categories inbox approvals imports rates space members settings security people agents agent" class="narrow"><svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg><span data-i18n="nav.more">More</span></a>
       </nav>
-      <section id="side-accounts" hidden>
-        <h2 data-i18n="accounts.title">Accounts</h2>
+      <section id="side-accounts" aria-labelledby="side-title" hidden>
+        <h2 id="side-title" data-i18n="accounts.title">Accounts</h2>
         <ul></ul>
         <p><span data-i18n="accounts.total">Total</span> <span id="side-total" class="amount"></span></p>
       </section>
@@ -159,7 +159,7 @@
       </form>
 
       <div data-view="invited" class="fields" hidden>
-        <h2 id="invited-title" tabindex="-1" data-i18n="invite.heading">Invitation</h2>
+        <h2 id="invited-title" tabindex="-1" data-tab="invite.heading" data-i18n="invite.heading">Invitation</h2>
         <p id="invited-by"></p>
         <p id="invited-role"></p>
         <h3 data-i18n="invite.who_sees">Who can see what</h3>
@@ -296,6 +296,10 @@
 <h1 tabindex="-1" data-i18n="import.title">Import statements</h1>
 </div>
 <div class="content">
+<div id="import-needs-account" class="fields" hidden>
+<p data-i18n="import.needs_account">First create the account that the statement belongs to.</p>
+<p data-change><a class="button" href="#/new-account" data-i18n="account.new">Create an account</a></p>
+</div>
 <form id="import-form" data-prepare>
 <p data-i18n="import.hint">Choose the file that you downloaded from your bank: CAMT.053, CSV, or the PDF of the Cumulus credit card (Migros Bank). You check every row before anything is booked.</p>
 <div class="pair">
@@ -417,7 +421,10 @@
 <div class="content">
 <p class="hint" data-i18n="inbox.hint">Booked expenses and income that have no category yet. Suggestions count only when you save them. After that, the import of these transactions can no longer be undone as a whole.</p>
 <p><a href="#/rules" data-i18n="rule.title">Rules</a></p>
-<p id="inbox-empty" data-i18n="inbox.empty" hidden>Everything has a category.</p>
+<div id="inbox-empty" class="fields" hidden>
+<p data-i18n="inbox.empty">Everything has a category. What an import brings without one appears here.</p>
+<p data-prepare><a href="#/imports" data-i18n="import.title">Import statements</a></p>
+</div>
 <ul id="inbox" class="list import-rows"></ul>
 <p class="actions"><button id="save-inbox" type="button" hidden></button>
 <button id="more-inbox" type="button" class="secondary" data-i18n="action.more" hidden>Show older ones</button></p>
@@ -430,7 +437,10 @@
 </div>
 <div class="content">
 <p class="hint" data-i18n="approval.hint">Agents propose these. Nothing is booked until you approve it. The texts come from the agent and from statements: check them like a stranger's.</p>
-<p id="approvals-empty" data-i18n="approval.empty" hidden>Nothing to approve.</p>
+<div id="approvals-empty" class="fields" hidden>
+<p data-i18n="approval.empty">Nothing to approve. For proposals, an agent needs access to this space.</p>
+<p><a href="#/agents" data-i18n="agent.title">Agents</a></p>
+</div>
 <ul id="approvals" class="list rows"></ul>
 <h2 id="approvals-decided-title" data-i18n="approval.decided" hidden>Decided</h2>
 <ul id="approvals-decided" class="list rows"></ul>
@@ -506,7 +516,12 @@
 <p class="actions"><button type="submit" data-i18n="action.search">Search</button>
 <button id="reset-search" type="button" class="secondary" data-i18n="search.reset">Reset</button></p>
 </form></search>
-<p id="none-found" data-i18n="search.none" hidden>No transaction fits.</p>
+<p id="found-count" class="hint" role="status"></p>
+<p id="none-found" data-i18n="search.none" hidden>Try less text, or reset the filters.</p>
+<div id="nothing-recorded" class="fields" hidden>
+<p data-i18n="search.nothing_recorded">This space has no transactions yet.</p>
+<p class="links" data-change><a href="#/entry/new" data-i18n="transaction.record">Record a transaction</a><a href="#/imports" data-i18n="import.title">Import statements</a></p>
+</div>
 <ul id="found" class="list transactions"></ul>
 <button id="more-found" type="button" class="secondary" data-i18n="action.more" hidden>Show older ones</button>
 </div>
@@ -577,12 +592,12 @@
 <label><span data-i18n="field.note">Note</span><input name="note" maxlength="200" autocomplete="off" /></label>
 <button type="button" class="secondary" data-i18n="action.remove">Remove</button>
 </fieldset></li></template>
-<template id="part"><div class="part fields">
+<template id="part"><fieldset class="part fields">
 <label class="big"><span><span data-i18n="field.amount">Amount</span> <span class="code"></span></span><input name="part_amount" inputmode="decimal" autocomplete="off" required /></label>
 <fieldset class="quick"><legend class="unseen" data-i18n="category.frequent">Frequent categories</legend><span></span></fieldset>
 <label><span data-i18n="field.category">Category</span><select name="category" required></select></label>
 <button type="button" class="secondary remove" data-i18n="action.remove" hidden>Remove</button>
-</div></template>
+</fieldset></template>
 </div>
 </section>
 
@@ -632,7 +647,10 @@
 <div id="month-totals"></div>
 </div>
 <div class="content">
-<p id="empty-month" data-i18n="month.empty" hidden>No income or expenses in this month.</p>
+<div id="empty-month" class="fields" hidden>
+<p data-i18n="month.empty">No income or expenses in this month.</p>
+<p class="links" data-change><a href="#/entry/new" data-i18n="transaction.record">Record a transaction</a><a href="#/imports" data-i18n="import.title">Import statements</a></p>
+</div>
 <div id="month-notes"></div>
 <div class="columns">
 <div id="month"></div>
@@ -764,6 +782,7 @@
 <div id="proposal-months"></div>
 </div>
 <div id="proposal-basis"></div>
+<p id="proposal-empty" class="links" hidden><a href="#/imports" data-i18n="import.title">Import statements</a><a href="#/budgets" data-i18n="comparison.to_budgets">To the budgets</a></p>
 </form>
 <section id="proposal-gaps-area" hidden>
 <h2 data-i18n="proposal.gaps">Not in the proposal</h2>
@@ -905,10 +924,14 @@
 <div id="trend-notes"></div>
 <dl id="trend-sums" class="sums"></dl>
 <figure id="trend-picture">
-<div class="scroller"><ul id="trend-chart" class="trend" aria-hidden="true"></ul></div>
+<section class="scroller" data-i18n-label="trend.chart"><ul id="trend-chart" class="trend" aria-hidden="true"></ul></section>
 <figcaption class="legend"><span class="key"><span class="swatch"></span><span data-i18n="trend.month">The month</span></span><span class="key"><span class="swatch before"></span><span data-i18n="trend.year_before">A year before</span></span></figcaption>
 </figure>
-<div id="trend-table" class="scroller plan"></div>
+<section id="trend-table" class="scroller plan" data-i18n-label="trend.table"></section>
+</div>
+<div id="trend-none" class="fields" hidden>
+<p data-i18n="trend.none">Nothing was recorded for this in these two years.</p>
+<p class="links" data-change><a href="#/entry/new" data-i18n="transaction.record">Record a transaction</a><a href="#/imports" data-i18n="import.title">Import statements</a></p>
 </div>
 </div>
 </section>
@@ -920,7 +943,10 @@
 </div>
 <div class="content fields">
 <p class="hint" data-i18n="kept.hint">A kept forecast stays as it was calculated. Compared with what happened since, it shows how good the forecasts are.</p>
-<p id="kept-none" hidden data-i18n="kept.none">No forecast kept yet. Keep one on the forecast page.</p>
+<div id="kept-none" class="fields" hidden>
+<p data-i18n="kept.none">No forecast kept yet. Keep one on the forecast page.</p>
+<p><a href="#/forecast" data-i18n="forecast.title">Forecast</a></p>
+</div>
 <ul id="kept-list" class="list rows"></ul>
 </div>
 </section>
@@ -928,7 +954,7 @@
 <section data-page="kept-forecast" data-section="budgets" hidden>
 <div class="hero">
 <a class="back" href="#/kept"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="kept.list">Kept forecasts</span></a>
-<h1 id="kept-title" tabindex="-1"><span data-i18n="kept.list">Kept forecasts</span></h1>
+<h1 id="kept-title" tabindex="-1" data-tab="kept.list"><span data-i18n="kept.list">Kept forecasts</span></h1>
 <p id="kept-months"></p>
 </div>
 <div class="content">
@@ -998,7 +1024,7 @@
 <section data-page="scenario" data-section="budgets" hidden>
 <div class="hero">
 <a class="back" href="#/scenarios"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="scenario.list">Scenarios</span></a>
-<h1 id="scenario-title" tabindex="-1"><span data-i18n="scenario.new">New scenario</span></h1>
+<h1 id="scenario-title" tabindex="-1" data-tab="scenario.list"><span data-i18n="scenario.new">New scenario</span></h1>
 </div>
 <div class="content">
 <section id="scenario-result" class="fields" hidden>
@@ -1047,7 +1073,7 @@
 <section data-page="goal" data-section="budgets" hidden>
 <div class="hero">
 <a class="back" href="#/goals"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="goal.list">Saving goals</span></a>
-<h1 id="goal-title" tabindex="-1"><span data-i18n="goal.new">New goal</span></h1>
+<h1 id="goal-title" tabindex="-1" data-tab="goal.list"><span data-i18n="goal.new">New goal</span></h1>
 </div>
 <div class="content">
 <form id="goal-form" class="fields">
@@ -1073,9 +1099,9 @@
 </div>
 </section>
 
-<template id="goal-part"><li class="pair"><label><span data-i18n="goal.account">Account</span><select name="part_account" required></select></label>
+<template id="goal-part"><li><fieldset class="pair"><label><span data-i18n="goal.account">Account</span><select name="part_account" required></select></label>
 <label><span data-i18n="goal.assigned">Amount</span><input name="part_amount" inputmode="decimal" required autocomplete="off" /></label>
-<button type="button" class="secondary" data-i18n="action.remove">Remove</button></li></template>
+<button type="button" class="secondary" data-i18n="action.remove">Remove</button></fieldset></li></template>
 
 <section data-page="unusual" data-section="budgets" hidden>
 <div class="hero">
@@ -1364,7 +1390,10 @@
 <h1 tabindex="-1" data-i18n="member.title">Members</h1>
 </div>
 <div class="content sheet">
-<p id="members-private" data-i18n="member.private" hidden>This space is private: only you see it. To share something, create a shared space.</p>
+<div id="members-private" class="fields" hidden>
+<p data-i18n="member.private">This space is private: only you see it. To share something, create a shared space.</p>
+<p><a href="#/new-space" data-i18n="space.new">Create a space</a></p>
+</div>
 <div id="members-area" class="fields">
 <p class="hint" data-i18n="member.hint">All members see everything in this space. Whoever leaves or is removed loses access at once, and so do their agents. What they recorded stays.</p>
 <ul id="members" class="list rows"></ul>

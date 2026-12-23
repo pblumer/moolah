@@ -3,7 +3,7 @@
 
 import { decimals, negate, parseAmount } from "./amount.ts";
 import { ApiError, api, type Transaction } from "./api.ts";
-import { day, field, load, money, text } from "./content.ts";
+import { allowChanges, day, field, focusRow, load, money, setMessage, text } from "./content.ts";
 import { suggestLabels } from "./labels.ts";
 import { accountName, categoryName, loadNames, type Names, noNames } from "./names.ts";
 import { find, onClick, onSubmit, render } from "./page.ts";
@@ -67,14 +67,22 @@ async function showFound(): Promise<void> {
   const page = await load((space) => api.search(space, after ? { ...query, after } : query));
   if (!page || started !== searches) return;
   if (!after) found.replaceChildren();
+  const before = found.childElementCount;
   for (const one of page.transactions) {
     const about = text("span", `${day(one.date)} · ${accountName(names, one.account_id)}`, "hint");
     found.append(row(names, one, one.account_id, amount(one), about));
   }
   next = page.next ?? "";
   more.hidden = !next;
-  find<HTMLElement>("#none-found").hidden = found.childElementCount > 0;
+  const count = found.childElementCount;
+  const all = Object.keys(query).length === 0;
+  find<HTMLElement>("#none-found").hidden = count > 0 || all;
+  find<HTMLElement>("#nothing-recorded").hidden = count > 0 || !all;
+  const key = count === 1 ? "search.one" : next ? "search.first" : "search.count";
+  setMessage("#found-count", count === 0 && all ? "" : key, { count: String(count) });
+  allowChanges();
   render();
+  if (after) focusRow(found, before);
 }
 
 async function search(): Promise<void> {
@@ -120,6 +128,7 @@ onForget(() => {
   query = {};
   proposed = undefined;
   next = "";
+  setMessage("#found-count", "");
   form.reset();
   for (const name of ["account", "category", "tag"]) field(form, name).replaceChildren();
   found.replaceChildren();

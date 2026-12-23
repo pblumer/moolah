@@ -6,6 +6,7 @@ import { ApiError, api, type Category, type Rule, type RuleInput, type Suggestio
 import { describeCurrencies } from "./choices.ts";
 import {
   allowChanges,
+  belongsTo,
   change,
   field,
   item,
@@ -19,7 +20,7 @@ import {
 } from "./content.ts";
 import { suggestLabels } from "./labels.ts";
 import { accountName, categoryName, loadNames, type Names } from "./names.ts";
-import { find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
+import { askAgain, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { currentSpace, mayPost, onForget } from "./spaces.ts";
 
@@ -115,7 +116,8 @@ async function show(all: Rule[], names: Names): Promise<void> {
   list.replaceChildren(
     ...all.map((rule, index) => {
       const entry = changeable ? item(`rule/${rule.id}`, "") : document.createElement("li");
-      (entry.querySelector("a") ?? entry).append(...conditions(names, rule));
+      const name = entry.querySelector("a") ?? entry;
+      name.append(...conditions(names, rule));
       const about = text(
         "span",
         `→ ${results(categoryName(names, rule.category_id), rule.set_counterparty, rule.tags)}`,
@@ -139,6 +141,7 @@ async function show(all: Rule[], names: Names): Promise<void> {
           order.append(button);
         }
         entry.append(order);
+        belongsTo(entry, [name]);
       }
       return entry;
     }),
@@ -269,8 +272,7 @@ onSubmit(form, async () => {
 });
 
 onClick("#delete-rule", async () => {
-  confirmDelete.hidden = false;
-  confirmDelete.focus();
+  askAgain(confirmDelete);
 });
 onClick("#confirm-delete-rule", async () => {
   const old = editing;

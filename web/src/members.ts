@@ -3,7 +3,7 @@
 
 import { api, type Invitation, type Role, type SpaceMember } from "./api.ts";
 import { load, moment, phrase, setText, spaceId, text, translated } from "./content.ts";
-import { find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
+import { askAgain, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { asking, button, row } from "./rows.ts";
 import { currentSpace, onForget, refresh } from "./spaces.ts";
@@ -152,7 +152,10 @@ copyButton.addEventListener("click", () => {
   }, console.error);
 });
 
-onClick("#leave-space", async () => askLeaving(true));
+onClick("#leave-space", async () => {
+  askLeaving(true);
+  askAgain(find("#confirm-leave-space"));
+});
 onClick("#confirm-leave-space", async () => {
   try {
     await api.leaveSpace(spaceId());

@@ -1,7 +1,18 @@
 // Reports about a month: its page and the short form on the overview.
 
 import { api, type Month, type MonthTotals, type Part, type Sums } from "./api.ts";
-import { load, locale, money, month, rounded, setText, text, today, translated } from "./content.ts";
+import {
+  allowChanges,
+  load,
+  locale,
+  money,
+  month,
+  rounded,
+  setText,
+  text,
+  today,
+  translated,
+} from "./content.ts";
 import { categoryColor, categoryName, loadNames, type Names } from "./names.ts";
 import { find, render } from "./page.ts";
 import { onPage } from "./pages.ts";
@@ -101,6 +112,7 @@ onPage("month", async (wanted) => {
   const { unconverted, difference } = report;
   const empty = isEmpty(report);
   find<HTMLElement>("#empty-month").hidden = !empty;
+  allowChanges();
   if (!empty) {
     const summary = describeSums(report);
     if (report.foreign) {

@@ -2,7 +2,18 @@
 
 import { negate } from "./amount.ts";
 import { api, type InboxItem, type Rule } from "./api.ts";
-import { allowChanges, change, day, load, money, spaceId, text, translated } from "./content.ts";
+import {
+  allowChanges,
+  belongsTo,
+  change,
+  day,
+  focusRow,
+  load,
+  money,
+  spaceId,
+  text,
+  translated,
+} from "./content.ts";
 import { accountName, loadNames, type Names } from "./names.ts";
 import { find, onClick, render, run, showSaved } from "./page.ts";
 import { go, onPage } from "./pages.ts";
@@ -37,14 +48,14 @@ function row(names: Names, rules: readonly Rule[], one: InboxItem): HTMLLIElemen
   const title = document.createElement("strong");
   const link = document.createElement("a");
   link.href = `#/transaction/${one.id}`;
-  const about = counterparty || note;
-  link.append(about || translated("span", `transaction.${one.kind}`));
+  link.append(counterparty || note || translated("span", `transaction.${one.kind}`));
   title.append(link);
-  entry.append(
+  const about = [
     text("span", `${day(one.date)} · ${accountName(names, one.account_id)}`, "hint"),
     text("span", money(one.kind === "expense" ? negate(amount) : amount, one.currency), "amount"),
     title,
-  );
+  ];
+  entry.append(...about);
   if (counterparty && note) entry.append(text("p", note, "hint"));
   // Only the category is corrected here, not the labels.
   const { suggestion } = one;
@@ -88,6 +99,7 @@ function row(names: Names, rules: readonly Rule[], one: InboxItem): HTMLLIElemen
   area.append(label, propose);
   entry.append(area);
   if (currentSpace()?.model_address && !one.suggestion?.category_id) entry.append(...askModel(one, select));
+  belongsTo(entry, about);
   shown.push({ one, select });
   return entry;
 }
@@ -141,6 +153,7 @@ async function add(): Promise<void> {
   find<HTMLElement>("#inbox-empty").hidden = list.childElementCount > 0;
   allowChanges();
   describe();
+  if (before > 0) focusRow(list, before);
 }
 
 function forget(): void {

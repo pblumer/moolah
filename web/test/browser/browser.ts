@@ -42,6 +42,13 @@ export interface Secure {
   key: string;
 }
 
+const keys = {
+  Tab: { code: 9, text: "" },
+  Enter: { code: 13, text: "\r" },
+  Space: { code: 32, text: " " },
+  ArrowRight: { code: 39, text: "" },
+};
+
 export class Page {
   readonly problems: string[] = [];
   readonly #process: ChildProcess;
@@ -167,12 +174,40 @@ export class Page {
     await this.waitFor("!document.body.ariaBusy");
   }
 
-  async press(key: "Tab" | "Enter"): Promise<void> {
+  async press(key: keyof typeof keys): Promise<void> {
     if (key === "Enter") await this.idle();
-    const code = key === "Tab" ? 9 : 13;
-    const event = { key, code: key, windowsVirtualKeyCode: code, ...(key === "Enter" ? { text: "\r" } : {}) };
+    const { code, text } = keys[key];
+    const event = {
+      key: text === " " ? " " : key,
+      code: key,
+      windowsVirtualKeyCode: code,
+      ...(text && { text }),
+    };
     await this.send("Input.dispatchKeyEvent", { type: "keyDown", ...event });
     await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  }
+
+  /** Presses the letters one after the other; a list jumps to what starts with them. */
+  async spell(letters: string): Promise<void> {
+    for (const text of letters) {
+      await this.send("Input.dispatchKeyEvent", { type: "keyDown", key: text, text });
+      await this.send("Input.dispatchKeyEvent", { type: "keyUp", key: text });
+    }
+  }
+
+  async resize(width: number, height: number): Promise<void> {
+    await this.send("Emulation.setDeviceMetricsOverride", {
+      ...{ width, height, deviceScaleFactor: 1, mobile: width < 960 },
+    });
+  }
+
+  /** Files are chosen in a window of the system, which a test cannot see. */
+  async chooseFile(selector: string, file: string): Promise<void> {
+    const { root } = (await this.send("DOM.getDocument")) as { root: { nodeId: number } };
+    const { nodeId } = (await this.send("DOM.querySelector", { nodeId: root.nodeId, selector })) as {
+      nodeId: number;
+    };
+    await this.send("DOM.setFileInputFiles", { nodeId, files: [file] });
   }
 
   /** Ends the browser like a person does and returns which of its files contain each text. */

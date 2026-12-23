@@ -17,7 +17,7 @@ import {
   translated,
 } from "./content.ts";
 import { accountName, loadNames, type Names } from "./names.ts";
-import { find, onClick, onSubmit, render, showSaved } from "./page.ts";
+import { askAgain, find, onClick, onSubmit, render, showSaved } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 
 const area = (name: string) => find<HTMLElement>(`#goals-${name}`);
@@ -147,6 +147,11 @@ function adjust(): void {
   find<HTMLElement>("#goal-parts-area").hidden = whole;
   for (const select of parts.querySelectorAll("select")) select.required = !whole;
   for (const input of parts.querySelectorAll("input")) input.required = !whole;
+  for (const [index, group] of parts.querySelectorAll("fieldset").entries()) {
+    group.dataset["i18nLabel"] = "transaction.part";
+    group.dataset["i18nValues"] = JSON.stringify({ number: String(index + 1) });
+  }
+  render();
 }
 
 function fillAccounts(): void {
@@ -174,10 +179,10 @@ function addPart(part?: { account_id: string; amount: string }): void {
   }
   entry.querySelector("button")?.addEventListener("click", () => {
     entry.remove();
+    adjust();
     find<HTMLButtonElement>("#goal-add-part").focus();
   });
   adjust();
-  render();
 }
 
 onPage("goal", async (id) => {
@@ -277,9 +282,7 @@ onSubmit(form, async () => {
 });
 
 onClick("#delete-goal", async () => {
-  const confirm = find<HTMLButtonElement>("#confirm-delete-goal");
-  confirm.hidden = false;
-  confirm.focus();
+  askAgain(find("#confirm-delete-goal"));
 });
 
 onClick("#confirm-delete-goal", async () => {

@@ -2,6 +2,7 @@
 import { ApiError, api, type Defaults, type Settings, type Space, type SpaceDetails } from "./api.ts";
 import { describeChoices, suggest } from "./choices.ts";
 import {
+  askAgain,
   attempt,
   clearStatus,
   find,
@@ -189,7 +190,10 @@ onSubmit(editForm, async () => {
   showSaved("settings.saved");
 });
 
-onClick("#delete-originals", async () => askDeletion(true));
+onClick("#delete-originals", async () => {
+  askDeletion(true);
+  askAgain(find("#confirm-originals"));
+});
 onClick("#confirm-originals", async () => {
   const space = currentSpace();
   if (!space) return;

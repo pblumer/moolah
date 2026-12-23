@@ -9,35 +9,13 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { makeCertificate, passphrase, password, publicHost, startApp, stopApp } from "./app.ts";
 import { keptFiles, Page, type Secure, unreachableFiles } from "./browser.ts";
+import { problemsOf } from "./checks.ts";
+import { callTool } from "./household.ts";
 
 /** Waits for a view and checks what every view must fulfil. */
 async function arrive(page: Page, view: string): Promise<void> {
   await page.waitFor(`document.querySelector('[data-view="${view}"]:not([hidden])')`);
-  const problems = await page.evaluate<string[]>(`(() => {
-    const visible = (e) => e.checkVisibility();
-    const found = [];
-    if (document.documentElement.scrollWidth > innerWidth) found.push("wider than the screen");
-    for (const e of [...document.querySelectorAll("input, select, textarea")].filter(visible)) {
-      if (![...e.labels].some((l) => l.innerText.trim())) found.push("no label: " + e.name);
-    }
-    for (const e of [...document.querySelectorAll("a, button, input, select, textarea")].filter(visible)) {
-      // In some lists the link covers its whole row.
-      const area = e.closest(".accounts li, .transactions li") ?? e;
-      const { left, right, top, bottom } = area.getBoundingClientRect();
-      if (bottom - top < 44) found.push("small target: " + (e.name || e.id || e.innerText));
-      const y = (top + bottom) / 2;
-      const free = area !== e && y > 130 && y < innerHeight - 100;
-      if (free && [left + 5, right - 5].some((x) => document.elementFromPoint(x, y)?.closest("a") !== e)) {
-        found.push("not the whole row: " + e.innerText);
-      }
-      if (e.tagName === "BUTTON" && !e.innerText.trim()) found.push("button without text");
-    }
-    for (const e of [...document.querySelectorAll("[data-i18n]")].filter(visible)) {
-      if (/^[a-z_]+\\.[a-z_]+$|\\{\\w+\\}/.test(e.innerText)) found.push("raw text: " + e.innerText);
-    }
-    return found;
-  })()`);
-  assert.deepEqual(problems, [], view);
+  assert.deepEqual(await problemsOf(page), [], view);
 }
 
 /** Names a fake model in the space settings, asks it in the inbox, and
@@ -781,12 +759,7 @@ async function chooseFile(page: Page, account: string, file: string): Promise<vo
     const select = document.querySelector("#import-form [name=account_id]");
     select.value = [...select.options].find((o) => o.text === "${account}").value;
   })()`);
-  const { root } = (await page.send("DOM.getDocument")) as { root: { nodeId: number } };
-  const { nodeId } = (await page.send("DOM.querySelector", {
-    nodeId: root.nodeId,
-    selector: "#import-form [name=file]",
-  })) as { nodeId: number };
-  await page.send("DOM.setFileInputFiles", { nodeId, files: [file] });
+  await page.chooseFile("#import-form [name=file]", file);
   await click(page, "#import-form button");
 }
 
@@ -2002,7 +1975,7 @@ async function decidePeople(page: Page, other: Page, name: string): Promise<void
   await click(page, `${row} button`);
   assert.equal(
     await page.evaluate(
-      "document.getElementById(document.activeElement.getAttribute('aria-describedby')).innerText",
+      "document.getElementById(document.activeElement.getAttribute('aria-describedby').split(' ')[0]).innerText",
     ),
     name,
     "the focus stays",
@@ -2103,30 +2076,7 @@ async function approveOnPhone(page: Page, address: string): Promise<void> {
     })()`),
   ) as { space: string; token: string; account: string; category: string; name: string };
   assert.match(setup.token, /^[\w-]{43}$/);
-  // The agent is a program, not a web page: it calls without an Origin.
-  const tool = async (name: string, args: Record<string, unknown>) => {
-    const response = await fetch(new URL("mcp", address), {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${setup.token}`,
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-        "MCP-Protocol-Version": "2025-11-25",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: { name, arguments: args },
-      }),
-    });
-    const reply = (await response.json()) as {
-      result?: { structuredContent?: Record<string, unknown> };
-      error?: unknown;
-    };
-    assert.ok(reply.result?.structuredContent, JSON.stringify(reply));
-    return reply.result.structuredContent;
-  };
+  const tool = (name: string, args: Record<string, unknown>) => callTool(address, setup.token, name, args);
   const operation = crypto.randomUUID();
   const proposed = await tool("propose_transaction", {
     space_id: setup.space,

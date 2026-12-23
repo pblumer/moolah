@@ -18,7 +18,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `./bin/moolah version` | Show version, commit and platform |
 | `make measure` | Times of lists, search and reports with 100,000 entries; fails above 300 ms, or above the targets of the plans for imports, proposals, comparisons and exports |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
-| `make browser` | Test setup and sign-in in Chrome or Chromium; set `BROWSER` if it is not found |
+| `make browser` | Test the pages in Chrome or Chromium, also for [accessibility](accessibility.md); set `BROWSER` if it is not found |
 | `make icons` | Make the PNG icons again after changing `web/static/icon.svg` or `web/icons/full.svg`; needs `rsvg-convert` |
 | `make notices` | Update the license notices after reviewing a changed dependency |
 | `make smoke` | Launch the built executable without PATH in an empty directory |
@@ -52,7 +52,7 @@ Without options the server accepts loopback connections only. For other devices 
 - `web`: TypeScript, styles and the `en`/`de` catalogs. `web/dist` is generated and embedded.
 - `test/smoke`: tests a finished executable.
 
-Development-only npm packages are TypeScript, Biome (lint and format) and the Node.js type definitions. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, the MCP SDK with its dependencies, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`. `internal/notices` lists them all.
+Development-only npm packages are TypeScript, Biome (lint and format), the Node.js type definitions, and axe-core (MPL-2.0), which checks accessibility in the browser tests and is never shipped. `web/test/licenses.test.ts` fails for packages nobody reviewed. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, the MCP SDK with its dependencies, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`. `internal/notices` lists them all.
 
 ## Data directory
 
@@ -281,6 +281,13 @@ Charts turn amounts into numbers only to place lines and bars. Texts beside them
 - The search covers the current space, only current versions, and takes a limit for the amount in any currency without converting. The page keeps the filters out of its address, because browsers store that in their history.
 - Each posting repeats the day of its entry, so that one index is enough for a balance. A trigger compares the two.
 - SQLite does not know how the values are spread. Where it chose badly, a `+` before a column rules out its index and `CROSS JOIN` fixes the order of the tables. Run `make measure` after changing such a query.
+
+## Adding a page
+
+- Give it a `data-page` and an `h1` with `tabindex="-1"`. If the heading is a name, say with `data-tab` what the tab is called; names do not belong into the history of the browser.
+- `accessibility.test.ts` visits every `data-page` by itself. If the page needs an ID, add its address to `pages` in `web/test/browser/household.ts`, and something to show.
+- If nothing is recorded, the page says what to do next, with a link.
+- In lists, call `belongsTo`, so that a screen reader says to which row a button belongs. Areas that scroll sideways get the class `scroller` and a name.
 
 ## Test speed
 

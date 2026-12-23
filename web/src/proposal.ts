@@ -19,7 +19,7 @@ import {
   translated,
 } from "./content.ts";
 import { accountName, categoryName, loadNames, type Names } from "./names.ts";
-import { attempt, find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
+import { askAgain, attempt, find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
 import { go, onPage, visit } from "./pages.ts";
 import { periods, suggestPeriod } from "./plan.ts";
 import { explainBasis, explainGaps, explainLine, isZero, lineTotal } from "./reasons.ts";
@@ -264,6 +264,7 @@ function show(): void {
   area("basis").replaceChildren(
     ...(proposal.accounts.length === 0 ? [translated("p", "proposal.no_payments")] : explainBasis(proposal)),
   );
+  area("empty").hidden = proposal.accounts.length > 0;
   showOneOffs(known, proposal);
   area("undecided").hidden = proposal.undecided_recurring === 0 || proposal.lines.length === 0;
   find<HTMLElement>("#undecided-count").replaceChildren(
@@ -354,9 +355,7 @@ onSubmit(find<HTMLFormElement>("#start-proposed"), async () => {
   );
   confirm.hidden = false;
   render();
-  const button = find<HTMLButtonElement>("#replace-draft");
-  button.disabled = false;
-  button.focus();
+  askAgain(find("#replace-draft"));
 });
 onClick("#replace-draft", start);
 
