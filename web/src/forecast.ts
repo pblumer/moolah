@@ -22,6 +22,7 @@ import { accountName, categoryName, loadNames, type Names } from "./names.ts";
 import { attempt, find, onSubmit, render, showSaved } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { explainBasis, explainGaps, isZero } from "./reasons.ts";
+import { scrolling } from "./scrollers.ts";
 import { onForget } from "./spaces.ts";
 
 const choice = find<HTMLElement>("#forecast-period");
@@ -138,9 +139,7 @@ function describeMonths({ months, currency }: Forecast, row: ForecastRow): HTMLE
       possible.map((kind) => at(row[kind])),
     );
   }
-  const scroller = text("div", "", "scroller plan");
-  scroller.append(table);
-  return scroller;
+  return scrolling(table, "forecast.by_month");
 }
 
 function describeRow(forecast: Forecast, row: ForecastRow, known: Names): HTMLElement {
@@ -286,6 +285,7 @@ function show(): void {
       : []),
   );
   allowChanges();
+  find<HTMLElement>("#forecast-keep").hidden ||= !possible;
   body.hidden = false;
   render();
   if (focused) document.getElementById(focused)?.focus();

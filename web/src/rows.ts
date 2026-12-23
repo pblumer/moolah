@@ -1,5 +1,5 @@
 // Rows of people, sessions and invitations with what can be done about them.
-import { translated } from "./content.ts";
+import { belongsTo, translated } from "./content.ts";
 import { render } from "./page.ts";
 
 export function button(key: string, action: () => void): HTMLButtonElement {
@@ -29,9 +29,10 @@ export function row(
     actions.className = "actions";
     // A screen reader says to whom or what a button belongs.
     name.id = `row-${id}`;
-    for (const one of buttons) one.setAttribute("aria-describedby", name.id);
+    hint.id = `about-${id}`;
     actions.append(...buttons);
     entry.append(actions);
+    belongsTo(entry, [name, hint]);
   }
   return entry;
 }

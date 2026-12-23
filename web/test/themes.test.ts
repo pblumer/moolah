@@ -82,6 +82,14 @@ test("texts are readable in every theme, light and dark", () => {
       for (const [front, back] of pairs) {
         check(theme.get(front) ?? "", theme.get(back) ?? "", `${front} on ${back}`);
       }
+      // The drawing of the net worth: labels stand in its front, and in the
+      // theme with steps on the band; the total stands before what is behind.
+      const under = theme.get("--chart") === "steps" ? "--hero" : "--chart-near";
+      for (const label of ["--chart-label", "--chart-value"])
+        check(theme.get(label) ?? "", theme.get(under) ?? "", `${label} on ${under}`);
+      if (theme.get("--chart-far") !== "transparent")
+        for (const front of ["--on-hero", "--on-hero-soft", "--hero-accent"])
+          check(theme.get(front) ?? "", theme.get("--chart-far") ?? "", `${front} on --chart-far`);
       if (names[i] !== "colors") continue;
       for (const [, kind, block = ""] of extra) {
         const get = (key: string) => block.match(new RegExp(`${key}: ([^;]+);`))?.[1] ?? "";

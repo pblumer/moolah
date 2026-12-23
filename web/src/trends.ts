@@ -4,10 +4,10 @@
 
 import { addAmounts, decimals, formatDecimal, negate } from "./amount.ts";
 import { api, type Trend } from "./api.ts";
-import { load, locale, money, month, phrase, text, today, translated } from "./content.ts";
+import { allowChanges, load, locale, money, month, phrase, text, today, translated } from "./content.ts";
 import { shortMonth } from "./month.ts";
 import { categoryName, loadNames, type Names } from "./names.ts";
-import { attempt, find, render } from "./page.ts";
+import { attempt, find, render, say } from "./page.ts";
 import { onPage } from "./pages.ts";
 import { isZero } from "./reasons.ts";
 import { onForget } from "./spaces.ts";
@@ -44,11 +44,8 @@ function describeChart(trend: Trend, line: Trend["lines"][number]): HTMLElement[
     const amount = line.amounts[i] ?? "0";
     const before = line.year_before[i] ?? "0";
     const entry = document.createElement("li");
-    entry.title = `${month(name)}: ${money(amount, trend.currency)} · ${
-      phrase("span", "trend.year_before_of", {
-        amount: money(before, trend.currency),
-      }).textContent
-    }`;
+    const other = say("trend.year_before_of", { amount: money(before, trend.currency) });
+    entry.title = `${month(name)}: ${money(amount, trend.currency)} · ${other}`;
     if (i === trend.months.length - 1) entry.ariaCurrent = "date";
     const bars = text("span", "", "pair");
     const quiet = text("span", "", "bar before");
@@ -126,7 +123,11 @@ async function calculate(): Promise<void> {
   const category = totals.includes(key) ? "" : key;
   const answer = await load((space) => api.trend(space, category, today()));
   if (!answer || mine !== asked) return;
-  find<HTMLElement>("#trend-body").hidden = false;
+  const empty = answer.lines.every((line) => [...line.amounts, ...line.year_before].every(isZero));
+  allowChanges();
+  // Amounts without a rate are named in the notes, although they are not in the lines.
+  find<HTMLElement>("#trend-none").hidden = !empty || answer.unconverted.length > 0;
+  find<HTMLElement>("#trend-body").hidden = empty && answer.unconverted.length === 0;
   show(answer, key);
 }
 
@@ -155,6 +156,7 @@ choice.addEventListener("change", () => void attempt(calculate));
 
 onPage("trends", async () => {
   find<HTMLElement>("#trend-body").hidden = true;
+  find<HTMLElement>("#trend-none").hidden = true;
   names = await loadNames();
   if (!names) return;
   fillChoice(names);

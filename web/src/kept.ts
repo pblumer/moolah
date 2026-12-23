@@ -19,9 +19,10 @@ import {
   translated,
 } from "./content.ts";
 import { accountName, loadNames, type Names } from "./names.ts";
-import { attempt, find, onClick, render, showSaved } from "./page.ts";
+import { askAgain, attempt, find, onClick, render, showSaved } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { isZero } from "./reasons.ts";
+import { scrolling } from "./scrollers.ts";
 
 const kinds = ["planned", "usual"] as const;
 const plain = (amount: string) => formatDecimal(amount, locale());
@@ -107,9 +108,7 @@ function describeMonths(check: KeptComparison, row: KeptRow): HTMLElement {
       text("td", plain(row.now.amounts[i] ?? "0")),
     );
   }
-  const scroller = text("div", "", "scroller plan");
-  scroller.append(table);
-  return scroller;
+  return scrolling(table, "forecast.by_month");
 }
 
 function describeRow(check: KeptComparison, row: KeptRow, known: Names): HTMLElement {
@@ -246,9 +245,7 @@ onPage("kept-forecast", async (id) => {
 });
 
 onClick("#forget-kept", async () => {
-  const confirm = find<HTMLButtonElement>("#confirm-forget-kept");
-  confirm.hidden = false;
-  confirm.focus();
+  askAgain(find("#confirm-forget-kept"));
 });
 
 onClick("#confirm-forget-kept", async () => {

@@ -16,6 +16,7 @@ import {
 import { lineName } from "./budget.ts";
 import {
   allowChanges,
+  belongsTo,
   change,
   day,
   field,
@@ -217,6 +218,7 @@ function describeAccount(known: Known, account: Balances["accounts"][number]): H
     ...describeCourses(known, account, account.currency, account.limit),
     describeLimit(account),
   );
+  belongsTo(entry, [title]);
   return entry;
 }
 

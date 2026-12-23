@@ -14,7 +14,7 @@ import {
   type Space,
 } from "./api.ts";
 import { change, day, field, item, locale, moment, phrase, setText, text, translated } from "./content.ts";
-import { find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
+import { askAgain, find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { onForget } from "./spaces.ts";
 
@@ -271,8 +271,7 @@ onClick("#renew-agent", async () => {
 });
 
 onClick("#revoke-agent", async () => {
-  confirmRevoke.hidden = false;
-  confirmRevoke.focus();
+  askAgain(confirmRevoke);
 });
 onClick("#confirm-revoke-agent", async () => {
   const old = editing;

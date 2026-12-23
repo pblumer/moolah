@@ -20,11 +20,14 @@ test("all catalogs have the same keys and placeholders", () => {
 });
 
 test("every key used in the page exists", () => {
-  const used = [...read("../static/index.html").matchAll(/data-i18n(?:-label)?="([^"]+)"/g)].map(
+  const used = [...read("../static/index.html").matchAll(/data-(?:i18n|i18n-label|tab)="([^"]+)"/g)].map(
     (m) => m[1] ?? "",
   );
   assert.ok(used.length > 0);
   for (const key of used) assert.ok(key in catalog("en"), key);
+  // Titles end up in the history of the browser: only texts, never names.
+  for (const [, heading = ""] of read("../static/index.html").matchAll(/<h1[^>]*data-i18n="([^"]+)"/g))
+    assert.deepEqual(placeholders(catalog("en")[heading]), [], heading);
 });
 
 test("the English texts in the page match the catalog", () => {

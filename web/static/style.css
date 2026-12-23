@@ -163,7 +163,7 @@
     --shadow: 0 0.75rem 2.5rem light-dark(#0e4a5c33, #00000066);
     --chart: mountain;
     --chart-rise: -1;
-    --chart-far: light-dark(#1b6074, #134757);
+    --chart-far: light-dark(#18576a, #134757);
     --chart-near: var(--ground);
     --chart-line: #ffb08a;
     --chart-point: var(--ground);
@@ -484,7 +484,9 @@
     opacity: 0.6;
   }
 
-  :focus-visible {
+  /* In a day, the browser marks only the part that is typed. */
+  :focus-visible,
+  :is(input[type="date"], input[type="month"]):focus-within {
     outline: 3px solid var(--link);
     outline-offset: 2px;
   }
@@ -678,10 +680,11 @@
   .hero .figure {
     font-size: clamp(2.375rem, 7vw, 3.5rem);
     color: var(--on-hero);
-    white-space: nowrap;
+    overflow-wrap: break-word;
   }
 
   #no-accounts .figure {
+    margin-bottom: 0.5rem;
     font-size: 2rem;
   }
 
@@ -697,7 +700,9 @@
   }
 
   .content > *,
-  .columns > * {
+  .columns > *,
+  .fields > *,
+  .rows li > * {
     min-width: 0;
   }
 
@@ -824,7 +829,8 @@
     position: absolute;
     inset: auto 0 0;
     z-index: -1;
-    height: 22rem;
+    /* Stays below the welcome, also on a phone held sideways. */
+    height: min(22rem, 100% - 12rem);
   }
 }
 
@@ -1025,8 +1031,9 @@
     user-select: all;
   }
 
+  /* Safari does not treat it as a list with "none". */
   .list {
-    list-style: none;
+    list-style-type: "";
   }
 
   .list li {
@@ -1055,7 +1062,7 @@
   .list ul {
     flex-basis: 100%;
     padding-inline-start: 1.25rem;
-    list-style: none;
+    list-style-type: "";
   }
 
   .list ul li {
@@ -1479,7 +1486,7 @@
 
   .sums dd {
     font: var(--display-weight) 1.375rem / 1.2 var(--display);
-    overflow-wrap: normal;
+    overflow-wrap: break-word;
   }
 
   :is(#forecast-rows, #balances-accounts) h3 {
@@ -1496,7 +1503,8 @@
     margin-block: 0.375rem 0.25rem;
   }
 
-  .list .estimates dd:not(.plan-value) {
+  /* On a phone, two long amounts must not run into each other. */
+  .estimates dd:not(.plan-value) {
     font-size: 1.125rem;
   }
 
@@ -1610,7 +1618,7 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0.5rem;
     margin-top: 1rem;
-    list-style: none;
+    list-style-type: "";
   }
 
   .compare a {
@@ -1804,7 +1812,7 @@
     }
 
     #side-accounts ul {
-      list-style: none;
+      list-style-type: "";
     }
 
     #side-accounts a,
@@ -2039,7 +2047,8 @@
   accent-color: var(--accent);
 }
 
-#goal-parts > li {
+#goal-parts fieldset {
+  flex: 1;
   align-items: end;
 }
 
@@ -2052,7 +2061,7 @@
   min-width: 42rem;
   margin: 0;
   padding: 0;
-  list-style: none;
+  list-style-type: "";
   font-size: 0.75rem;
 }
 
@@ -2121,4 +2130,21 @@
 
 #trend-table th {
   white-space: nowrap;
+}
+
+/* With the contrast colors of the system there are no backgrounds, so what is
+   chosen needs its own. */
+@media (forced-colors: active) {
+  .segments label:has(:checked),
+  .quick button[aria-pressed="true"],
+  #navigation a[aria-current="page"] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+
+  .bar,
+  .swatch {
+    forced-color-adjust: none;
+  }
 }

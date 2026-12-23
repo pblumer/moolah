@@ -18,7 +18,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `./bin/moolah version` | Show version, commit and platform |
 | `make measure` | Times of lists, search and reports with 100,000 entries; fails above 300 ms, or above the targets of the plans for imports, proposals, comparisons and exports |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
-| `make browser` | Test setup and sign-in in Chrome or Chromium; set `BROWSER` if it is not found |
+| `make browser` | Test the pages in Chrome or Chromium, also for [accessibility](accessibility.md); set `BROWSER` if it is not found |
 | `make icons` | Make the PNG icons again after changing `web/static/icon.svg` or `web/icons/full.svg`; needs `rsvg-convert` |
 | `make notices` | Update the license notices after reviewing a changed dependency |
 | `make smoke` | Launch the built executable without PATH in an empty directory |
@@ -52,7 +52,7 @@ Without options the server accepts loopback connections only. For other devices 
 - `web`: TypeScript, styles and the `en`/`de` catalogs. `web/dist` is generated and embedded.
 - `test/smoke`: tests a finished executable.
 
-Development-only npm packages are TypeScript, Biome (lint and format) and the Node.js type definitions. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, the MCP SDK with its dependencies, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`. `internal/notices` lists them all.
+Development-only npm packages are TypeScript, Biome (lint and format), the Node.js type definitions, and axe-core (MPL-2.0), which checks accessibility in the browser tests and is never shipped. `web/test/licenses.test.ts` fails for packages nobody reviewed. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, the MCP SDK with its dependencies, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`. `internal/notices` lists them all.
 
 ## Data directory
 
@@ -282,12 +282,20 @@ Charts turn amounts into numbers only to place lines and bars. Texts beside them
 - Each posting repeats the day of its entry, so that one index is enough for a balance. A trigger compares the two.
 - SQLite does not know how the values are spread. Where it chose badly, a `+` before a column rules out its index and `CROSS JOIN` fixes the order of the tables. Run `make measure` after changing such a query.
 
+## Adding a page
+
+- Give it a `data-page` and an `h1` with `tabindex="-1"`. If the heading is a name, say with `data-tab` what the tab is called; names do not belong into the history of the browser.
+- `accessibility.test.ts` visits every `data-page` by itself. If the page needs an ID, add its address to `pages` in `web/test/browser/household.ts`, and something to show.
+- If nothing is recorded, the page says what to do next, with a link.
+- In lists, call `belongsTo`, so that a screen reader says to which row a button belongs. Areas that scroll sideways get the class `scroller` and a name.
+
 ## Test speed
 
-`make test` runs every package under the race detector, which makes tests several times slower; the job «Check and build» in CI has 15 minutes, the launch jobs 10. To stay within them:
+`make test` runs every package under the race detector, which makes tests several times slower; the job «Check and build» in CI has 15 minutes, the others 10. To stay within them:
 
 - Tests in `internal/storage/sqlite` and `internal/transport/httpserver` call `t.Parallel()`; each has its own database. A test that depends on the clock or on state of the whole package, such as `TestRateLimitResponse` or `TestImport`, which reads the log, runs alone and says why.
 - Under the race detector (`raceDetector` in `internal/storage/sqlite/race_test.go`), random tests take a quarter of their rounds (`rounds`), and tests that measure quality or volume skip (`withoutRace`). The launch jobs on Linux, macOS and Windows run all tests in full without the race detector.
 - Tests of volume or quality (`newVolumeStore`, `newVolumePlanner`) use a database that does not wait for the disk after each commit (`synchronous=OFF`). On Windows that wait made the package take more than seven minutes. The app and every other test keep `synchronous=FULL`; `TestSynchronous` checks both.
 - The launch jobs list the 20 slowest tests on each system in the step «Slowest tests on this system»; look there first when a job gets close to its limit.
+- The browser tests have a job of their own, and run in two steps, because each needs several browsers at once. A new file has to be added to `test:browser` in `web/package.json`; `web/test/page.test.ts` checks this.
 - Do not raise a time limit in CI to make a slow test pass; make the test faster or say in the PR why it cannot be.

@@ -105,6 +105,24 @@ export function item(path: string, name: string): HTMLLIElement {
   return entry;
 }
 
+let described = 0;
+
+/**
+ * Says to which row its buttons and choices belong. Several have the same
+ * name, and a screen reader does not read what stands beside them.
+ */
+export function belongsTo(row: HTMLElement, about: readonly HTMLElement[]): void {
+  for (const one of about) one.id ||= `about-${++described}`;
+  for (const control of row.querySelectorAll("button, select, input"))
+    if (!control.hasAttribute("aria-describedby"))
+      control.setAttribute("aria-describedby", about.map(({ id }) => id).join(" "));
+}
+
+/** Continues with the first row that was added below a list. */
+export function focusRow(list: HTMLElement, index: number): void {
+  list.children[index]?.querySelector<HTMLElement>("a, select, button")?.focus();
+}
+
 /** Runs a change. If somebody else was faster, shows the current values. */
 export async function change<T>(request: () => Promise<T>, reload: () => Promise<void>): Promise<T> {
   try {

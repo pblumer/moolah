@@ -43,6 +43,8 @@ test("amounts are formatted without loss", () => {
   assert.equal(plain(formatAmount("1500", "JPY", "en-GB")), "JP¥1,500");
   assert.equal(negate("-5.00"), "5.00");
   assert.equal(negate("5.00"), "-5.00");
+  assert.equal(negate("0.00"), "0.00");
+  assert.equal(negate("-0"), "0");
   assert.equal(regional("de", ["en-US", "de-CH"]), "de-CH");
   assert.equal(regional("de", ["en-US"]), "de");
 });

@@ -4,7 +4,7 @@
 // shown as text, never as markup.
 
 import { type AgentProposal, api, type LabelInput, type Part, type TransactionKind } from "./api.ts";
-import { allowChanges, day, load, money, spaceId, text, translated } from "./content.ts";
+import { allowChanges, belongsTo, day, load, money, spaceId, text, translated } from "./content.ts";
 import { accountName, categoryName, loadNames, type Names } from "./names.ts";
 import { find, render, run, showSaved } from "./page.ts";
 import { go, onPage } from "./pages.ts";
@@ -89,7 +89,8 @@ function entry(names: Names, one: AgentProposal): HTMLLIElement {
   const who = translated("p", "approval.by");
   who.dataset["i18nValues"] = JSON.stringify({ agent: one.agent_name });
   who.className = "hint";
-  item.append(who, ...command(names, one));
+  const content = command(names, one);
+  item.append(who, ...content);
   if (one.reasons.length > 0) {
     const reasons = translated("p", "approval.beyond");
     reasons.dataset["i18nValues"] = "{}";
@@ -131,6 +132,7 @@ function entry(names: Names, one: AgentProposal): HTMLLIElement {
     actions.append(button);
   }
   item.append(actions);
+  belongsTo(item, content);
   return item;
 }
 

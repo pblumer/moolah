@@ -23,7 +23,9 @@ export function parseAmount(text: string, places: number): string | undefined {
   return sign + digits + (fraction ? `.${fraction}` : "");
 }
 
+/** Nothing stays nothing: there is no "-0.00". */
 export function negate(amount: string): string {
+  if (/^-?[0.]+$/.test(amount)) return amount.replace("-", "");
   return amount.startsWith("-") ? amount.slice(1) : `-${amount}`;
 }
 

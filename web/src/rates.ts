@@ -16,7 +16,7 @@ import {
   today,
   translated,
 } from "./content.ts";
-import { find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
+import { askAgain, find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { currentSpace, mayPost, onForget } from "./spaces.ts";
 
@@ -144,8 +144,7 @@ onSubmit(form, async () => {
 });
 
 onClick("#delete-rate", async () => {
-  confirmDelete.hidden = false;
-  confirmDelete.focus();
+  askAgain(confirmDelete);
 });
 onClick("#confirm-delete-rate", async () => {
   const old = editing;

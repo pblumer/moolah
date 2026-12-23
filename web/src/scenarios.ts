@@ -28,7 +28,7 @@ import {
   translated,
 } from "./content.ts";
 import { categoryName, loadNames, type Names } from "./names.ts";
-import { find, onClick, onSubmit, render, run, showSaved } from "./page.ts";
+import { askAgain, find, onClick, onSubmit, render, run, showSaved } from "./page.ts";
 import { go, onPage } from "./pages.ts";
 import { categoryOptions } from "./rules.ts";
 import { currentSpace } from "./spaces.ts";
@@ -222,7 +222,7 @@ function showComparison(): void {
     const now = after.left.amounts[i] ?? "0";
     const by = addAmounts([now, negate(before)], decimals(c.currency));
     row.append(label, text("td", plain(before), "amount"), text("td", plain(now), "amount"));
-    row.append(text("td", by.replace(/[-0.]/g, "") === "" ? "" : plain(by), "amount"));
+    row.append(text("td", by.replace(/[-0.]/g, "") === "" ? "–" : plain(by), "amount"));
   }
   const caption = table.createCaption();
   caption.className = "unseen";
@@ -333,9 +333,7 @@ onClick("#scenario-copy", async () => {
 });
 
 onClick("#delete-scenario", async () => {
-  const confirm = find<HTMLButtonElement>("#confirm-delete-scenario");
-  confirm.hidden = false;
-  confirm.focus();
+  askAgain(find("#confirm-delete-scenario"));
 });
 
 onClick("#confirm-delete-scenario", async () => {

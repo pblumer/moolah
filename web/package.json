@@ -11,11 +11,12 @@
     "check": "biome ci . && tsc -p tsconfig.test.json && tsc -p tsconfig.worker.json --noEmit",
     "format": "biome check --write .",
     "test": "node --test \"test/*.test.ts\"",
-    "test:browser": "node --test \"test/browser/*.test.ts\""
+    "test:browser": "node --test test/browser/setup.test.ts test/browser/unreachable.test.ts && node --test test/browser/accessibility.test.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@types/node": "26.6.12",
+    "axe-core": "4.14.1",
     "typescript": "7.1.2"
   }
 }

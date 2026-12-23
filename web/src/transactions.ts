@@ -17,6 +17,7 @@ import {
   change,
   day,
   field,
+  focusRow,
   item,
   load,
   locale,
@@ -31,7 +32,7 @@ import {
 } from "./content.ts";
 import { addLabelFields, fillLabels, labelLine, readLabels, suggestLabels } from "./labels.ts";
 import { accountName, categoryColor, categoryName, loadNames, type Names, noNames } from "./names.ts";
-import { attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
+import { askAgain, attempt, find, onClick, onSubmit, render, run, showSaved, value } from "./page.ts";
 import { go, onPage, visit } from "./pages.ts";
 import { currentSpace, mayPost, onForget, openInSpace, otherSpaces, spaceName } from "./spaces.ts";
 
@@ -93,6 +94,7 @@ async function addTransactions(target: HTMLElement, deleted: boolean): Promise<v
   if (!names || !page || account !== shownAccount) return;
   if (!after) target.replaceChildren();
   if (!deleted) fillQuick(names);
+  const before = target.childElementCount;
   for (const one of page.transactions) {
     const amount = text("span", signed(one.change), "amount");
     if (!one.change.startsWith("-")) amount.classList.add("arriving");
@@ -113,6 +115,7 @@ async function addTransactions(target: HTMLElement, deleted: boolean): Promise<v
     find<HTMLElement>("#add-opening").hidden = hasOpening || Boolean(next);
   }
   render();
+  if (after) focusRow(target, before);
 }
 
 /** Shows the transactions on the page of an account. */
@@ -296,6 +299,10 @@ function currency(): string {
 function describeParts(): void {
   const several = rows().length > 1;
   for (const button of parts.querySelectorAll<HTMLElement>(".remove")) button.hidden = !several;
+  for (const [index, row] of rows().entries()) {
+    row.dataset["i18nLabel"] = "transaction.part";
+    row.dataset["i18nValues"] = JSON.stringify({ number: String(index + 1) });
+  }
   const total = find<HTMLElement>("#total");
   const code = currency();
   const amounts = code
@@ -670,8 +677,7 @@ async function showTransaction(id: string): Promise<void> {
 onPage("transaction", showTransaction);
 
 onClick("#delete", async () => {
-  confirmDelete.hidden = false;
-  confirmDelete.focus();
+  askAgain(confirmDelete);
 });
 onClick("#confirm-delete", async () => {
   const one = shown;

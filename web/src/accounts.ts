@@ -23,7 +23,7 @@ import {
 } from "./content.ts";
 import { shortMonth, showThisMonth } from "./month.ts";
 import { mountains } from "./mountains.ts";
-import { attempt, find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
+import { askAgain, attempt, find, onClick, onSubmit, render, showSaved, value } from "./page.ts";
 import { go, onEveryPage, onPage } from "./pages.ts";
 import { describeUse } from "./rates.ts";
 import { currentSpace, onForget } from "./spaces.ts";
@@ -58,6 +58,8 @@ onPage("overview", async () => {
   worthArea.hidden = true;
   find<HTMLElement>("#no-accounts").hidden = true;
   find<HTMLElement>("#this-month").hidden = true;
+  find<HTMLElement>("#this-budget").hidden = true;
+  find<HTMLElement>("#unusual-notice").hidden = true;
   open.replaceChildren();
   closed.replaceChildren();
   drawWorth([]);
@@ -276,7 +278,7 @@ async function setAccountState(confirmed: boolean): Promise<void> {
     );
   } catch (error) {
     if (error instanceof ApiError && error.code === "account_not_empty") {
-      find<HTMLElement>("#confirm-close").hidden = false;
+      askAgain(find("#confirm-close"));
     }
     throw error;
   }
