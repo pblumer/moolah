@@ -311,9 +311,7 @@ func TestRates(t *testing.T) {
 		t.Errorf("used a rate of another space: %+v", w)
 	}
 
-	if _, err := h.store.db.Exec("UPDATE membership SET role = 'viewer' WHERE person_id = 'ben'"); err != nil {
-		t.Fatal(err)
-	}
+	setRole(t, h.store, "ben", "viewer", "")
 	viewer, err := space.NewService(h.store).Authorize(t.Context(), "ben", b.scope.SpaceID(), space.View)
 	if err != nil {
 		t.Fatal(err)

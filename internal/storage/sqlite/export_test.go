@@ -361,9 +361,7 @@ func TestExportRefusals(t *testing.T) {
 	if _, err := foreign.Budget(t.Context(), other.scope, draft.ID); !errors.Is(err, budget.ErrNotFound) {
 		t.Error(err)
 	}
-	if _, err := p.s.db.Exec("UPDATE membership SET role = 'reviewer' WHERE space_id = ? AND person_id = 'anna'", p.scope.SpaceID()); err != nil {
-		t.Fatal(err)
-	}
+	setRole(t, p.s, "anna", "reviewer", p.scope.SpaceID())
 	reviewer, err := space.NewService(p.s).Authorize(t.Context(), "anna", p.scope.SpaceID(), space.Prepare)
 	if err != nil {
 		t.Fatal(err)

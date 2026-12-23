@@ -116,6 +116,7 @@ function fillPages(): void {
     model_name = "",
   } = space;
   fillForm(editForm, { name, currency, fiscal_year_start_month, keep_originals, model_address, model_name });
+  find<HTMLElement>("#to-members").hidden = space.kind !== "shared";
   find<HTMLElement>("#to-export").hidden = !mayPost(space);
   find<HTMLElement>("#stored-files").hidden = space.role !== "owner";
   askDeletion(false);
@@ -125,7 +126,8 @@ function fillPages(): void {
   render();
 }
 
-async function refresh(selected?: string): Promise<void> {
+/** Loads the spaces again, for example after a role changed. */
+export async function refresh(selected?: string): Promise<void> {
   const wanted = selected ?? (choice.value || remembered("space"));
   spaces = await api.spaces();
   choice.replaceChildren(...spaces.map(({ id, name }) => new Option(name, id)));

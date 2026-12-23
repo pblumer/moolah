@@ -90,6 +90,9 @@ func (s *Store) BlockPerson(ctx context.Context, by, id string, at time.Time) er
 		if _, err := tx.ExecContext(ctx, "DELETE FROM session WHERE person_id = ?", id); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, "UPDATE invitation SET ended_at = ? WHERE invited_by = ? AND ended_at IS NULL", stamp(at), id); err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx, "UPDATE agent SET revoked_at = ?, version = version + 1 WHERE person_id = ? AND revoked_at IS NULL", stamp(at), id)
 		return err
 	})

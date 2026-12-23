@@ -33,7 +33,7 @@ The server accepts loopback connections only, and there is no option to change t
 - `internal/ledger`: accounts and balanced entries that never change, only get reversed.
 - `internal/money`: exact amounts and rates. `Rate.Convert` is the only place that rounds.
 - `internal/notices`: licenses of all components in the executable. Its test fails for components nobody reviewed.
-- `internal/space`: private and shared spaces, roles, and the only place that grants access to them.
+- `internal/space`: private and shared spaces, roles, members and invitations (ADR-0017), and the only place that grants access to them.
 - `internal/settings`: supported languages, time zones and currencies.
 - `internal/importer`: turns CAMT.053 and CSV files into rows with exact amounts.
 - `internal/charset`: text encodings of files.

@@ -1,6 +1,6 @@
 import { describeAccounts } from "./accounts.ts";
 import "./agents.ts";
-import { ApiError, api, type Owner, type State } from "./api.ts";
+import { ApiError, api, type Owner, type Person, type State } from "./api.ts";
 import { useAppearance } from "./appearance.ts";
 import { describeChoices, readChoices, setChoices, setTimeZone, suggest } from "./choices.ts";
 import "./export.ts";
@@ -16,6 +16,8 @@ import { isLocale, type Locale, type Messages, negotiate } from "./i18n.ts";
 import "./imports.ts";
 import "./approvals.ts";
 import "./inbox.ts";
+import { describeOffer, invitedForm, openOffer, takeInvitation, useInvitations } from "./join.ts";
+import "./members.ts";
 import "./month.ts";
 import { mountains } from "./mountains.ts";
 import {
@@ -71,7 +73,7 @@ async function useLocale(locale: Locale): Promise<void> {
   document.documentElement.lang = locale;
   language.value = locale;
   remember("locale", locale);
-  for (const form of [ownerForm, settingsForm]) describeChoices(form, locale, currencies);
+  for (const form of [ownerForm, invitedForm, settingsForm]) describeChoices(form, locale, currencies);
   describeDefaults(locale, currencies);
   describeSpaces(locale, currencies);
   describeAccounts(locale, currencies);
@@ -84,20 +86,23 @@ async function useLocale(locale: Locale): Promise<void> {
 
 // Setup
 
-// The setup token arrives in the fragment. Remove it from the address bar and
-// the history; it stays only in this page.
+// The setup token and invitations arrive in the fragment. Remove them from the
+// address bar and the history; they stay only in this page.
 let setupToken = "";
-function takeSetupToken(): boolean {
-  const token = new URLSearchParams(location.hash.slice(1)).get("setup");
-  if (!token) return false;
-  setupToken = token;
+function takeTokens(): boolean {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const setup = fragment.get("setup");
+  const invitation = fragment.get("invite");
+  if (!setup && !invitation) return false;
+  if (setup) setupToken = setup;
+  if (invitation) takeInvitation(invitation);
   history.replaceState(null, "", location.pathname);
   return true;
 }
-takeSetupToken();
+takeTokens();
 // Opening the link in a tab that already shows the page does not reload it.
 window.addEventListener("hashchange", () => {
-  if (takeSetupToken()) void run(load);
+  if (takeTokens()) void run(load);
 });
 
 /** Set while a new data directory is being prepared. */
@@ -134,26 +139,49 @@ function viewFor(state: State): string {
 async function show(state: State): Promise<void> {
   parameters["person"] = state.person?.login_name ?? "";
   if (state.setup_token) setupToken = state.setup_token;
-  if (state.state === "signed_in") {
+  if (state.person) {
     setupToken = "";
     confirmation = "";
     recoveryKey.textContent = "";
-    if (isLocale(state.person?.locale)) await useLocale(state.person.locale);
-    if (state.person) useAppearance(state.person);
-    const settings = await api.settings();
-    useAdministrator(state.person?.administrator ?? false);
-    setTimeZone(settingsForm, settings.time_zone);
-    (settingsForm.elements.namedItem("locale") as HTMLSelectElement).value = settings.locale;
-    open("signed_in");
-    await openSpaces(settings);
+    if (isLocale(state.person.locale)) await useLocale(state.person.locale);
+    useAppearance(state.person);
+  }
+  if (state.state !== "signed_in" && state.state !== "signed_out") {
+    open(viewFor(state));
     return;
   }
-  open(viewFor(state));
+  let refused: unknown;
+  try {
+    const offer = await openOffer();
+    if (offer) {
+      open("invited");
+      describeOffer(offer, state.person);
+      render();
+      find<HTMLElement>("#invited-title").focus();
+      return;
+    }
+  } catch (error) {
+    refused = error; // shown beside what the person would see without the link
+  }
+  if (state.person) await enter(state.person);
+  else open("signed_out");
+  if (refused) throw refused;
+}
+
+async function enter(person: Person): Promise<void> {
+  const settings = await api.settings();
+  useAdministrator(person.administrator);
+  setTimeZone(settingsForm, settings.time_zone);
+  (settingsForm.elements.namedItem("locale") as HTMLSelectElement).value = settings.locale;
+  open("signed_in");
+  await openSpaces(settings);
 }
 
 async function load(): Promise<void> {
   await show(await api.state());
 }
+
+useInvitations({ show, load, signIn: () => open("signed_out"), locale: () => language.value });
 
 onSubmit(passphraseForm, async () => {
   const passphrase = value(passphraseForm, "passphrase");

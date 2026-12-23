@@ -1795,26 +1795,147 @@ const look = `(({ theme, scheme }) => theme + " " + scheme)(document.documentEle
  * Creates an agent that may read the first space, sees its key once, and
  * checks that the page itself cannot use the key at /mcp.
  */
-/** Nobody can join yet, so the answers about a second person are invented. */
-async function decidePeople(page: Page): Promise<void> {
-  await page.evaluate(`(() => {
-    const real = window.fetch;
-    window.realFetch = real;
-    window.decided = [];
-    const bea = { id: "bea", login_name: "bea <b>", administrator: false, created: "2026-12-01T10:00:00Z" };
-    window.fetch = async (path, init) => {
-      if (String(path).endsWith("/people")) {
-        const answer = await (await real(path, init)).json();
-        return Response.json({ people: [...answer.people, bea] });
-      }
-      if (!String(path).includes("/people/")) return real(path, init);
-      window.decided.push(String(path).split("/").pop());
-      if (String(path).endsWith("/unblocking")) delete bea.blocked;
-      else bea.blocked = "2026-12-22T10:00:00Z";
-      return new Response(null, { status: 204 });
-    };
-  })()`);
-  await openPage(page, "settings");
+const reload = async (page: Page, view: string) => {
+  await page.idle();
+  await page.evaluate("window.before = true");
+  await page.send("Page.reload");
+  await page.waitFor("!window.before && document.querySelector('#message')");
+  await arrive(page, view);
+  await page.idle();
+};
+
+/** Opens the page of the members and makes a link, which is shown once. */
+async function invite(page: Page, role: string): Promise<string> {
+  await openFromMenu(page, "space");
+  await openPage(page, "members");
+  await page.waitFor("document.querySelector('#members > li')");
+  await fill(page, "#invite-form", { role });
+  await page.waitFor("document.querySelector('#invite-link-value').textContent.includes('#invite=')");
+  await page.idle();
+  await arrive(page, "signed_in");
+  return page.evaluate<string>("document.querySelector('#invite-link-value').textContent");
+}
+
+/**
+ * Anna invites a second person into "Home", who joins on another phone,
+ * records something and never sees what is private. The administrator then
+ * blocks and unblocks them, and removes them from the space.
+ */
+async function shareSpace(page: Page, languages: string, own: string): Promise<void> {
+  const name = "bea <b>";
+  const spaceNames = "[...document.querySelectorAll('#space option')].map((o) => o.text)";
+  const selected = await page.evaluate<string>("document.querySelector('#space').selectedOptions[0].text");
+  assert.equal(selected, "Home");
+  const link = await invite(page, "editor");
+  assert.equal(await page.evaluate(count("#invitations > li", 1)), true);
+  const other = await Page.launch(languages);
+  try {
+    await other.send("Page.navigate", { url: link });
+    await arrive(other, "invited");
+    assert.equal(await other.evaluate("location.hash"), "", "the token stays out of the history");
+    const shown = await other.evaluate<string>("document.querySelector('[data-view=invited]').innerText");
+    assert.match(shown, /Home[\s\S]*anna/);
+    assert.equal(shown.includes(own), false, "names of other spaces");
+    const account = { login_name: "anna", password, repeat: password };
+    await fill(other, "#invited-form", account);
+    await other.waitFor(hasError);
+    await other.idle();
+    await arrive(other, "invited");
+    await fill(other, "#invited-form", { ...account, login_name: name });
+    await arrive(other, "signed_in");
+    await other.waitFor(`${spaceTitle} === "Home" && document.querySelector("#accounts li")`);
+    await other.idle();
+    assert.deepEqual(
+      await other.evaluate(spaceNames),
+      ["Home", own],
+      "Home and a private space of their own",
+    );
+    assert.equal(await other.evaluate("document.body.textContent.includes('Main account')"), false);
+    assert.equal(await other.evaluate("document.querySelector('#to-people').hidden"), true);
+
+    const form = `document.querySelector("#transaction-form")`;
+    await click(other, "#record");
+    await other.waitFor(
+      `${isOpen("entry")} && ${form}.checkVisibility() && document.querySelector("#parts select").options.length > 1`,
+    );
+    const category = await other.evaluate<string>(`document.querySelector("#parts select").options[1].text`);
+    await fillPart(other, 0, category, "7.50");
+    const purse = await other.evaluate<string>(
+      `[...${form}.elements.namedItem("account_id").options].find((o) => o.text === "Joint purse").value`,
+    );
+    await other.evaluate(`${form}.elements.namedItem("note").closest("details").open = true`);
+    await fill(other, "#transaction-form", { account_id: purse, note: "Cake from Bea" });
+    await other.waitFor(`${isOpen("account")} && document.querySelector("#transactions a")`);
+    await arrive(other, "signed_in");
+
+    // Members see each other; only owners get buttons.
+    await openFromMenu(other, "space");
+    await openPage(other, "members");
+    await other.waitFor(count("#members > li", 2));
+    assert.equal(await other.evaluate("document.querySelector('#members button')"), null);
+    assert.equal(await other.evaluate("document.querySelector('#invitations-area').hidden"), true);
+
+    // Anna finds the transaction, with the name.
+    await openPage(page, "search");
+    await fill(page, "#search-form", { text: "Cake from Bea" });
+    await page.waitFor(count("#found a", 1));
+    await click(page, "#found a");
+    await page.waitFor(
+      `${isOpen("transaction")} && document.querySelector("#versions").innerText.includes("${name}")`,
+    );
+    await click(page, "#delete");
+    await click(page, "#confirm-delete");
+    await page.waitFor(isOpen("account"));
+
+    await decidePeople(page, other, name);
+
+    // The link worked once; somebody who is signed in sees that, too.
+    await other.send("Page.navigate", { url: "about:blank" });
+    await other.send("Page.navigate", { url: link });
+    await arrive(other, "signed_in");
+    await other.waitFor(hasError);
+    await other.idle();
+
+    await openFromMenu(page, "space");
+    await openPage(page, "members");
+    await page.waitFor(count("#members > li", 2));
+    assert.equal(await page.evaluate("document.querySelector('#no-invitations').hidden"), false);
+    await click(page, "#leave-space");
+    await click(page, "#confirm-leave-space");
+    await page.waitFor(hasError); // the last owner
+    await page.idle();
+    await arrive(page, "signed_in");
+    await click(page, "#members > li:nth-child(2) button:last-of-type");
+    await page.evaluate("document.activeElement.click()");
+    await page.waitFor(count("#members > li", 1));
+    await page.idle();
+    await reload(other, "signed_in");
+    await other.waitFor(`${spaceTitle} === "${own}"`);
+    assert.deepEqual(await other.evaluate(spaceNames), [own], "after being removed");
+
+    // Joining again, now with an account, and leaving.
+    const second = await invite(page, "viewer");
+    await other.send("Page.navigate", { url: "about:blank" });
+    await other.send("Page.navigate", { url: second });
+    await arrive(other, "invited");
+    await click(other, "#invited-join");
+    await other.waitFor(`${spaceTitle} === "Home"`);
+    await other.idle();
+    await arrive(other, "signed_in");
+    await openFromMenu(other, "space");
+    await openPage(other, "members");
+    await click(other, "#leave-space");
+    await click(other, "#confirm-leave-space");
+    await other.waitFor(`${isOpen("overview")} && ${spaceTitle} === "${own}"`);
+    await other.idle();
+    assert.deepEqual(other.problems, []);
+  } finally {
+    await other.close();
+  }
+}
+
+async function decidePeople(page: Page, other: Page, name: string): Promise<void> {
+  await openFromMenu(page, "settings");
   await openPage(page, "people");
   await page.waitFor(count("#people > li", 2));
   assert.equal(
@@ -1822,29 +1943,33 @@ async function decidePeople(page: Page): Promise<void> {
     null,
     "nobody blocks themselves",
   );
-  await arrive(page, "signed_in");
-  await click(page, "#people > li:nth-child(2) button");
-  assert.equal(await page.evaluate("window.decided.length"), 0, "blocking asks first");
+  const row = "#people > li:nth-child(2)";
+  await click(page, `${row} button`);
   assert.equal(
-    await page.evaluate("document.activeElement.getAttribute('aria-describedby')"),
-    "row-bea",
+    await page.evaluate(
+      "document.getElementById(document.activeElement.getAttribute('aria-describedby')).innerText",
+    ),
+    name,
     "the focus stays",
   );
   await arrive(page, "signed_in");
+  await reload(other, "signed_in"); // blocking asks first
   await page.press("Enter");
-  await page.waitFor("window.decided.length === 1");
+  await page.waitFor(`document.querySelector('#saved').innerText !== ''`);
   await page.idle();
   await arrive(page, "signed_in");
-  await click(page, "#people > li:nth-child(2) button");
-  await page.waitFor("window.decided.length === 2");
+  await reload(other, "signed_out");
+  await click(page, `${row} button`);
+  await page.waitFor(`document.querySelectorAll("${row} button").length === 2`);
   await page.idle();
-  assert.deepEqual(await page.evaluate("window.decided"), ["blocking", "unblocking"]);
-  await page.evaluate("window.fetch = window.realFetch");
+  await fill(other, "#sign-in", { login_name: name, password });
+  await arrive(other, "signed_in");
+  await other.idle();
 }
 
 /** Changes the password there and back; the own session stays. */
 async function changePassword(page: Page): Promise<void> {
-  await openPage(page, "settings");
+  await openFromMenu(page, "settings");
   await openPage(page, "security");
   await page.waitFor(count("#sessions > li", 1));
   await arrive(page, "signed_in");
@@ -2149,7 +2274,7 @@ describe("setup", { concurrency: true }, () => {
       await page.evaluate("document.querySelector('#defaults').requestSubmit()");
       await page.waitFor(`document.querySelector('#saved').innerText === "${expected.saved}"`);
       await page.idle();
-      await decidePeople(page);
+      await shareSpace(page, language, expected.space);
       await changePassword(page);
       await page.evaluate("document.querySelector('#sign-out').click()");
       await arrive(page, "signed_out");

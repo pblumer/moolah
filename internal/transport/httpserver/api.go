@@ -80,6 +80,9 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.public("POST /api/v1/setup/finish", a.finish)
 	a.public("POST /api/v1/unlock", a.unlock)
 	a.public("POST /api/v1/owner", a.createOwner)
+	a.public("POST /api/v1/invitation", a.offer)
+	a.public("POST /api/v1/invitation/person", a.joinAsNew)
+	a.private("POST /api/v1/invitation/membership", a.join)
 	a.private("GET /api/v1/settings", a.settings)
 	a.private("PUT /api/v1/settings", a.saveSettings)
 	a.private("PUT /api/v1/appearance", a.saveAppearance)
@@ -96,6 +99,13 @@ func newAPI(application *app.App, hosts map[string]bool) *api {
 	a.private("POST /api/v1/spaces", a.createSpace)
 	a.space("GET /api/v1/spaces/{space}", space.View, a.getSpace)
 	a.space("PUT /api/v1/spaces/{space}", space.Manage, a.updateSpace)
+	a.space("GET /api/v1/spaces/{space}/members", space.View, a.listMembers)
+	a.space("PUT /api/v1/spaces/{space}/members/{member}", space.Manage, a.changeRole)
+	a.space("POST /api/v1/spaces/{space}/members/{member}/removal", space.Manage, a.removeMember)
+	a.space("POST /api/v1/spaces/{space}/leaving", space.View, a.leaveSpace)
+	a.space("GET /api/v1/spaces/{space}/invitations", space.Manage, a.listInvitations)
+	a.space("POST /api/v1/spaces/{space}/invitations", space.Manage, a.invite)
+	a.space("POST /api/v1/spaces/{space}/invitations/{invitation}/withdrawal", space.Manage, a.withdrawInvitation)
 	a.space("GET /api/v1/spaces/{space}/accounts", space.View, a.listAccounts)
 	a.space("POST /api/v1/spaces/{space}/accounts", space.Post, a.createAccount)
 	// These two also serve categories.
@@ -349,13 +359,17 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 
 // ownerInput is shared by the two ways to create the owner.
 type ownerInput struct {
-	SetupToken string            `json:"setup_token"`
-	LoginName  string            `json:"login_name"`
-	Password   string            `json:"password"`
-	Settings   settings.Settings `json:"settings"`
+	SetupToken string `json:"setup_token"`
+	personInput
 }
 
-func (in ownerInput) owner(r *http.Request) identity.Owner {
+type personInput struct {
+	LoginName string            `json:"login_name"`
+	Password  string            `json:"password"`
+	Settings  settings.Settings `json:"settings"`
+}
+
+func (in personInput) owner(r *http.Request) identity.Owner {
 	return identity.Owner{LoginName: in.LoginName, Password: in.Password, Settings: in.Settings, Device: device(r)}
 }
 
@@ -660,6 +674,8 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusForbidden, "setup_link_invalid")
 	case errors.Is(err, identity.ErrLoginName):
 		fail(w, http.StatusUnprocessableEntity, "login_name_invalid")
+	case errors.Is(err, identity.ErrNameTaken):
+		fail(w, http.StatusConflict, "login_name_taken")
 	case errors.Is(err, identity.ErrPasswordLength):
 		fail(w, http.StatusUnprocessableEntity, "password_length")
 	case errors.Is(err, vault.ErrWeakPassphrase):
@@ -684,6 +700,16 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusNotFound, "space_not_found")
 	case errors.Is(err, space.ErrForbidden):
 		fail(w, http.StatusForbidden, "role_insufficient")
+	case errors.Is(err, space.ErrInvitation):
+		fail(w, http.StatusNotFound, "invitation_invalid")
+	case errors.Is(err, space.ErrAlreadyMember):
+		fail(w, http.StatusConflict, "already_member")
+	case errors.Is(err, space.ErrNoMember):
+		fail(w, http.StatusNotFound, "member_not_found")
+	case errors.Is(err, space.ErrLastOwner):
+		fail(w, http.StatusConflict, "last_owner")
+	case errors.Is(err, space.ErrMember):
+		fail(w, http.StatusUnprocessableEntity, "member_not_possible")
 	case errors.Is(err, space.ErrInvalid):
 		fail(w, http.StatusUnprocessableEntity, "space_invalid")
 	case errors.Is(err, ledger.ErrNotInInbox):

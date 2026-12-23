@@ -180,7 +180,8 @@ func TestRoutesAreDeniedByDefault(t *testing.T) {
 	a := newAPI(newApp(t), localHosts(7420))
 	// Extend this list only deliberately.
 	want := []string{"GET /api/v1/session", "POST /api/v1/session", "GET /api/v1/currencies",
-		"POST /api/v1/setup/prepare", "POST /api/v1/setup/finish", "POST /api/v1/unlock", "POST /api/v1/owner"}
+		"POST /api/v1/setup/prepare", "POST /api/v1/setup/finish", "POST /api/v1/unlock", "POST /api/v1/owner",
+		"POST /api/v1/invitation", "POST /api/v1/invitation/person"}
 	if !slices.Equal(a.publicRoutes, want) {
 		t.Fatalf("public routes: %v", a.publicRoutes)
 	}

@@ -74,8 +74,12 @@ type Store interface {
 	// CreateFirstPerson also creates the first private space and makes the
 	// person the administrator. It fails with ErrOwnerExists if anybody exists.
 	CreateFirstPerson(ctx context.Context, p Person, s Session, chosen settings.Settings, first space.Space) error
-	// CreatePerson fails with ErrNameTaken if the login name exists.
-	CreatePerson(ctx context.Context, by string, p Person, first space.Space) error
+	// CreateInvited creates a person with a private space, who joins the space
+	// of an invitation, all or nothing. It fails with ErrNameTaken if the login
+	// name exists, or with space.ErrInvitation.
+	CreateInvited(ctx context.Context, p Person, s Session, first space.Space, invitation space.InvitationHash) error
+	// Offer returns space.ErrInvitation unless somebody could join now.
+	Offer(ctx context.Context, invitation space.InvitationHash, at time.Time) (space.Offer, error)
 	PersonByLogin(ctx context.Context, loginName string) (Person, error)
 	PersonByID(ctx context.Context, id string) (Person, error)
 	// CreateSession also removes the replaced and all expired sessions. It
@@ -198,14 +202,33 @@ func (s *Service) AddOwner(ctx context.Context, o Owner) (token string, p Person
 	return token, p, nil
 }
 
-// AddPerson creates another person with a private space of their own. Nothing
-// calls it outside of tests yet; invitations follow in M6.
-func (s *Service) AddPerson(ctx context.Context, by Person, o Owner) (Person, error) {
+// Join creates an account for somebody with an invitation, lets them into its
+// space and signs them in. Without an invitation nobody gets an account.
+func (s *Service) Join(ctx context.Context, invitation string, o Owner) (token string, p Person, err error) {
+	hash := space.HashInvitation(invitation)
+	offer, err := s.store.Offer(ctx, hash, s.now())
+	if err != nil {
+		return "", Person{}, err
+	}
+	if err := o.Validate(); err != nil {
+		return "", Person{}, err
+	}
+	// Answers tell whether a name is taken, and passwords take time to hash.
+	// Only invitations that exist get a counter of their own.
+	limit := "invitation " + offer.InvitationID
+	if wait := s.limiter.Take(limit, s.now()); wait > 0 {
+		return "", Person{}, RateError{wait}
+	}
 	p, first, err := o.prepare()
 	if err != nil {
-		return Person{}, err
+		return "", Person{}, err
 	}
-	return p, s.store.CreatePerson(ctx, by.ID, p, first)
+	token, session := s.newSession(p.ID, o.Device)
+	if err := s.store.CreateInvited(ctx, p, session, first, hash); err != nil {
+		return "", Person{}, err
+	}
+	s.limiter.Clear(limit)
+	return token, p, nil
 }
 
 // firstSpace names the first private space; it can be renamed.

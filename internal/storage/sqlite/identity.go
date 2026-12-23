@@ -96,16 +96,26 @@ func (s *Store) CreateFirstPerson(ctx context.Context, p identity.Person, sessio
 	})
 }
 
-func (s *Store) CreatePerson(ctx context.Context, by string, p identity.Person, first space.Space) error {
-	return s.record(ctx, event{person: by, action: "person.created", subject: p.ID}, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO person (id, login_name, password_hash, created_at, locale, time_zone)
-			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (login_name) DO NOTHING`,
-			p.ID, p.LoginName, p.PasswordHash, stamp(time.Now()), p.Locale, p.TimeZone)
-		if err := expectOne(res, err, identity.ErrNameTaken); err != nil {
+func (s *Store) CreateInvited(ctx context.Context, p identity.Person, session identity.Session, first space.Space, invitation space.InvitationHash) error {
+	return s.record(ctx, event{person: p.ID, action: "person.created", space: first.ID}, func(tx *sql.Tx) error {
+		if err := insertPerson(ctx, tx, p, session.Created); err != nil {
 			return err
 		}
-		return insertSpace(ctx, tx, p.ID, first)
+		if err := insertSpace(ctx, tx, p.ID, first); err != nil {
+			return err
+		}
+		if _, err := join(ctx, tx, p.ID, invitation, session.Created); err != nil {
+			return err
+		}
+		return insertSession(ctx, tx, session)
 	})
+}
+
+func insertPerson(ctx context.Context, tx *sql.Tx, p identity.Person, at time.Time) error {
+	res, err := tx.ExecContext(ctx, `INSERT INTO person (id, login_name, password_hash, created_at, locale, time_zone)
+		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (login_name) DO NOTHING`,
+		p.ID, p.LoginName, p.PasswordHash, stamp(at), p.Locale, p.TimeZone)
+	return expectOne(res, err, identity.ErrNameTaken)
 }
 
 func (s *Store) PersonByLogin(ctx context.Context, loginName string) (p identity.Person, err error) {

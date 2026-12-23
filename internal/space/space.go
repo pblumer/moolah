@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 	"uuid"
@@ -167,18 +168,17 @@ type Store interface {
 	Space(ctx context.Context, scope Scope) (Space, error)
 	// UpdateSpace returns ErrConflict if the version is no longer current.
 	UpdateSpace(ctx context.Context, scope Scope, version int64, d Details) error
-	// AddMember returns ErrMember if the person is unknown or already a member.
-	AddMember(ctx context.Context, scope Scope, personID string, role Role) error
-	// ChangeRole returns ErrMember if the person is no member or the space
-	// would have no owner left.
-	ChangeRole(ctx context.Context, scope Scope, personID string, role Role) error
+	MemberStore
 }
 
 // Service implements the use cases.
-type Service struct{ store Store }
+type Service struct {
+	store Store
+	now   func() time.Time
+}
 
 // NewService returns a service on a store.
-func NewService(store Store) *Service { return &Service{store} }
+func NewService(store Store) *Service { return &Service{store: store, now: time.Now} }
 
 // Authorize is the only way to get a Scope.
 func (s *Service) Authorize(ctx context.Context, personID, spaceID string, c Capability) (Scope, error) {
@@ -262,29 +262,4 @@ func (s *Service) Update(ctx context.Context, scope Scope, version int64, d Deta
 		return Space{}, err
 	}
 	return s.store.Space(ctx, scope)
-}
-
-// AddMember lets another person into a shared space. Nothing calls it outside
-// of tests yet; invitations follow in M6.
-func (s *Service) AddMember(ctx context.Context, scope Scope, personID string, role Role) error {
-	if !scope.Can(Manage) {
-		return ErrForbidden
-	}
-	if capabilities[role] == nil {
-		return ErrMember
-	}
-	return s.store.AddMember(ctx, scope, personID, role)
-}
-
-// ChangeRole gives a member another role; agents of the member lose what the
-// member loses at once. Nothing calls it outside of tests yet; managing
-// members follows in M6.
-func (s *Service) ChangeRole(ctx context.Context, scope Scope, personID string, role Role) error {
-	if !scope.CanAsPerson(Manage) {
-		return ErrForbidden
-	}
-	if capabilities[role] == nil {
-		return ErrMember
-	}
-	return s.store.ChangeRole(ctx, scope, personID, role)
 }

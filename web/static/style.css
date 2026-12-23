@@ -984,6 +984,16 @@
     text-align: center;
   }
 
+  /* Without a place to break, a link would leave the screen of a phone. */
+  :is(#invite-link-value, #agent-key-value) {
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+
+  ul.notice {
+    padding-inline-start: 2rem;
+  }
+
   #recovery-key {
     padding: 0.75rem;
     border: 1px dashed var(--field);
