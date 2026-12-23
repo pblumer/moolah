@@ -61,14 +61,14 @@ func (s *Service) ChangePassword(ctx context.Context, p Person, token, current, 
 	if utf8.RuneCountInString(current) > maxPasswordLength {
 		current = ""
 	}
-	match, err := verifyPassword(p.PasswordHash, current)
+	match, err := s.verify(p.PasswordHash, current)
 	if err != nil {
 		return err
 	}
 	if !match {
 		return errors.Join(ErrCurrentPassword, s.store.AuditRefusedPassword(context.WithoutCancel(ctx), p.ID))
 	}
-	if err := s.store.ChangePassword(ctx, p.ID, p.PasswordHash, hashPassword(next), hashToken(token)); err != nil {
+	if err := s.store.ChangePassword(ctx, p.ID, p.PasswordHash, s.hash(next), hashToken(token)); err != nil {
 		return err
 	}
 	s.limiter.Clear(p.LoginName)

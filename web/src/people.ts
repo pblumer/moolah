@@ -34,6 +34,7 @@ function describeSession(session: Session): HTMLLIElement {
         ? translated("span", "security.this_device")
         : phrase("span", "security.last_seen", { moment: moment(session.last_seen) }),
       phrase("span", "security.since", { moment: moment(session.created) }),
+      ...(session.remote ? [translated("span", "security.remote")] : []),
     ],
     session.current
       ? []

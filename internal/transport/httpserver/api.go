@@ -32,20 +32,22 @@ import (
 	"github.com/pblumer/moolah/internal/vault"
 )
 
-// cookieName is neutral, because the product name may change.
-const cookieName = "finance_session"
-
 const maxJSONBytes = 16 << 10
 
 // api serves /api/. Routes need a session unless registered with public.
 type api struct {
-	mux     *http.ServeMux
-	app     *app.App
-	origins map[string]bool
+	mux  *http.ServeMux
+	app  *app.App
+	door door
+	// publicAddress is where other devices reach the instance, or empty.
+	publicAddress string
+	// agentAddress is for programs on this computer, at both doors the same.
+	agentAddress string
 	// All routes by access, for the test that compares them with a fixed list.
 	publicRoutes, privateRoutes []string
 	spaceRoutes                 map[string]space.Capability
-	// uploads has room for one file at a time, which bounds memory.
+	// uploads has room for one file at a time, which bounds memory. Both doors
+	// share it.
 	uploads chan struct{}
 	// model asks the language models that spaces name (M5.7).
 	model *localmodel.Client
@@ -69,19 +71,19 @@ type caller struct {
 	together  *together.Service
 }
 
-func newAPI(application *app.App, hosts map[string]bool) *api {
-	a := &api{mux: http.NewServeMux(), app: application, origins: map[string]bool{}, spaceRoutes: map[string]space.Capability{},
-		uploads: make(chan struct{}, 1), model: localmodel.New()}
-	for host := range hosts {
-		a.origins["http://"+host] = true
+func newAPI(config Config, d door, uploads chan struct{}) *api {
+	a := &api{mux: http.NewServeMux(), app: config.App, door: d, spaceRoutes: map[string]space.Capability{},
+		uploads: uploads, model: localmodel.New(), agentAddress: "http://127.0.0.1:" + strconv.Itoa(config.port) + "/mcp"}
+	if config.Remote != nil {
+		a.publicAddress = config.Remote.Address.String()
 	}
 	a.public("GET /api/v1/session", a.state)
 	a.public("POST /api/v1/session", a.signIn)
 	a.public("GET /api/v1/currencies", a.currencies)
-	a.public("POST /api/v1/setup/prepare", a.prepare)
-	a.public("POST /api/v1/setup/finish", a.finish)
-	a.public("POST /api/v1/unlock", a.unlock)
-	a.public("POST /api/v1/owner", a.createOwner)
+	a.onComputer("POST /api/v1/setup/prepare", a.prepare)
+	a.onComputer("POST /api/v1/setup/finish", a.finish)
+	a.onComputer("POST /api/v1/unlock", a.unlock)
+	a.onComputer("POST /api/v1/owner", a.createOwner)
 	a.public("POST /api/v1/invitation", a.offer)
 	a.public("POST /api/v1/invitation/person", a.joinAsNew)
 	a.private("POST /api/v1/invitation/membership", a.join)
@@ -221,6 +223,15 @@ func (a *api) public(pattern string, h http.HandlerFunc) {
 	a.mux.HandleFunc(pattern, h)
 }
 
+// onComputer registers a public route that exists only at the local door: the
+// passphrase and the setup never cross the network.
+func (a *api) onComputer(pattern string, h http.HandlerFunc) {
+	if a.door.remote() {
+		h = func(w http.ResponseWriter, _ *http.Request) { fail(w, http.StatusForbidden, "only_on_computer") }
+	}
+	a.public(pattern, h)
+}
+
 func (a *api) private(pattern string, h func(http.ResponseWriter, *http.Request, caller)) {
 	a.privateRoutes = append(a.privateRoutes, pattern)
 	a.signedIn(pattern, h)
@@ -255,7 +266,7 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		// Browsers always send Origin with these, and other sites cannot fake it.
-		if !a.origins[r.Header.Get("Origin")] {
+		if !a.door.origins[r.Header.Get("Origin")] {
 			fail(w, http.StatusForbidden, "foreign_origin")
 			return
 		}
@@ -263,27 +274,28 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.mux.ServeHTTP(w, r)
 }
 
+// identity is the service for this door, or nil until the instance is open.
+func (a *api) identity() *identity.Service {
+	if a.door.remote() {
+		return a.app.RemoteIdentity()
+	}
+	return a.app.Identity()
+}
+
 func (a *api) caller(r *http.Request) (caller, error) {
-	service := a.app.Identity()
+	service := a.identity()
 	if service == nil {
 		return caller{}, identity.ErrNoSession
 	}
-	token := sessionToken(r)
+	token := a.door.token(r)
 	p, err := service.Authenticate(r.Context(), token)
 	return a.services(p, token), err
 }
 
 // services are those of the open instance, on behalf of a person.
 func (a *api) services(p identity.Person, token string) caller {
-	return caller{p, token, a.app.Identity(), a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(),
+	return caller{p, token, a.identity(), a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(),
 		a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents(), a.app.Together()}
-}
-
-func sessionToken(r *http.Request) string {
-	if c, err := r.Cookie(cookieName); err == nil {
-		return c.Value
-	}
-	return ""
 }
 
 type personView struct {
@@ -295,7 +307,9 @@ type personView struct {
 }
 
 type stateView struct {
-	State  string      `json:"state"` // no_data, locked, needs_owner, signed_out or signed_in
+	// State is no_data, locked, needs_owner, signed_out or signed_in, and
+	// closed at the remote door instead of the first three.
+	State  string      `json:"state"`
 	Person *personView `json:"person,omitempty"`
 	// SetupToken is given to whoever unlocked an instance without owner.
 	SetupToken string `json:"setup_token,omitempty"`
@@ -307,7 +321,11 @@ func signedInView(p identity.Person) stateView {
 
 // state tells the page what to show. It is public and reveals nothing else.
 func (a *api) state(w http.ResponseWriter, r *http.Request) {
-	if a.app.Identity() == nil {
+	if a.identity() == nil {
+		if a.door.remote() {
+			reply(w, http.StatusOK, stateView{State: "closed"})
+			return
+		}
 		exists, err := a.app.HasData()
 		switch {
 		case err != nil:
@@ -328,10 +346,12 @@ func (a *api) state(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	needsOwner, err := a.app.Identity().NeedsOwner(r.Context())
+	needsOwner, err := a.identity().NeedsOwner(r.Context())
 	switch {
 	case err != nil:
 		a.fail(w, err)
+	case needsOwner && a.door.remote():
+		reply(w, http.StatusOK, stateView{State: "closed"})
 	case needsOwner:
 		reply(w, http.StatusOK, stateView{State: "needs_owner"})
 	default:
@@ -347,17 +367,17 @@ func (a *api) signIn(w http.ResponseWriter, r *http.Request) {
 	if !a.read(w, r, &in) {
 		return
 	}
-	service := a.app.Identity()
+	service := a.identity()
 	if service == nil {
 		a.fail(w, app.ErrWrongState)
 		return
 	}
-	token, p, err := service.SignIn(r.Context(), in.LoginName, in.Password, sessionToken(r), device(r))
+	token, p, err := service.SignIn(r.Context(), in.LoginName, in.Password, a.door.token(r), device(r))
 	if err != nil {
 		a.fail(w, err)
 		return
 	}
-	setCookie(w, token)
+	http.SetCookie(w, a.door.cookie(token))
 	reply(w, http.StatusOK, signedInView(p))
 }
 
@@ -419,7 +439,7 @@ func (a *api) welcome(w http.ResponseWriter, token string, p identity.Person, er
 		a.fail(w, err)
 		return
 	}
-	setCookie(w, token)
+	http.SetCookie(w, a.door.cookie(token))
 	reply(w, http.StatusCreated, signedInView(p))
 }
 
@@ -492,13 +512,10 @@ func (a *api) endSession(w http.ResponseWriter, r *http.Request, c caller, every
 		a.fail(w, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	ended := a.door.cookie("")
+	ended.MaxAge = -1
+	http.SetCookie(w, ended)
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// setCookie cannot use Secure while the program serves HTTP; see ADR-0008.
-func setCookie(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 }
 
 // read decodes exactly one JSON object with known fields.

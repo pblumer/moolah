@@ -5,7 +5,16 @@ package smoke
 import (
 	"bufio"
 	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"io"
+	"math/big"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
@@ -57,6 +66,13 @@ func must(t *testing.T, args ...string) string {
 // start launches the server and returns its address.
 func start(t *testing.T, args ...string) (*exec.Cmd, string) {
 	t.Helper()
+	cmd, base, _ := launch(t, args...)
+	return cmd, base
+}
+
+// launch also returns the rest of the output.
+func launch(t *testing.T, args ...string) (*exec.Cmd, string, *bufio.Reader) {
+	t.Helper()
 	cmd := command(t, append([]string{"serve", "--port", "0"}, args...)...)
 	cmd.Stderr = os.Stderr
 	stdout, err := cmd.StdoutPipe()
@@ -68,7 +84,8 @@ func start(t *testing.T, args ...string) (*exec.Cmd, string) {
 	}
 	watchdog := time.AfterFunc(30*time.Second, func() { _ = cmd.Process.Kill() })
 	t.Cleanup(func() { watchdog.Stop(); _ = cmd.Process.Kill() })
-	line, err := bufio.NewReader(stdout).ReadString('\n')
+	out := bufio.NewReader(stdout)
+	line, err := out.ReadString('\n')
 	if err != nil {
 		t.Fatalf("no startup message: %v", err)
 	}
@@ -76,7 +93,7 @@ func start(t *testing.T, args ...string) (*exec.Cmd, string) {
 	if base == "" {
 		t.Fatalf("no loopback address in %q", line)
 	}
-	return cmd, base
+	return cmd, base, out
 }
 
 // stop ends the server the way a user would, where the system allows it.
@@ -320,4 +337,159 @@ func TestPDF(t *testing.T) {
 	if out, err := finish(t, "structure", "--input", file("password.pdf")); err == nil || !strings.Contains(out, "password") {
 		t.Errorf("%v %s", err, out)
 	}
+}
+
+// reachable tries a port at an address of this computer.
+func reachable(address string) bool {
+	c, err := net.DialTimeout("tcp", address, 2*time.Second)
+	if err != nil {
+		return false
+	}
+	_ = c.Close()
+	return true
+}
+
+// networkAddresses returns those under which other devices could reach this
+// computer, after checking that a test like the one below can notice it.
+func networkAddresses(t *testing.T) []string {
+	t.Helper()
+	all, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, a := range all {
+		network, ok := a.(*net.IPNet)
+		if !ok || network.IP.IsLoopback() || network.IP.IsLinkLocalUnicast() {
+			continue
+		}
+		ln, err := net.Listen("tcp", net.JoinHostPort(network.IP.String(), "0"))
+		if err != nil {
+			continue
+		}
+		if reachable(ln.Addr().String()) {
+			out = append(out, network.IP.String())
+		}
+		_ = ln.Close()
+	}
+	return out
+}
+
+// TestOnlyThisComputer checks that nothing listens for other devices unless
+// somebody asks for it, and that a proxy on this computer changes nothing.
+func TestOnlyThisComputer(t *testing.T) {
+	t.Parallel()
+	addresses := networkAddresses(t)
+	if len(addresses) == 0 {
+		t.Skip("this computer has no address in a network")
+	}
+	_, base := start(t, "--data-dir", filepath.Join(t.TempDir(), "a"))
+	_, proxied, others := startRemote(t, "--data-dir", filepath.Join(t.TempDir(), "b"), "--public-url", "https://"+publicName, "--proxy-port", "0")
+	for _, address := range []string{base, proxied, "http://" + others} {
+		_, port, err := net.SplitHostPort(strings.TrimPrefix(address, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ip := range addresses {
+			if reachable(net.JoinHostPort(ip, port)) {
+				t.Errorf("port %s can be reached at %s", port, ip)
+			}
+		}
+	}
+}
+
+const publicName = "moolah.example.net"
+
+// startRemote is like start, and returns where the door for other devices
+// listens as well.
+func startRemote(t *testing.T, args ...string) (cmd *exec.Cmd, base, others string) {
+	t.Helper()
+	cmd, base, out := launch(t, args...)
+	for range 3 { // there can be a line about the setup before
+		line, err := out.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(line, "Other devices: https://"+publicName+"/") {
+			return cmd, base, regexp.MustCompile(`127\.0\.0\.1:\d+`).FindString(line)
+		}
+	}
+	t.Fatal("the door for other devices is not mentioned")
+	return nil, "", ""
+}
+
+// TestOtherDevices signs in over HTTPS with a certificate made for this test.
+func TestOtherDevices(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	cert, key, pool := certificate(t, root)
+	secret := filepath.Join(root, "passphrase")
+	if err := os.WriteFile(secret, []byte(passphrase), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data := []string{"--data-dir", filepath.Join(root, "data"), "--passphrase-file", secret}
+	must(t, append([]string{"init"}, data...)...)
+	remote := append([]string{"--public-url", "https://" + publicName, "--listen", "127.0.0.1:0", "--tls-cert", cert, "--tls-key", key}, data...)
+	cmd, base, others := startRemote(t, remote...)
+
+	link, err := os.ReadFile(filepath.Join(root, "data", "setup-link"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, token, _ := strings.Cut(strings.TrimSpace(string(link)), "#setup=")
+	owner := `{"setup_token":"` + token + `","login_name":"Anna","password":"synthetic password",
+		"settings":{"locale":"de","time_zone":"Europe/Zurich","currency":"CHF","fiscal_year_start_month":1}}`
+	phone := newBrowser(t, "https://"+publicName)
+	phone.client.Transport = &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "tcp", others)
+	}}
+	phone.expectState("closed")
+	if status, body := phone.call("POST", "/api/v1/owner", owner); status != 403 || !strings.Contains(body, "only_on_computer") {
+		t.Errorf("setup from another device: %d %s", status, body)
+	}
+	if status, body := newBrowser(t, base).call("POST", "/api/v1/owner", owner); status != 201 {
+		t.Fatalf("%d %s", status, body)
+	}
+	if status, body := phone.call("POST", "/api/v1/session", `{"login_name":"anna","password":"synthetic password"}`); status != 200 {
+		t.Errorf("%d %s", status, body)
+	}
+	phone.expectState("signed_in")
+	stop(t, cmd)
+
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(key, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := finish(t, append([]string{"serve", "--port", "0"}, remote...)...); err == nil || !strings.Contains(out, "chmod 600") {
+			t.Errorf("key that others can read: %v %s", err, out)
+		}
+	}
+}
+
+func certificate(t *testing.T, dir string) (certFile, keyFile string, pool *x509.CertPool) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &x509.Certificate{SerialNumber: big.NewInt(1), DNSNames: []string{publicName}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, c, c, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certFile, keyFile = filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")
+	chain := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	for path, content := range map[string][]byte{certFile: chain, keyFile: pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: private})} {
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pool = x509.NewCertPool()
+	pool.AppendCertsFromPEM(chain)
+	return certFile, keyFile, pool
 }

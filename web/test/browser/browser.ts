@@ -34,6 +34,14 @@ export function waitForOutput(
   });
 }
 
+/** An address with HTTPS that leads to a port of this computer. */
+export interface Secure {
+  host: string;
+  port: string;
+  /** Hash of the key whose certificate the browser accepts, although no authority signed it. */
+  key: string;
+}
+
 export class Page {
   readonly problems: string[] = [];
   readonly #process: ChildProcess;
@@ -41,6 +49,7 @@ export class Page {
   readonly #socket: WebSocket;
   readonly #waiting = new Map<number, (reply: Reply) => void>();
   #lastId = 0;
+  #interrupted = false;
 
   private constructor(process: ChildProcess, profile: string, socket: WebSocket) {
     this.#process = process;
@@ -54,13 +63,18 @@ export class Page {
         const { entry } = reply.params as { entry: { text: string; level: string; source: string } };
         // Refused requests are part of the tests; everything else is a defect.
         if (entry.level === "error" && entry.source !== "network") this.problems.push(entry.text);
+        if (entry.text.includes("ERR_CERT_VERIFIER_CHANGED")) this.#interrupted = true;
       }
     });
   }
 
-  static async launch(languages: string): Promise<Page> {
+  static async launch(languages: string, secure?: Secure): Promise<Page> {
     const profile = mkdtempSync(join(tmpdir(), "browser-"));
     const args = ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0"];
+    if (secure) {
+      args.push(`--host-resolver-rules=MAP ${secure.host}:443 127.0.0.1:${secure.port}`);
+      args.push(`--ignore-certificate-errors-spki-list=${secure.key}`);
+    }
     // CI containers often forbid the sandbox; only our own page is opened.
     if (process.env["CI"]) args.push("--no-sandbox");
     args.push(`--user-data-dir=${profile}`, `--accept-lang=${languages}`, "about:blank");
@@ -98,6 +112,29 @@ export class Page {
     this.#waiting.delete(id);
     if (reply.error) throw new Error(`${method}: ${JSON.stringify(reply.error)}`);
     return reply.result;
+  }
+
+  /**
+   * Opens a page over HTTPS. Shortly after its start, Chrome replaces what
+   * checks certificates and ends the requests that are running, so the page
+   * may have to load again. Only this one reason counts.
+   */
+  async open(url: string): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+      this.#interrupted = false;
+      await this.send("Page.navigate", { url: "about:blank" });
+      await this.send("Page.navigate", { url });
+      const end = Date.now() + 15_000;
+      while (!this.#interrupted) {
+        // Set as soon as the page knows what to show.
+        if (await this.evaluate("document.body?.dataset.state").catch(() => undefined)) return;
+        if (Date.now() > end)
+          throw new Error(`Timeout: ${url}\n${await this.evaluate("document.body.innerText")}`);
+        await sleep(25);
+      }
+      await sleep(200);
+    }
+    throw new Error(`${url} was interrupted three times`);
   }
 
   async evaluate<T>(expression: string): Promise<T> {

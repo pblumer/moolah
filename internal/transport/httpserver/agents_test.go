@@ -77,7 +77,7 @@ func TestAgents(t *testing.T) {
 	stranger := &client{t: t, handler: anna.handler}
 	for _, change := range []func(*http.Request){
 		func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) },
-		func(r *http.Request) { r.AddCookie(&http.Cookie{Name: cookieName, Value: token}) },
+		func(r *http.Request) { r.AddCookie(&http.Cookie{Name: localDoor(7420).cookieName(), Value: token}) },
 	} {
 		if status, body, _ := stranger.do("GET", "/api/v1/spaces", "", change); status != 401 {
 			t.Errorf("the REST API accepted an agent token: %d %v", status, body)

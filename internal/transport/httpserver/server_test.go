@@ -166,7 +166,7 @@ func TestServeRefusesNonLoopback(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
-	if err := Serve(t.Context(), ln, Config{Assets: testAssets, App: newApp(t)}); err == nil {
+	if err := Serve(t.Context(), ln, nil, Config{Assets: testAssets, App: newApp(t)}); err == nil {
 		t.Fatal("served on a non-loopback address")
 	}
 }
@@ -179,7 +179,7 @@ func TestServeStopsWithContext(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, ln, Config{Assets: testAssets, App: newApp(t)}) }()
+	go func() { done <- Serve(ctx, ln, nil, Config{Assets: testAssets, App: newApp(t)}) }()
 
 	res, err := http.Get("http://" + ln.Addr().String() + "/healthz")
 	if err != nil {

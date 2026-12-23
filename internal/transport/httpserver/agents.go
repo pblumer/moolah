@@ -46,7 +46,7 @@ func (a *api) listAgents(w http.ResponseWriter, r *http.Request, c caller) {
 		a.fail(w, err)
 		return
 	}
-	reply(w, http.StatusOK, map[string]any{"agents": agents, "default_days": agent.DefaultDays, "max_days": agent.MaxDays})
+	reply(w, http.StatusOK, map[string]any{"agents": agents, "default_days": agent.DefaultDays, "max_days": agent.MaxDays, "address": a.agentAddress})
 }
 
 type tokenView struct {

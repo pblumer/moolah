@@ -58,9 +58,18 @@ type Person struct {
 // TokenHash is what the store knows of a session token.
 type TokenHash [sha256.Size]byte
 
-// Session is an entry in the store.
+// Door is the way a request came in; see ADR-0016.
+type Door string
+
+const (
+	Local  Door = "local"  // on the computer itself
+	Remote Door = "remote" // from other devices
+)
+
+// Session is an entry in the store. It is good for its door only.
 type Session struct {
 	ID                       string // names it on the page
+	Door                     Door
 	Token                    TokenHash
 	PersonID                 string
 	Device                   string // a coarse description of the browser
@@ -114,9 +123,10 @@ type Store interface {
 	HandOver(ctx context.Context, by, id string) error
 }
 
-// Service implements the rules.
+// Service implements the rules for one door.
 type Service struct {
 	store   Store
+	door    Door
 	now     func() time.Time
 	limiter *Limiter
 	decoy   func() string
@@ -125,12 +135,18 @@ type Service struct {
 	setup SetupToken
 }
 
-// NewService returns a service without a setup token.
+// NewService returns a service for the computer itself, without a setup token.
 func NewService(store Store) *Service {
 	return &Service{
-		store: store, now: time.Now, limiter: NewLimiter(),
+		store: store, door: Local, now: time.Now, limiter: NewLimiter(),
 		decoy: sync.OnceValue(func() string { return hashPassword("nobody has this password") }),
 	}
+}
+
+// Remote returns the service for the door to other devices. It has limits of
+// its own, so that guessing there does not delay anybody at the computer.
+func (s *Service) Remote() *Service {
+	return &Service{store: s.store, door: Remote, now: s.now, limiter: NewLimiter(), decoy: s.decoy}
 }
 
 // BeginSetup returns a token for creating the owner, or "" if one exists.
@@ -190,7 +206,7 @@ func (s *Service) CreateOwner(ctx context.Context, setupToken string, o Owner) (
 // AddOwner creates the first person without a setup token. The caller must
 // have authorized it.
 func (s *Service) AddOwner(ctx context.Context, o Owner) (token string, p Person, err error) {
-	p, first, err := o.prepare()
+	p, first, err := s.prepare(o)
 	if err != nil {
 		return "", Person{}, err
 	}
@@ -219,7 +235,7 @@ func (s *Service) Join(ctx context.Context, invitation string, o Owner) (token s
 	if wait := s.limiter.Take(limit, s.now()); wait > 0 {
 		return "", Person{}, RateError{wait}
 	}
-	p, first, err := o.prepare()
+	p, first, err := s.prepare(o)
 	if err != nil {
 		return "", Person{}, err
 	}
@@ -234,7 +250,7 @@ func (s *Service) Join(ctx context.Context, invitation string, o Owner) (token s
 // firstSpace names the first private space; it can be renamed.
 var firstSpace = map[string]string{"en": "Personal", "de": "Privat"}
 
-func (o Owner) prepare() (Person, space.Space, error) {
+func (s *Service) prepare(o Owner) (Person, space.Space, error) {
 	if err := o.Validate(); err != nil {
 		return Person{}, space.Space{}, err
 	}
@@ -249,7 +265,7 @@ func (o Owner) prepare() (Person, space.Space, error) {
 		return Person{}, space.Space{}, err
 	}
 	return Person{
-		ID: uuid.NewV7().String(), LoginName: name, PasswordHash: hashPassword(o.Password),
+		ID: uuid.NewV7().String(), LoginName: name, PasswordHash: s.hash(o.Password),
 		Locale: o.Settings.Locale, TimeZone: o.Settings.TimeZone,
 		Appearance: settings.Appearance{Theme: settings.Themes[0], Scheme: settings.Schemes[0]},
 	}, first, nil
@@ -286,14 +302,15 @@ func (s *Service) SaveAppearance(ctx context.Context, p Person, chosen settings.
 // same browser, if any, stops working. The device describes the browser.
 func (s *Service) SignIn(ctx context.Context, loginName, password, previous, device string) (token string, p Person, err error) {
 	known := false
-	if name, err := normalize(loginName); err == nil {
+	name, err := normalize(loginName) // "" if it cannot exist
+	if err == nil {
 		p, err = s.store.PersonByLogin(ctx, name)
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return "", Person{}, err
 		}
 		known = err == nil
 	}
-	if wait := s.limiter.Take(p.LoginName, s.now()); wait > 0 {
+	if wait := s.limiter.Take(name, s.now()); wait > 0 {
 		return "", Person{}, RateError{wait}
 	}
 	hash := p.PasswordHash
@@ -304,7 +321,7 @@ func (s *Service) SignIn(ctx context.Context, loginName, password, previous, dev
 	if utf8.RuneCountInString(password) > maxPasswordLength {
 		password = ""
 	}
-	match, err := verifyPassword(hash, password)
+	match, err := s.verify(hash, password)
 	if err != nil {
 		return "", Person{}, err
 	}
@@ -315,7 +332,7 @@ func (s *Service) SignIn(ctx context.Context, loginName, password, previous, dev
 	if err := s.store.CreateSession(ctx, session, p.PasswordHash, hashToken(previous), s.now().Add(-SessionIdle)); err != nil {
 		return "", Person{}, err
 	}
-	s.limiter.Clear(p.LoginName)
+	s.limiter.Clear(name)
 	return token, p, nil
 }
 
@@ -330,6 +347,9 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Person, error
 	}
 	if err != nil {
 		return Person{}, err
+	}
+	if session.Door != s.door {
+		return Person{}, ErrNoSession
 	}
 	now := s.now()
 	if !now.Before(session.Until) || now.Sub(session.LastSeen) >= SessionIdle {
@@ -365,13 +385,13 @@ func (s *Service) ResetPassword(ctx context.Context, loginName, password string)
 	if err := checkPassword(password); err != nil {
 		return err
 	}
-	return s.store.SetPassword(ctx, p.ID, hashPassword(password))
+	return s.store.SetPassword(ctx, p.ID, s.hash(password))
 }
 
 func (s *Service) newSession(personID, device string) (string, Session) {
 	token, hash := newToken()
 	now := s.now()
-	return token, Session{ID: uuid.NewV7().String(), Token: hash, PersonID: personID, Device: device, Created: now, LastSeen: now, Until: now.Add(SessionLifetime)}
+	return token, Session{ID: uuid.NewV7().String(), Door: s.door, Token: hash, PersonID: personID, Device: device, Created: now, LastSeen: now, Until: now.Add(SessionLifetime)}
 }
 
 func newToken() (string, TokenHash) {

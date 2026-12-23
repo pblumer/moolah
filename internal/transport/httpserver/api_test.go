@@ -27,6 +27,14 @@ type client struct {
 	t       *testing.T
 	handler http.Handler
 	cookie  *http.Cookie
+	remote  bool // at the door for other devices, behind a proxy
+}
+
+func (c *client) door() door {
+	if c.remote {
+		return testRemote.door()
+	}
+	return localDoor(7420)
 }
 
 func (c *client) do(method, path, body string, change ...func(*http.Request)) (int, map[string]any, http.Header) {
@@ -35,6 +43,11 @@ func (c *client) do(method, path, body string, change ...func(*http.Request)) (i
 	r.Host = "127.0.0.1:7420"
 	r.Header.Set("Origin", origin)
 	r.Header.Set("Content-Type", "application/json")
+	if c.remote {
+		r.Host = publicName
+		r.Header.Set("Origin", "https://"+publicName)
+		r.Header.Set("X-Forwarded-Proto", "https")
+	}
 	if c.cookie != nil {
 		r.AddCookie(c.cookie)
 	}
@@ -45,7 +58,7 @@ func (c *client) do(method, path, body string, change ...func(*http.Request)) (i
 	c.handler.ServeHTTP(w, r)
 	res := w.Result()
 	for _, cookie := range res.Cookies() {
-		if cookie.Name != cookieName || !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode || cookie.Domain != "" {
+		if cookie.Name != c.door().cookieName() || cookie.Secure != c.remote || cookie.Path != "/" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode || cookie.Domain != "" {
 			c.t.Errorf("unsafe cookie %v", cookie)
 		}
 		c.cookie = cookie
@@ -177,7 +190,7 @@ func TestSignInFlow(t *testing.T) {
 
 func TestRoutesAreDeniedByDefault(t *testing.T) {
 	t.Parallel()
-	a := newAPI(newApp(t), localHosts(7420))
+	a := newAPI(Config{App: newApp(t)}, localDoor(7420), nil)
 	// Extend this list only deliberately.
 	want := []string{"GET /api/v1/session", "POST /api/v1/session", "GET /api/v1/currencies",
 		"POST /api/v1/setup/prepare", "POST /api/v1/setup/finish", "POST /api/v1/unlock", "POST /api/v1/owner",
@@ -194,7 +207,7 @@ func TestRoutesAreDeniedByDefault(t *testing.T) {
 		for _, value := range []string{"", "invented"} {
 			c.cookie = nil
 			if value != "" {
-				c.cookie = &http.Cookie{Name: cookieName, Value: value}
+				c.cookie = &http.Cookie{Name: localDoor(7420).cookieName(), Value: value}
 			}
 			if status, body, _ := c.do(method, path, ""); status != 401 || code(body) != "not_signed_in" {
 				t.Errorf("%s with cookie %q: %d %v", route, value, status, body)
@@ -394,7 +407,7 @@ func TestUnlockAttemptsAreLimited(t *testing.T) {
 
 func TestInternalErrorsStayInternal(t *testing.T) {
 	t.Parallel()
-	a := newAPI(newApp(t), localHosts(7420))
+	a := newAPI(Config{App: newApp(t)}, localDoor(7420), nil)
 	w := httptest.NewRecorder()
 	a.fail(w, errors.New("secret detail"))
 	if w.Code != 500 || strings.Contains(w.Body.String(), "secret") || !strings.Contains(w.Body.String(), `"internal"`) {

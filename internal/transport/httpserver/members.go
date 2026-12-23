@@ -71,7 +71,8 @@ func (a *api) listInvitations(w http.ResponseWriter, r *http.Request, c caller, 
 }
 
 // invite answers with the token, which is shown once and never stored. The
-// page makes the link, because it knows its own address.
+// page makes the link, with the address for other devices if there is one:
+// somebody at the computer itself would otherwise pass on a link to 127.0.0.1.
 func (a *api) invite(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
 	var in roleInput
 	if !a.read(w, r, &in) {
@@ -82,7 +83,7 @@ func (a *api) invite(w http.ResponseWriter, r *http.Request, c caller, scope spa
 		a.fail(w, err)
 		return
 	}
-	reply(w, http.StatusCreated, map[string]string{"token": token})
+	reply(w, http.StatusCreated, map[string]string{"token": token, "address": a.publicAddress})
 }
 
 func (a *api) withdrawInvitation(w http.ResponseWriter, r *http.Request, c caller, scope space.Scope) {
@@ -100,7 +101,7 @@ func (a *api) offer(w http.ResponseWriter, r *http.Request) {
 	if !a.read(w, r, &in) {
 		return
 	}
-	if a.app.Identity() == nil {
+	if a.identity() == nil {
 		a.fail(w, app.ErrWrongState)
 		return
 	}
@@ -122,7 +123,7 @@ func (a *api) joinAsNew(w http.ResponseWriter, r *http.Request) {
 	if !a.read(w, r, &in) {
 		return
 	}
-	service := a.app.Identity()
+	service := a.identity()
 	if service == nil {
 		a.fail(w, app.ErrWrongState)
 		return

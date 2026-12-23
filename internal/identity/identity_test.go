@@ -266,15 +266,78 @@ func TestRateLimit(t *testing.T) {
 		t.Fatalf("success must clear the count: %v", err)
 	}
 
-	// Invented names share one allowance.
+	// The limit does not tell which names exist.
 	c.pass(time.Hour)
-	for i := range 5 {
+	for range 5 {
+		for _, name := range []string{"anna", "invented"} {
+			if err := try(name, "wrong password"); !errors.Is(err, identity.ErrCredentials) {
+				t.Fatal(name, err)
+			}
+		}
+	}
+	for _, name := range []string{"anna", " Invented "} {
+		if err := try(name, "wrong password"); !errors.As(err, &limited) {
+			t.Errorf("%q is not limited: %v", name, err)
+		}
+	}
+
+	// All names together have a limit as well.
+	c.pass(time.Hour)
+	for i := range 20 {
 		if err := try(strings.Repeat("x", i+1), password); !errors.Is(err, identity.ErrCredentials) {
 			t.Fatal(err)
 		}
 	}
 	if err := try("yet another", password); !errors.As(err, &limited) {
 		t.Errorf("invented names are not limited: %v", err)
+	}
+}
+
+// TestDoors checks that a session works only at its door, and that guessing at
+// the remote one does not delay the computer itself.
+func TestDoors(t *testing.T) {
+	t.Parallel()
+	s, c, token := withOwner(t)
+	remote := s.Remote()
+	remote.SetClock(func() time.Time { return c.t })
+	if _, err := remote.Authenticate(t.Context(), token); !errors.Is(err, identity.ErrNoSession) {
+		t.Errorf("local session at the remote door: %v", err)
+	}
+	far, p, err := remote.SignIn(t.Context(), "anna", password, "", "Safari, iPhone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := remote.Authenticate(t.Context(), far); err != nil {
+		t.Error(err)
+	}
+	if _, err := s.Authenticate(t.Context(), far); !errors.Is(err, identity.ErrNoSession) {
+		t.Errorf("remote session at the local door: %v", err)
+	}
+	sessions, err := s.Sessions(t.Context(), p)
+	if err != nil || len(sessions) != 2 {
+		t.Fatal(sessions, err)
+	}
+	for _, one := range sessions {
+		if (one.Door == identity.Remote) != (one.Device == "Safari, iPhone") {
+			t.Errorf("wrong door: %+v", one)
+		}
+	}
+	var limited identity.RateError
+	for i := range 21 {
+		_, _, err = remote.SignIn(t.Context(), strings.Repeat("x", i+1), password, "", "")
+	}
+	if !errors.As(err, &limited) {
+		t.Fatalf("the remote door has no limit: %v", err)
+	}
+	if _, _, err := s.SignIn(t.Context(), "anna", password, "", ""); err != nil {
+		t.Errorf("guessing at the remote door delays the computer itself: %v", err)
+	}
+	// Signing out everywhere means both doors.
+	if err := s.SignOut(t.Context(), p, token, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := remote.Authenticate(t.Context(), far); !errors.Is(err, identity.ErrNoSession) {
+		t.Errorf("remote session survived: %v", err)
 	}
 }
 

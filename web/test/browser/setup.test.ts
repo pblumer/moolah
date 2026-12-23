@@ -1,29 +1,57 @@
 // Sets up a new instance with the keyboard only, restarts it and finds the
 // same settings. Runs against the finished executable; see "make browser".
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { createHash, X509Certificate } from "node:crypto";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, type TestContext, test } from "node:test";
-import { Page, waitForOutput } from "./browser.ts";
+import { Page, type Secure, waitForOutput } from "./browser.ts";
 
 const passphrase = "synthetic passphrase";
 const password = "synthetic password";
 
+/** The name under which the second person reaches the instance over HTTPS. */
+const publicHost = "moolah.example.net";
+
+/** Makes a certificate for the public name and returns the hash of its key. */
+function makeCertificate(root: string): string {
+  const made = spawnSync("openssl", [
+    ..."req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1".split(" "),
+    ...["-subj", `/CN=${publicHost}`, "-addext", `subjectAltName=DNS:${publicHost}`],
+    ...["-keyout", join(root, "key.pem"), "-out", join(root, "cert.pem")],
+  ]);
+  assert.equal(made.status, 0, String(made.stderr));
+  chmodSync(join(root, "key.pem"), 0o600);
+  const { publicKey } = new X509Certificate(readFileSync(join(root, "cert.pem")));
+  return createHash("sha256")
+    .update(publicKey.export({ type: "spki", format: "der" }))
+    .digest("base64");
+}
+
+/** Starts the program with both doors, with the files of makeCertificate. */
 async function startApp(
   t: TestContext,
-  data: string,
+  root: string,
   port = "0",
-): Promise<{ app: ChildProcess; address: string }> {
+): Promise<{ app: ChildProcess; address: string; remotePort: string }> {
   const binary = process.env["APP_BINARY"];
   assert.ok(binary, "APP_BINARY is not set");
-  const app = spawn(binary, ["serve", "--port", port, "--data-dir", data], { env: {} });
+  const remote = ["--public-url", `https://${publicHost}`, "--listen", "127.0.0.1:0"];
+  remote.push("--tls-cert", join(root, "cert.pem"), "--tls-key", join(root, "key.pem"));
+  const app = spawn(binary, ["serve", "--port", port, "--data-dir", join(root, "data"), ...remote], {
+    env: {},
+  });
   t.after(() => app.kill());
-  const [address] = await waitForOutput(app, "stdout", /http:\S+\/(?=\n)/);
-  return { app, address };
+  const [, address = "", remotePort = ""] = await waitForOutput(
+    app,
+    "stdout",
+    /(http:\S+\/)\n[\s\S]*listening on 127\.0\.0\.1:(\d+)\)/,
+  );
+  return { app, address, remotePort };
 }
 
 async function stopApp(app: ChildProcess): Promise<void> {
@@ -958,7 +986,7 @@ async function importStatements(page: Page, home: string, groceries: string, fol
   await click(page, "#imports a");
   await shown(4);
   const kept = `document.querySelector("#kept-file").checkVisibility()`;
-  assert.equal(await page.evaluate(kept), true);
+  await page.waitFor(kept);
   const downloaded = await page.evaluate<string>(
     `fetch(document.querySelector("#get-original").href).then((r) => r.text())`,
   );
@@ -1852,20 +1880,22 @@ async function addUp(page: Page, own: string): Promise<void> {
 }
 
 /**
- * Anna invites a second person into "Home", who joins on another phone,
+ * Anna invites a second person into "Home", who joins on another phone over
+ * HTTPS at the door for other devices,
  * records something and never sees what is private. The administrator then
  * blocks and unblocks them, and removes them from the space.
  */
-async function shareSpace(page: Page, languages: string, own: string): Promise<void> {
+async function shareSpace(page: Page, languages: string, own: string, secure: Secure): Promise<void> {
   const name = "bea <b>";
   const spaceNames = "[...document.querySelectorAll('#space option')].map((o) => o.text)";
   const selected = await page.evaluate<string>("document.querySelector('#space').selectedOptions[0].text");
   assert.equal(selected, "Home");
   const link = await invite(page, "editor");
+  assert.ok(link.startsWith(`https://${publicHost}/#invite=`), link);
   assert.equal(await page.evaluate(count("#invitations > li", 1)), true);
-  const other = await Page.launch(languages);
+  const other = await Page.launch(languages, secure);
   try {
-    await other.send("Page.navigate", { url: link });
+    await other.open(link);
     await arrive(other, "invited");
     assert.equal(await other.evaluate("location.hash"), "", "the token stays out of the history");
     const shown = await other.evaluate<string>("document.querySelector('[data-view=invited]').innerText");
@@ -1925,8 +1955,7 @@ async function shareSpace(page: Page, languages: string, own: string): Promise<v
     await decidePeople(page, other, name);
 
     // The link worked once; somebody who is signed in sees that, too.
-    await other.send("Page.navigate", { url: "about:blank" });
-    await other.send("Page.navigate", { url: link });
+    await other.open(link);
     await arrive(other, "signed_in");
     await other.waitFor(hasError);
     await other.idle();
@@ -1950,8 +1979,7 @@ async function shareSpace(page: Page, languages: string, own: string): Promise<v
 
     // Joining again, now with an account, and leaving.
     const second = await invite(page, "viewer");
-    await other.send("Page.navigate", { url: "about:blank" });
-    await other.send("Page.navigate", { url: second });
+    await other.open(second);
     await arrive(other, "invited");
     await click(other, "#invited-join");
     await other.waitFor(`${spaceTitle} === "Home"`);
@@ -1966,6 +1994,25 @@ async function shareSpace(page: Page, languages: string, own: string): Promise<v
     assert.deepEqual(other.problems, []);
   } finally {
     await other.close();
+  }
+}
+
+/** Another device sees that the data is locked, and gets in once it is open. */
+async function waitForUnlocking(
+  languages: string,
+  secure: Secure,
+  unlock: () => Promise<void>,
+): Promise<void> {
+  const phone = await Page.launch(languages, secure);
+  try {
+    await phone.open(`https://${publicHost}/`);
+    await arrive(phone, "closed");
+    await unlock();
+    await click(phone, "#try-again");
+    await arrive(phone, "signed_out");
+    assert.deepEqual(phone.problems, []);
+  } finally {
+    await phone.close();
   }
 }
 
@@ -2209,7 +2256,8 @@ describe("setup", { concurrency: true }, () => {
       const root = mkdtempSync(join(tmpdir(), "app-"));
       t.after(() => rmSync(root, { recursive: true, force: true }));
       const data = join(root, "data");
-      let { app, address } = await startApp(t, data);
+      const certificate = makeCertificate(root);
+      let { app, address, remotePort } = await startApp(t, root);
       const page = await Page.launch(language);
       t.after(() => page.close());
 
@@ -2311,7 +2359,11 @@ describe("setup", { concurrency: true }, () => {
       await page.waitFor(`document.querySelector('#saved').innerText === "${expected.saved}"`);
       await page.idle();
       await addUp(page, expected.space);
-      await shareSpace(page, language, expected.space);
+      await shareSpace(page, language, expected.space, {
+        host: publicHost,
+        port: remotePort,
+        key: certificate,
+      });
       await changePassword(page);
       await page.evaluate("document.querySelector('#sign-out').click()");
       await arrive(page, "signed_out");
@@ -2323,7 +2375,7 @@ describe("setup", { concurrency: true }, () => {
 
       await stopApp(app);
       // The browser remembers choices per address, so keep the port.
-      ({ app, address } = await startApp(t, data, new URL(address).port));
+      ({ app, address, remotePort } = await startApp(t, root, new URL(address).port));
       await page.send("Page.navigate", { url: address });
       await arrive(page, "locked");
       assert.equal(await page.evaluate(look), "colors dark", "remembered before signing in");
@@ -2332,10 +2384,11 @@ describe("setup", { concurrency: true }, () => {
       await page.press("Enter");
       await page.waitFor("!document.querySelector('#message').hidden");
       await page.evaluate("document.querySelector('#unlock input').select()");
-      await page.type(passphrase);
-      await page.press("Enter");
-
-      await arrive(page, "signed_out");
+      await waitForUnlocking(language, { host: publicHost, port: remotePort, key: certificate }, async () => {
+        await page.type(passphrase);
+        await page.press("Enter");
+        await arrive(page, "signed_out");
+      });
       await page.type("anna");
       await page.press("Tab");
       await page.type(password);

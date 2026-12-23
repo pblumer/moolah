@@ -71,6 +71,7 @@ func (a app) required(value, option string) error {
 func (a app) serve(ctx context.Context, args []string) (err error) {
 	o := a.options("serve")
 	port := o.Int("port", defaultPort, "loopback port; 0 selects a free one")
+	others := o.remote()
 	if ok, err := a.parse(o, args); !ok {
 		return err
 	}
@@ -79,6 +80,13 @@ func (a app) serve(ctx context.Context, args []string) (err error) {
 		return err
 	}
 	defer func() { _ = ln.Close() }()
+	remoteLn, remote, err := others.open(a, o)
+	if err != nil {
+		return err
+	}
+	if remoteLn != nil {
+		defer func() { _ = remoteLn.Close() }()
+	}
 	dir, err := instance.Acquire(o.dataDir)
 	if err != nil {
 		return err
@@ -115,8 +123,8 @@ func (a app) serve(ctx context.Context, args []string) (err error) {
 			notice = fmt.Sprintf("The setup link is in %s for 30 minutes.\n", path)
 		}
 	}
-	a.printf("%s is running at %s\n%s", branding.Name, address, notice)
-	return httpserver.Serve(ctx, ln, httpserver.Config{Assets: web.Assets(), App: running})
+	a.printf("%s is running at %s\n%s%s", branding.Name, address, notice, others.notice(remoteLn, remote))
+	return httpserver.Serve(ctx, ln, remoteLn, httpserver.Config{Assets: web.Assets(), App: running, Remote: remote})
 }
 
 // open locks the data directory and unlocks the instance.

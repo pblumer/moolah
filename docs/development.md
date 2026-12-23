@@ -24,7 +24,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `make release` | Cross-compile all targets into `bin/release/` |
 | `npm --prefix web run format` | Format the frontend |
 
-The server accepts loopback connections only, and there is no option to change that yet.
+Without options the server accepts loopback connections only. For other devices see [remote-access.md](remote-access.md); to try that door here, use `--public-url https://moolah.example.net --listen 127.0.0.1:7443` with a certificate you made, as `makeCertificate` in the browser test does.
 
 ## Structure
 
@@ -45,7 +45,8 @@ The server accepts loopback connections only, and there is no option to change t
 - `internal/storage/sqlite`: encrypted database and migrations.
 - `internal/instance`: data directory, setup, backup and restore.
 - `internal/branding`: the only definition of the product name. The executable name is also set in the Makefile and CI workflow.
-- `internal/transport/httpserver`: UI delivery, Host validation and security headers.
+- `internal/transport/httpserver`: UI delivery, Host validation and security headers. `door.go` has what differs between the computer itself and other devices (ADR-0016), `certificate.go` the certificate files.
+- `internal/privatefile`: reads files with secrets and refuses those that others can access.
 - `internal/transport/mcpserver`: tools for agents over MCP at `/mcp` (ADR-0015). Only a Bearer token of an agent counts; cookies do not, and requests from web pages are refused.
 - `web`: TypeScript, styles and the `en`/`de` catalogs. `web/dist` is generated and embedded.
 - `test/smoke`: tests a finished executable.
@@ -88,7 +89,7 @@ moolah password --login anna   # set a new password after forgetting it; asks fo
 
 The passphrase unlocks the data when the program starts. The password identifies a person in the browser. See [ADR-0008](adr/0008-authentication.md) for sessions, limits and known risks.
 
-In `internal/transport/httpserver/api.go`, register a route with `private` unless strangers may use it. A test compares the public routes with a fixed list.
+In `internal/transport/httpserver/api.go`, register a route with `private` unless strangers may use it, and a public one with `onComputer` unless it has to work from other devices. Tests compare the public routes with fixed lists for both doors. Use `a.identity()`, never `a.app.Identity()`: each door has its own sessions and limits.
 
 ## Migrations
 

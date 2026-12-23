@@ -73,10 +73,13 @@ Done: `internal/together` with `GET /api/v1/together/{month}` and `PUT /api/v1/t
 
 Acceptance: tests with a certificate made for the test: no other name, no HTTP, no old TLS, no expired certificate, no key file that others can read; setup, passphrase, backup and `/mcp` are not reachable there; the cookie of one door is refused at the other; a renewed certificate is used without a restart; guessing at the remote door does not delay the local one. Without the options the program listens on 127.0.0.1 only, which the launch test checks on three systems.
 
+Done: `internal/transport/httpserver/door.go` and `certificate.go`, options `--public-url`, `--proxy-port`, `--listen`, `--tls-cert`, `--tls-key`; migration 0033 stores the door of a session. The trial with Caddy and what was read about Tailscale are in ADR-0016. All public routes were reviewed for the remote door: setup, first owner and passphrase answer `only_on_computer`; `/mcp` and `/healthz` do not exist there; signing in, the state, the list of currencies and the two routes of an invitation remain. Found by this review and changed for both doors: the limits on guessing told which login names exist. Invitation links now lead to the address for other devices, and a person sees which of their sessions came in there. Instructions: [Access from other devices](../remote-access.md) and [Starting with the computer](../autostart.md). Tests: `TestRemoteHasLess`, `TestLockedRemote`, `TestRemoteNames`, `TestSessionsOfOneDoor`, `TestRemoteGuesses`, `TestRefusedCertificates`, `TestHTTPS` (TLS 1.2, other names, plain HTTP, renewed, broken and expired certificate), `TestRemoteNeedsHTTPS`, `TestConnectionLimit`, `TestDoors`; launch tests `TestOnlyThisComputer` and `TestOtherDevices` on three systems; in the browser test the second person joins over HTTPS, and a phone waits until the data is unlocked. Not done: Tailscale with an account, a real phone, and starting with the computer over a real restart; these belong to the trial by hand in M6.11.
+
 ### M6.5 - Installing on a phone
 
 - Manifest and icons. A service worker that stores only the page "not reachable" and the program files, never an answer of the API.
 - The page says plainly that the device needs a connection to the instance.
+- A script that does not arrive leaves the page at "Loading…" (seen in M6.4). Over a network this happens; the page has to say so and offer to load again.
 
 Acceptance: Chrome reports the page as installable over HTTPS; a test searches the stored files of the browser after a session and finds no financial data; after an update of the program the new files are used; without a connection the page explains it. Installing on an iPhone and an Android phone is tried by hand in M6.11.
 

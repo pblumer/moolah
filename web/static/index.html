@@ -52,7 +52,7 @@
     <main>
       <div id="welcome">
         <h1 data-i18n="home.title">Your money. Your data. Your freedom.</h1>
-        <p data-i18n="home.status">{{.Name}} is running on this computer.</p>
+        <p data-i18n="home.status">Your data stays on the computer {{.Name}} runs on.</p>
       </div>
       <p id="early" data-i18n="home.notice">Early version: do not enter real financial data.</p>
 
@@ -62,6 +62,12 @@
       </div>
       <p data-view="loading" data-i18n="view.loading">Loading…</p>
       <p data-view="needs_link" data-i18n="view.needs_link" hidden>{{.Name}} has not been set up yet. Open the setup link that the program showed when it started.</p>
+
+      <div data-view="closed" class="fields" hidden>
+        <h2 data-i18n="closed.title">Open it on the computer first</h2>
+        <p data-i18n="closed.hint">Your data is still locked. Somebody has to enter the passphrase on the computer {{.Name}} runs on. It never works from another device.</p>
+        <p><button id="try-again" type="button" data-i18n="action.try_again">Try again</button></p>
+      </div>
 
       <form data-view="passphrase" id="passphrase" hidden>
         <h2 data-i18n="passphrase.title">Step 1 of 3: Protect your data</h2>
@@ -725,7 +731,7 @@
 <h1 tabindex="-1" data-i18n="proposal.title">Proposal from the history</h1>
 </div>
 <div class="content">
-<p class="hint" data-i18n="proposal.hint">Moolah calculates on this computer what you spent and received on average so far. This is a start, not advice. You decide what counts.</p>
+<p class="hint" data-i18n="proposal.hint">Moolah calculates without any outside service what you spent and received on average so far. This is a start, not advice. You decide what counts.</p>
 <form id="proposal-form" hidden>
 <div class="pair">
 <label><span data-i18n="budget.period">Budget year</span><select name="first_month" required></select></label>
@@ -1256,7 +1262,7 @@
             <div class="space-fields"></div>
             <fieldset id="space-model">
               <legend data-i18n="model.title">Category suggestions from a language model</legend>
-              <p class="hint" data-i18n="model.hint">Off unless you name a model that runs on this computer, such as one in Ollama. When someone asks for a suggestion under «Without a category», the model gets the date, amount, currency, counterparty and text of that transaction and the names of your categories of its kind, nothing else. It only suggests; nothing counts until a person saves it.</p>
+              <p class="hint" data-i18n="model.hint">Off unless you name a model on the same computer, such as one in Ollama. When someone asks for a suggestion under «Without a category», the model gets the date, amount, currency, counterparty and text of that transaction and the names of your categories of its kind, nothing else. It only suggests; nothing counts until a person saves it.</p>
               <label>
                 <span data-i18n="field.model_address">Address of the model</span>
                 <input name="model_address" maxlength="64" inputmode="url" autocomplete="off" placeholder="http://127.0.0.1:11434" />
@@ -1360,7 +1366,7 @@
 <div id="invite-link" class="fields" hidden>
 <p class="notice" data-i18n="member.link_once">Copy the link now: it is shown only once.</p>
 <p><code id="invite-link-value"></code></p>
-<p id="invite-link-local" class="hint" data-i18n="member.link_local">This link works only on this computer. Access from other devices comes in a later version.</p>
+<p id="invite-link-local" class="hint" data-i18n="member.link_local">This link works only on this computer, because access from other devices is not switched on.</p>
 <p><button id="copy-invite-link" type="button" class="secondary" data-i18n="member.copy_link">Copy link</button></p>
 </div>
 <h2 data-i18n="member.open">Open invitations</h2>
@@ -1439,7 +1445,7 @@
 <div id="agent-key" hidden>
 <p class="notice" data-i18n="agent.key_once">Copy the key now: it is shown only once. The agent sends it in the Authorization header as a Bearer token.</p>
 <p><code id="agent-key-value"></code></p>
-<p><span data-i18n="agent.address">Address for MCP</span> <code id="agent-address"></code></p>
+<p><span data-i18n="agent.address">Address for MCP, only for programs on the computer this runs on</span> <code id="agent-address"></code></p>
 <p><button id="copy-agent-key" type="button" class="secondary" data-i18n="agent.copy">Copy key</button></p>
 </div>
 <p><a href="#/agent/new" data-i18n="agent.new">Create an agent</a></p>

@@ -1,7 +1,8 @@
 import type { Mapping } from "./mapping.ts";
 
 export interface State {
-  state: "no_data" | "locked" | "needs_owner" | "signed_out" | "signed_in";
+  /** At the door for other devices, "closed" stands for the first three. */
+  state: "no_data" | "locked" | "needs_owner" | "closed" | "signed_out" | "signed_in";
   person?: Person;
   /** Only in the answer to unlocking an instance without owner. */
   setup_token?: string;
@@ -38,6 +39,8 @@ export interface Session {
   id: string;
   /** Such as "Firefox, Linux", or empty. */
   device: string;
+  /** Signed in over the address for other devices. */
+  remote: boolean;
   created: string;
   last_seen: string;
   current: boolean;
@@ -1041,7 +1044,7 @@ export const api = {
     call("GET", `spaces/${space}/invitations`) as Promise<{ invitations: Invitation[] }>,
   /** The token for the link is shown once. */
   invite: (space: string, role: string) =>
-    call("POST", `spaces/${space}/invitations`, { role }) as Promise<{ token: string }>,
+    call("POST", `spaces/${space}/invitations`, { role }) as Promise<{ token: string; address: string }>,
   withdrawInvitation: (space: string, id: string) =>
     call("POST", `spaces/${space}/invitations/${id}/withdrawal`),
   settings: () => call("GET", "settings") as Promise<Settings>,
@@ -1057,7 +1060,13 @@ export const api = {
   together: (month: string) => call("GET", `together/${month}`) as Promise<Together>,
   saveTogether: (currency: string, spaces: string[]) => call("PUT", "together", { currency, spaces }),
   spaces: () => call("GET", "spaces") as Promise<Space[]>,
-  agents: () => call("GET", "agents") as Promise<{ agents: Agent[]; default_days: number; max_days: number }>,
+  agents: () =>
+    call("GET", "agents") as Promise<{
+      agents: Agent[];
+      default_days: number;
+      max_days: number;
+      address: string;
+    }>,
   /** The key is shown once. */
   createAgent: (input: AgentInput) =>
     call("POST", "agents", input) as Promise<{ agent: Agent; token: string }>,

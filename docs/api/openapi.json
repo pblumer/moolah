@@ -26,7 +26,8 @@
               }
             }
           }
-        }
+        },
+        "description": "The address for other devices answers with closed as long as somebody has to do something on the computer itself."
       },
       "post": {
         "summary": "Sign in",
@@ -111,6 +112,7 @@
                         "required": [
                           "id",
                           "device",
+                          "remote",
                           "created",
                           "last_seen",
                           "current"
@@ -121,6 +123,10 @@
                           },
                           "device": {
                             "type": "string"
+                          },
+                          "remote": {
+                            "type": "boolean",
+                            "description": "Signed in over the address for other devices."
                           },
                           "created": {
                             "type": "string",
@@ -233,7 +239,8 @@
           "429": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "description": "Only on the computer itself; the address for other devices answers with only_on_computer."
       }
     },
     "/api/v1/setup/finish": {
@@ -299,7 +306,8 @@
           "429": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "description": "Only on the computer itself; the address for other devices answers with only_on_computer."
       }
     },
     "/api/v1/unlock": {
@@ -338,13 +346,17 @@
           "401": {
             "$ref": "#/components/responses/Error"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "description": "Only on the computer itself; the address for other devices answers with only_on_computer."
       }
     },
     "/api/v1/owner": {
@@ -406,7 +418,8 @@
           "429": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "description": "Only on the computer itself; the address for other devices answers with only_on_computer."
       }
     },
     "/api/v1/settings": {
@@ -5685,7 +5698,8 @@
                   "required": [
                     "agents",
                     "default_days",
-                    "max_days"
+                    "max_days",
+                    "address"
                   ],
                   "properties": {
                     "agents": {
@@ -5699,6 +5713,10 @@
                     },
                     "max_days": {
                       "type": "integer"
+                    },
+                    "address": {
+                      "type": "string",
+                      "description": "Of MCP, for programs on the computer itself."
                     }
                   }
                 }
@@ -6603,11 +6621,16 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "token"
+                    "token",
+                    "address"
                   ],
                   "properties": {
                     "token": {
                       "type": "string"
+                    },
+                    "address": {
+                      "type": "string",
+                      "description": "For the link: where other devices reach the instance, or empty if they cannot."
                     }
                   }
                 }
@@ -6857,7 +6880,8 @@
       "session": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "finance_session"
+        "name": "finance_session",
+        "description": "At the address for other devices the name is __Host-finance_session. A session works only where it began."
       }
     },
     "parameters": {
@@ -7098,6 +7122,7 @@
               "no_data",
               "locked",
               "needs_owner",
+              "closed",
               "signed_out",
               "signed_in"
             ]

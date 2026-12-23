@@ -37,6 +37,7 @@ func device(r *http.Request) string {
 type sessionView struct {
 	ID       string    `json:"id"`
 	Device   string    `json:"device"`
+	Remote   bool      `json:"remote"` // signed in at the door for other devices
 	Created  time.Time `json:"created"`
 	LastSeen time.Time `json:"last_seen"`
 	Current  bool      `json:"current"`
@@ -50,7 +51,7 @@ func (a *api) listSessions(w http.ResponseWriter, r *http.Request, c caller) {
 	}
 	out := make([]sessionView, len(sessions))
 	for i, s := range sessions {
-		out[i] = sessionView{s.ID, s.Device, s.Created, s.LastSeen, s.IsCurrent(c.token)}
+		out[i] = sessionView{s.ID, s.Device, s.Door == identity.Remote, s.Created, s.LastSeen, s.IsCurrent(c.token)}
 	}
 	reply(w, http.StatusOK, map[string]any{"sessions": out})
 }
