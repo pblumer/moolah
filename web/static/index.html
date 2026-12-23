@@ -40,7 +40,7 @@
         <a href="#/rates" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-rates" /></svg><span data-i18n="rate.title">Exchange rates</span></a>
         <a href="#/space" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-space" /></svg><span data-i18n="nav.space">Space</span></a>
         <a href="#/settings" class="wide"><svg class="icon" aria-hidden="true"><use href="#icon-settings" /></svg><span data-i18n="nav.settings">Settings</span></a>
-        <a href="#/more" data-for="categories inbox approvals imports rates space settings security people agents agent" class="narrow"><svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg><span data-i18n="nav.more">More</span></a>
+        <a href="#/more" data-for="categories inbox approvals imports rates space members settings security people agents agent" class="narrow"><svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg><span data-i18n="nav.more">More</span></a>
       </nav>
       <section id="side-accounts" hidden>
         <h2 data-i18n="accounts.title">Accounts</h2>
@@ -131,6 +131,46 @@
         </label>
         <button type="submit" data-i18n="action.sign_in">Sign in</button>
       </form>
+
+      <div data-view="invited" class="fields" hidden>
+        <h2 id="invited-title" tabindex="-1" data-i18n="invite.heading">Invitation</h2>
+        <p id="invited-by"></p>
+        <p id="invited-role"></p>
+        <h3 data-i18n="invite.who_sees">Who can see what</h3>
+        <ul class="notice">
+          <li data-i18n="invite.sees_space">All members see everything in this space, including its past. If you leave, what you recorded stays, with your name.</li>
+          <li data-i18n="invite.sees_private">In the program, nobody else sees your private space.</li>
+          <li data-i18n="invite.sees_all">Whoever knows the passphrase or has a backup with its key can technically read everything, including your private space. Join only if you trust the person who runs this instance.</li>
+        </ul>
+        <div id="invited-known" class="fields" hidden>
+          <p id="invited-as"></p>
+          <p class="actions">
+            <button id="invited-join" type="button" data-i18n="invite.join">Join</button>
+            <button id="invited-refuse" type="button" class="secondary" data-i18n="invite.not_now">Do not join now</button>
+          </p>
+        </div>
+        <div id="invited-unknown" class="fields">
+          <p><button id="invited-sign-in" type="button" class="secondary" data-i18n="invite.have_account">I already have an account here</button></p>
+          <form id="invited-form">
+            <h3 data-i18n="invite.new_account">Create an account and join</h3>
+            <p id="invited-hint" class="hint" data-i18n="invite.new_hint">Choose how you sign in. The password needs at least 12 characters. You also get a private space of your own.</p>
+            <label>
+              <span data-i18n="field.name">Name</span>
+              <input name="login_name" autocomplete="username" autocapitalize="none" maxlength="64" required />
+            </label>
+            <label>
+              <span data-i18n="field.password">Password</span>
+              <input name="password" type="password" autocomplete="new-password" aria-describedby="invited-hint" required />
+            </label>
+            <label>
+              <span data-i18n="field.password_repeat">Repeat password</span>
+              <input name="repeat" type="password" autocomplete="new-password" required />
+            </label>
+            <div class="choices"></div>
+            <button type="submit" data-i18n="invite.create">Create account and join</button>
+          </form>
+        </div>
+      </div>
 
       <div data-view="signed_in" hidden>
         <section data-page="overview">
@@ -1205,6 +1245,7 @@
 <button id="confirm-originals" type="button" data-i18n="original.delete_all_confirm" hidden>Yes, delete all</button>
 </div>
 </section>
+          <p id="to-members"><a href="#/members" data-i18n="member.title">Members</a></p>
           <p id="to-export"><a href="#/export" data-i18n="export.link">Export as a file</a></p>
           <p><a href="#/new-space" data-i18n="space.new">Create a space</a></p>
 </div>
@@ -1246,7 +1287,7 @@
 <h1 tabindex="-1" data-i18n="space.new">Create a space</h1>
 </div>
 <div class="content sheet">
-          <p id="kind-hint" data-i18n="space.kind_hint">A private space stays yours alone. Other people can join a shared space in a later version. The kind cannot be changed later.</p>
+          <p id="kind-hint" data-i18n="space.kind_hint">A private space stays yours alone. You can invite other people into a shared space. The kind cannot be changed later.</p>
           <form id="new-space">
             <label>
               <span data-i18n="field.kind">Kind</span>
@@ -1258,6 +1299,48 @@
             <div class="space-fields"></div>
             <button type="submit" data-i18n="action.create">Create</button>
           </form>
+</div>
+</section>
+
+        <section data-page="members" data-section="space" hidden>
+<div class="hero">
+<a class="back" href="#/space"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="nav.space">Space</span></a>
+<h1 tabindex="-1" data-i18n="member.title">Members</h1>
+</div>
+<div class="content sheet">
+<p id="members-private" data-i18n="member.private" hidden>This space is private: only you see it. To share something, create a shared space.</p>
+<div id="members-area" class="fields">
+<p class="hint" data-i18n="member.hint">All members see everything in this space. Whoever leaves or is removed loses access at once, and so do their agents. What they recorded stays.</p>
+<ul id="members" class="list rows"></ul>
+<div id="invitations-area" class="fields" hidden>
+<form id="invite-form">
+<h2 data-i18n="member.invite">Invite somebody</h2>
+<p class="hint" data-i18n="member.invite_hint">You get a link for one person. It works once and for 7 days. Pass it on yourself; the program sends nothing. Whoever has the link can join.</p>
+<label><span data-i18n="field.role">Role</span>
+<select name="role" required>
+<option value="viewer" data-i18n="member.viewer">Viewer</option>
+<option value="reviewer" data-i18n="member.reviewer">Reviewer</option>
+<option value="editor" data-i18n="member.editor">Editor</option>
+<option value="owner" data-i18n="member.owner">Owner</option>
+</select></label>
+<p class="hint" data-i18n="member.roles">Viewers only read. Reviewers also prepare imports and drafts of budgets. Editors record and change everything. Owners also manage members and settings.</p>
+<button type="submit" data-i18n="member.create_link">Create a link</button>
+</form>
+<div id="invite-link" class="fields" hidden>
+<p class="notice" data-i18n="member.link_once">Copy the link now: it is shown only once.</p>
+<p><code id="invite-link-value"></code></p>
+<p id="invite-link-local" class="hint" data-i18n="member.link_local">This link works only on this computer. Access from other devices comes in a later version.</p>
+<p><button id="copy-invite-link" type="button" class="secondary" data-i18n="member.copy_link">Copy link</button></p>
+</div>
+<h2 data-i18n="member.open">Open invitations</h2>
+<p id="no-invitations" data-i18n="member.no_open">None.</p>
+<ul id="invitations" class="list rows"></ul>
+</div>
+<h2 data-i18n="member.leave">Leave the space</h2>
+<p class="hint" data-i18n="member.leave_hint">You then see nothing of it any more. The last owner cannot leave.</p>
+<p class="actions"><button id="leave-space" type="button" class="secondary" data-i18n="member.leave">Leave the space</button>
+<button id="confirm-leave-space" type="button" data-i18n="member.leave_confirm" hidden>Yes, leave</button></p>
+</div>
 </div>
 </section>
 

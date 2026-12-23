@@ -394,9 +394,7 @@ func TestRefusedTransactions(t *testing.T) {
 		}
 	}
 
-	if _, err := s.db.Exec("UPDATE membership SET role = 'viewer' WHERE person_id = 'anna'"); err != nil {
-		t.Fatal(err)
-	}
+	setRole(t, s, "anna", "viewer", "")
 	viewer, err := space.NewService(s).Authorize(t.Context(), "anna", b.scope.SpaceID(), space.View)
 	if err != nil {
 		t.Fatal(err)

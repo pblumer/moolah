@@ -34,9 +34,7 @@ func newHousehold(t *testing.T) household {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := spaces.AddMember(t.Context(), admin, "ben", space.Editor); err != nil {
-		t.Fatal(err)
-	}
+	letIn(t, spaces, admin, "ben", space.Editor)
 	h := household{store: s, private: private, shared: openBook(t, s, "anna", created.ID), ben: openBook(t, s, "ben", created.ID)}
 	h.bank, h.joint = h.private.account(t, ledger.Asset, "CHF"), h.shared.account(t, ledger.Asset, "CHF")
 	h.euro = h.shared.account(t, ledger.Asset, "EUR")
@@ -247,9 +245,7 @@ func TestConnectMovements(t *testing.T) {
 		t.Error("link after a wrong one:", err)
 	}
 	// Somebody who may only view the other space gets no candidates.
-	if _, err := h.store.db.Exec("UPDATE membership SET role = 'viewer' WHERE person_id = 'anna' AND space_id = ?", shared); err != nil {
-		t.Fatal(err)
-	}
+	setRole(t, h.store, "anna", "viewer", shared)
 	if list, err := h.private.Candidates(t.Context(), h.private.scope, second.ID); err != nil || len(list) != 0 {
 		t.Error("candidates for a viewer:", list, err)
 	}
@@ -282,9 +278,7 @@ func TestRefusedMovements(t *testing.T) {
 		}
 	}
 	// A viewer of the other space may not post there.
-	if _, err := h.store.db.Exec("UPDATE membership SET role = 'viewer' WHERE person_id = 'anna' AND space_id = ?", h.shared.scope.SpaceID()); err != nil {
-		t.Fatal(err)
-	}
+	setRole(t, h.store, "anna", "viewer", h.shared.scope.SpaceID())
 	if _, err := h.private.Record(t.Context(), h.private.scope, uuid.New().String(), h.both("10")); !errors.Is(err, space.ErrForbidden) {
 		t.Error(err)
 	}

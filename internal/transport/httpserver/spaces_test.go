@@ -18,9 +18,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/agent"
 	"github.com/pblumer/moolah/internal/app"
-	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/ledger"
-	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/space"
 )
 
@@ -51,29 +49,69 @@ func newHousehold(t *testing.T) household {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scope, err := a.Spaces().Authorize(t.Context(), admin.ID, shared.ID, space.Manage)
-	if err != nil {
-		t.Fatal(err)
-	}
 	h := household{app: a, people: map[string]*client{"owner": anna}, shared: shared.ID, private: spaces[0].ID}
-	for name, role := range map[string]space.Role{"editor": space.Editor, "reviewer": space.Reviewer, "viewer": space.Viewer, "stranger": ""} {
-		p, err := a.Identity().AddPerson(t.Context(), admin, identity.Owner{LoginName: name, Password: password,
-			Settings: settings.Settings{Locale: "en", TimeZone: "UTC", Currency: "EUR", FiscalYearStartMonth: 1}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if role != "" {
-			if err := a.Spaces().AddMember(t.Context(), scope, p.ID, role); err != nil {
-				t.Fatal(err)
-			}
+	for _, name := range []string{"editor", "reviewer", "viewer", "stranger"} {
+		role := name
+		if name == "stranger" { // an account needs an invitation; they leave again
+			role = "viewer"
 		}
 		c := &client{t: t, handler: anna.handler}
-		if status, body, _ := c.do("POST", "/api/v1/session", `{"login_name":"`+name+`","password":"`+password+`"}`); status != 200 {
+		if status, body, _ := c.do("POST", "/api/v1/invitation/person", newPerson(h.invite(t, "owner", role), name)); status != 201 {
 			t.Fatal(status, body)
 		}
 		h.people[name] = c
 	}
+	if status, body, _ := h.people["stranger"].do("POST", "/api/v1/spaces/"+h.shared+"/leaving", ""); status != 204 {
+		t.Fatal(status, body)
+	}
 	return h
+}
+
+// invite returns the token of a new invitation to the shared space.
+func (h household) invite(t *testing.T, by, role string) string {
+	t.Helper()
+	return h.post(t, by, "/api/v1/spaces/"+h.shared+"/invitations", `{"role":"`+role+`"}`)["token"].(string)
+}
+
+func newPerson(token, name string) string {
+	return `{"token":"` + token + `","login_name":"` + name + `","password":"` + password + `",
+		"settings":{"locale":"en","time_zone":"UTC","currency":"EUR","fiscal_year_start_month":1}}`
+}
+
+// member returns the ID of somebody in the shared space by login name.
+func (h household) member(t *testing.T, name string) string {
+	t.Helper()
+	_, body, _ := h.people["owner"].do("GET", "/api/v1/spaces/"+h.shared+"/members", "")
+	members, _ := body["members"].([]any)
+	for _, m := range members {
+		if m := m.(map[string]any); m["login_name"] == name {
+			return m["id"].(string)
+		}
+	}
+	t.Fatal(name, "is no member:", body)
+	return ""
+}
+
+// afterLeaving brings somebody back into the shared space with their role.
+func (h household) afterLeaving(t *testing.T, who string) {
+	t.Helper()
+	by := "owner"
+	if who == "owner" {
+		by = "editor"
+	}
+	if status, body, _ := h.people[who].do("POST", "/api/v1/invitation/membership", `{"token":"`+h.invite(t, by, who)+`"}`); status != 200 {
+		t.Fatal(status, body)
+	}
+	if who == "owner" {
+		h.setRole(t, "editor", "editor")
+	}
+}
+
+func (h household) setRole(t *testing.T, name, role string) {
+	t.Helper()
+	if status, body, _ := h.people["owner"].do("PUT", "/api/v1/spaces/"+h.shared+"/members/"+h.member(t, name), `{"role":"`+role+`"}`); status != 204 {
+		t.Fatal(status, body)
+	}
 }
 
 // spaceCases has one valid request for every route below a space. {account},
@@ -82,9 +120,16 @@ func newHousehold(t *testing.T) household {
 // a booked import for the route that undoes it. {counterpart} fits the movement; it is in
 // {other}, a space of the person who asks.
 var spaceCases = map[string]string{
-	"GET /api/v1/spaces/{space}":          "",
-	"PUT /api/v1/spaces/{space}":          `{"version":1,"name":"New name","currency":"EUR","fiscal_year_start_month":7}`,
-	"GET /api/v1/spaces/{space}/accounts": "",
+	"GET /api/v1/spaces/{space}":                                      "",
+	"PUT /api/v1/spaces/{space}":                                      `{"version":1,"name":"New name","currency":"EUR","fiscal_year_start_month":7}`,
+	"GET /api/v1/spaces/{space}/members":                              "",
+	"PUT /api/v1/spaces/{space}/members/{member}":                     `{"role":"viewer"}`,
+	"POST /api/v1/spaces/{space}/members/{member}/removal":            "",
+	"POST /api/v1/spaces/{space}/leaving":                             "",
+	"GET /api/v1/spaces/{space}/invitations":                          "",
+	"POST /api/v1/spaces/{space}/invitations":                         `{"role":"viewer"}`,
+	"POST /api/v1/spaces/{space}/invitations/{invitation}/withdrawal": "",
+	"GET /api/v1/spaces/{space}/accounts":                             "",
 	"POST /api/v1/spaces/{space}/accounts": `{"operation":"{operation}","kind":"bank","currency":"CHF","name":"Salary",
 		"institution":"","reference":"","opening_balance":"0","opening_date":"2026-01-01"}`,
 	"PUT /api/v1/spaces/{space}/accounts/{account}":                    `{"version":1,"name":"New","institution":"","reference":""}`,
@@ -220,6 +265,20 @@ func (h household) fill(t *testing.T, who, need string) func(string) string {
 		t.Fatal(created)
 	}
 	values = append(values, "{transaction}", id)
+	if needs("{member}") {
+		name := "guest " + uuid.New().String()
+		guest := &client{t: t, handler: h.people["owner"].handler}
+		if status, body, _ := guest.do("POST", "/api/v1/invitation/person", newPerson(h.invite(t, "owner", "editor"), name)); status != 201 {
+			t.Fatal(status, body)
+		}
+		values = append(values, "{member}", h.member(t, name))
+	}
+	if needs("{invitation}") {
+		h.invite(t, "owner", "viewer")
+		_, body, _ := h.people["owner"].do("GET", path+"/invitations", "")
+		open := body["invitations"].([]any)
+		values = append(values, "{invitation}", open[len(open)-1].(map[string]any)["id"].(string))
+	}
 	if needs("{rate}", "{day}") {
 		day := func() string {
 			return time.Date(2000, 1, int(rateDays.Add(1)), 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
@@ -442,8 +501,18 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 	}
 
 	// The owner comes last, because the request may change something.
+	leaving := strings.HasSuffix(path, "/leaving")
 	for _, who := range []string{"viewer", "reviewer", "editor", "owner"} {
+		if leaving && who == "owner" {
+			if status, got := request(who, h.shared); status != 409 || code(got) != "last_owner" {
+				t.Errorf("the last owner left: %d %v", status, got)
+			}
+			h.setRole(t, "editor", "owner")
+		}
 		status, got := request(who, h.shared)
+		if leaving {
+			h.afterLeaving(t, who)
+		}
 		if slices.Contains(mayUse[needs], who) {
 			if status >= 300 {
 				t.Errorf("%s as %s: %d %v", pattern, who, status, got)
@@ -470,7 +539,8 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 	for name, want := range map[string]string{"{account}": "account_not_found", "{transaction}": "transaction_not_found", "{movement}": "transaction_not_found",
 		"{rate}": "rate_not_found", "{import}": "import_not_found", "{rule}": "rule_not_found", "{budget}": "budget_not_found", "{recurring}": "recurring_not_found",
 		"{transfer}": "transfer_not_found", "{scenario}": "scenario_not_found", "{goal}": "goal_not_found",
-		"{kept}": "kept_forecast_not_found", "{proposal}": "proposal_not_found"} {
+		"{kept}": "kept_forecast_not_found", "{proposal}": "proposal_not_found",
+		"{member}": "member_not_found", "{invitation}": "invitation_invalid"} {
 		if !strings.Contains(path, name) && (name != "{account}" || !strings.HasSuffix(path, "/transactions") && pattern != "POST /api/v1/spaces/{space}/imports") {
 			continue
 		}
@@ -488,7 +558,7 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 // that it returns nothing about other people.
 func TestReviewedRoutes(t *testing.T) {
 	t.Parallel()
-	want := []string{"GET /api/v1/settings", "PUT /api/v1/settings", "PUT /api/v1/appearance",
+	want := []string{"POST /api/v1/invitation/membership", "GET /api/v1/settings", "PUT /api/v1/settings", "PUT /api/v1/appearance",
 		"PUT /api/v1/password", "GET /api/v1/sessions", "POST /api/v1/sessions/{session}/ending", "PUT /api/v1/defaults", "GET /api/v1/people",
 		"POST /api/v1/people/{person}/blocking", "POST /api/v1/people/{person}/unblocking", "POST /api/v1/people/{person}/administration",
 		"GET /api/v1/spaces", "POST /api/v1/spaces",

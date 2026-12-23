@@ -62,9 +62,7 @@ func minor(t *testing.T, y *budget.Year) (out [budget.Months]int64) {
 // as changes the role of anna in the space of p.
 func (p planner) as(t *testing.T, role space.Role) space.Scope {
 	t.Helper()
-	if _, err := p.s.db.Exec("UPDATE membership SET role = ? WHERE person_id = 'anna' AND space_id = ?", role, p.scope.SpaceID()); err != nil {
-		t.Fatal(err)
-	}
+	setRole(t, p.s, "anna", role, p.scope.SpaceID())
 	scope, err := space.NewService(p.s).Authorize(t.Context(), "anna", p.scope.SpaceID(), space.View)
 	if err != nil {
 		t.Fatal(err)

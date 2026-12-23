@@ -456,9 +456,7 @@ func TestRefusedImports(t *testing.T) {
 	}
 
 	as := func(role space.Role) space.Scope {
-		if _, err := s.db.Exec("UPDATE membership SET role = ? WHERE person_id = 'anna'", role); err != nil {
-			t.Fatal(err)
-		}
+		setRole(t, s, "anna", role, "")
 		scope, err := space.NewService(s).Authorize(t.Context(), "anna", b.scope.SpaceID(), space.View)
 		if err != nil {
 			t.Fatal(err)
@@ -794,7 +792,7 @@ func TestImportTriggers(t *testing.T) {
 		{"undone draft", "booked once", set("statement_import", draft.ID, "state = 'undone', booked_by = 'anna', booked_at = 'x', undone_by = 'anna', undone_at = 'x'")},
 		{"delete a booked import", "only drafts", "DELETE FROM statement_import WHERE id = '" + booked.ID + "'"},
 		{"delete a booked row", "only drafts", "DELETE FROM statement_row WHERE import_id = '" + booked.ID + "'"},
-		{"unknown role", "CHECK", "UPDATE membership SET role = 'king'"},
+		{"unknown role", "CHECK", "DROP TRIGGER membership_last_owner; UPDATE membership SET role = 'king'"},
 		{"mark a category", "cannot change", "UPDATE account SET uncategorized = 1 WHERE id = '" + food + "'"},
 	} {
 		tx, err := s.db.Begin()

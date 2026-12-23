@@ -96,24 +96,6 @@ func (s *Store) UpdateSpace(ctx context.Context, scope space.Scope, version int6
 	})
 }
 
-func (s *Store) AddMember(ctx context.Context, scope space.Scope, personID string, role space.Role) error {
-	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "space.member_added", space: scope.SpaceID(), subject: personID}, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO membership (space_id, person_id, role, created_at)
-			SELECT s.id, p.id, ?, ? FROM space s, person p WHERE s.id = ? AND s.kind = 'shared' AND p.id = ?
-			ON CONFLICT DO NOTHING`, role, stamp(time.Now()), scope.SpaceID(), personID)
-		return expectOne(res, err, space.ErrMember)
-	})
-}
-
-func (s *Store) ChangeRole(ctx context.Context, scope space.Scope, personID string, role space.Role) error {
-	return s.record(ctx, event{person: scope.PersonID(), agent: scope.AgentID(), action: "space.role_changed", space: scope.SpaceID(), subject: personID}, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE membership SET role = ? WHERE space_id = ? AND person_id = ?
-			AND (role <> 'owner' OR ? = 'owner' OR (SELECT count(*) FROM membership WHERE space_id = ? AND role = 'owner') > 1)`,
-			role, scope.SpaceID(), personID, role, scope.SpaceID())
-		return expectOne(res, err, space.ErrMember)
-	})
-}
-
 // expectOne returns otherwise if a statement changed no row.
 func expectOne(res sql.Result, err, otherwise error) error {
 	if err != nil {

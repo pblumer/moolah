@@ -134,9 +134,7 @@ func TestUnusual(t *testing.T) {
 	}
 
 	// A viewer sees, but cannot decide; another space sees nothing.
-	if _, err := s.db.Exec("UPDATE membership SET role = ? WHERE person_id = 'anna'", space.Viewer); err != nil {
-		t.Fatal(err)
-	}
+	setRole(t, s, "anna", space.Viewer, "")
 	viewer, err := space.NewService(s).Authorize(t.Context(), "anna", b.scope.SpaceID(), space.View)
 	if err != nil {
 		t.Fatal(err)
@@ -174,9 +172,7 @@ func TestUnusual(t *testing.T) {
 	}
 
 	// The last counterparty counts: it is no longer the same shop.
-	if _, err := s.db.Exec("UPDATE membership SET role = ? WHERE person_id = 'anna'", space.Owner); err != nil {
-		t.Fatal(err)
-	}
+	setRole(t, s, "anna", space.Owner, "")
 	if _, err := b.SetLabels(t.Context(), b.scope, uuid.New().String(), twice, 1, ledger.LabelInput{Counterparty: "Market"}); err != nil {
 		t.Fatal(err)
 	}

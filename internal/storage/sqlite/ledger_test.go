@@ -12,7 +12,6 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/money"
 	"github.com/pblumer/moolah/internal/space"
@@ -31,9 +30,7 @@ func newBook(t *testing.T, s *Store, person string) book {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CreatePerson(t.Context(), "", identity.Person{ID: person, LoginName: person}, first); err != nil {
-		t.Fatal(err)
-	}
+	addPerson(t, s, person, first)
 	return openBook(t, s, person, first.ID)
 }
 
@@ -185,9 +182,7 @@ func TestRefusedEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec("UPDATE membership SET role = 'viewer' WHERE person_id = 'anna'"); err != nil {
-		t.Fatal(err)
-	}
+	setRole(t, s, "anna", "viewer", "")
 	if viewer, err = space.NewService(s).Authorize(t.Context(), "anna", viewer.SpaceID(), space.View); err != nil {
 		t.Fatal(err)
 	}
@@ -503,8 +498,8 @@ func TestTriggersExist(t *testing.T) {
 	want := []string{"account_fixed", "account_insert", "account_uncategorized_fixed", "account_uncategorized_insert", "administrator_no_delete", "administrator_not_blocked", "agent_blocked",
 		"agent_fixed", "agent_grant_account_space", "agent_grant_fixed", "agent_grant_owner", "agent_no_delete", "agent_revoked", "audit_event_no_delete", "audit_event_no_update", "balance_limit_insert", "balance_limit_update",
 		"budget_insert", "budget_line_delete", "budget_line_insert", "budget_line_update", "budget_proposal_delete", "budget_proposal_insert", "budget_proposal_update", "budget_revision_delete", "budget_revision_insert", "budget_revision_update", "budget_update", "entry_insert", "entry_no_delete", "entry_seal",
-		"entry_starts_open", "label_insert", "label_name_no_delete", "label_name_no_update", "label_no_delete", "label_no_update",
-		"label_tag_insert", "label_tag_no_delete", "label_tag_no_update", "membership_fixed", "membership_private", "movement_link_insert", "movement_link_no_delete", "movement_link_update",
+		"entry_starts_open", "invitation_fixed", "invitation_insert", "invitation_no_delete", "label_insert", "label_name_no_delete", "label_name_no_update", "label_no_delete", "label_no_update",
+		"label_tag_insert", "label_tag_no_delete", "label_tag_no_update", "membership_fixed", "membership_last_owner", "membership_last_owner_leaves", "membership_private", "movement_link_insert", "movement_link_no_delete", "movement_link_update",
 		"original_insert", "original_update", "person_state_block", "person_state_block_new",
 		"posting_insert", "posting_no_delete",
 		"posting_no_update", "proposal_fixed", "proposal_no_delete", "rate_no_delete", "rate_update", "recurring_insert", "recurring_payment_insert", "recurring_payment_update", "recurring_update", "regular_transfer_insert", "regular_transfer_payment_insert", "regular_transfer_payment_update", "regular_transfer_update", "rule_insert", "rule_update", "session_blocked", "space_kind_fixed",

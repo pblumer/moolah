@@ -11,6 +11,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/settings"
+	"github.com/pblumer/moolah/internal/space"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
 	"github.com/pblumer/moolah/internal/vault"
 )
@@ -34,6 +35,12 @@ func (c *clock) pass(d time.Duration) { c.t = c.t.Add(d) }
 
 func newService(t *testing.T) (*identity.Service, *clock) {
 	t.Helper()
+	s, _, c := newServices(t)
+	return s, c
+}
+
+func newServices(t *testing.T) (*identity.Service, *space.Service, *clock) {
+	t.Helper()
 	store, err := sqlite.Create(t.Context(), filepath.Join(t.TempDir(), "a.db"), vault.NewDatabaseKey())
 	if err != nil {
 		t.Fatal(err)
@@ -42,12 +49,18 @@ func newService(t *testing.T) (*identity.Service, *clock) {
 	s := identity.NewService(store)
 	c := &clock{time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)}
 	s.SetClock(func() time.Time { return c.t })
-	return s, c
+	return s, space.NewService(store), c
 }
 
 func withOwner(t *testing.T) (*identity.Service, *clock, string) {
 	t.Helper()
-	s, c := newService(t)
+	s, _, c, token := withSpaces(t)
+	return s, c, token
+}
+
+func withSpaces(t *testing.T) (*identity.Service, *space.Service, *clock, string) {
+	t.Helper()
+	s, spaces, c := newServices(t)
 	setup, err := s.BeginSetup(t.Context())
 	if err != nil || setup == "" {
 		t.Fatal(err)
@@ -56,7 +69,7 @@ func withOwner(t *testing.T) (*identity.Service, *clock, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s, c, token
+	return s, spaces, c, token
 }
 
 func TestSetup(t *testing.T) {
@@ -307,4 +320,22 @@ func TestSettings(t *testing.T) {
 	if got, err := s.Settings(t.Context(), p); err != nil || got != other {
 		t.Fatal(got, err)
 	}
+}
+
+// invite returns the token of an invitation to a new shared space.
+func invite(t *testing.T, spaces *space.Service, by identity.Person) string {
+	t.Helper()
+	home, err := spaces.Create(t.Context(), by.ID, space.Shared, space.Details{Name: "Home", Currency: "CHF", FiscalYearStartMonth: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := spaces.Authorize(t.Context(), by.ID, home.ID, space.Manage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := spaces.Invite(t.Context(), scope, space.Editor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
 }

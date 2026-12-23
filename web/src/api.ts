@@ -2,9 +2,16 @@ import type { Mapping } from "./mapping.ts";
 
 export interface State {
   state: "no_data" | "locked" | "needs_owner" | "signed_out" | "signed_in";
-  person?: { id: string; login_name: string; locale: string; administrator: boolean } & Appearance;
+  person?: Person;
   /** Only in the answer to unlocking an instance without owner. */
   setup_token?: string;
+}
+
+export interface Person extends Appearance {
+  id: string;
+  login_name: string;
+  locale: string;
+  administrator: boolean;
 }
 
 /** How the interface looks for a person. */
@@ -44,6 +51,33 @@ export interface Member {
   created: string;
   signed_in?: string;
   blocked?: string;
+}
+
+export type Role = "owner" | "editor" | "reviewer" | "viewer";
+
+/** Somebody in a space, as the other members see them. */
+export interface SpaceMember {
+  id: string;
+  login_name: string;
+  role: Role;
+  since: string;
+  you: boolean;
+}
+
+export interface Invitation {
+  id: string;
+  role: Role;
+  invited_by: string;
+  created: string;
+  expires: string;
+}
+
+/** What somebody with a link learns before joining. */
+export interface Offer extends Defaults {
+  space: string;
+  role: Role;
+  invited_by: string;
+  expires: string;
 }
 
 export interface SpaceDetails {
@@ -303,11 +337,14 @@ export interface UsedRate extends Rate {
 
 type Versioned = { id: string; version: number };
 
-export interface Owner {
-  setup_token: string;
+export interface NewPerson {
   login_name: string;
   password: string;
   settings: Settings;
+}
+
+export interface Owner extends NewPerson {
+  setup_token: string;
 }
 
 /** Carries an error code of the server, or "network". */
@@ -965,6 +1002,22 @@ export const api = {
     call("POST", "setup/finish", { ...owner, confirmation }) as Promise<State>,
   createOwner: (owner: Owner) => call("POST", "owner", owner) as Promise<State>,
   unlock: (passphrase: string) => call("POST", "unlock", { passphrase }) as Promise<State>,
+  offer: (token: string) => call("POST", "invitation", { token }) as Promise<Offer>,
+  joinAsNew: (token: string, person: NewPerson) =>
+    call("POST", "invitation/person", { token, ...person }) as Promise<State>,
+  join: (token: string) => call("POST", "invitation/membership", { token }) as Promise<{ space_id: string }>,
+  members: (space: string) => call("GET", `spaces/${space}/members`) as Promise<{ members: SpaceMember[] }>,
+  changeRole: (space: string, member: string, role: string) =>
+    call("PUT", `spaces/${space}/members/${member}`, { role }),
+  removeMember: (space: string, member: string) => call("POST", `spaces/${space}/members/${member}/removal`),
+  leaveSpace: (space: string) => call("POST", `spaces/${space}/leaving`),
+  invitations: (space: string) =>
+    call("GET", `spaces/${space}/invitations`) as Promise<{ invitations: Invitation[] }>,
+  /** The token for the link is shown once. */
+  invite: (space: string, role: string) =>
+    call("POST", `spaces/${space}/invitations`, { role }) as Promise<{ token: string }>,
+  withdrawInvitation: (space: string, id: string) =>
+    call("POST", `spaces/${space}/invitations/${id}/withdrawal`),
   settings: () => call("GET", "settings") as Promise<Settings>,
   saveSettings: (settings: Personal) => call("PUT", "settings", settings) as Promise<Personal>,
   saveDefaults: (defaults: Defaults) => call("PUT", "defaults", defaults),

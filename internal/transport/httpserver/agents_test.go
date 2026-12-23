@@ -247,7 +247,7 @@ func TestAgentScopes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Spaces().ChangeRole(ctx, manage, anna.ID, space.Viewer); !errors.Is(err, space.ErrMember) {
+	if err := a.Spaces().ChangeRole(ctx, manage, anna.ID, space.Viewer); !errors.Is(err, space.ErrLastOwner) {
 		t.Error("the last owner left:", err)
 	}
 	if err := a.Spaces().ChangeRole(ctx, scope, editor.ID, space.Owner); !errors.Is(err, space.ErrForbidden) {

@@ -8,20 +8,20 @@ import (
 
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/settings"
+	"github.com/pblumer/moolah/internal/space"
 )
 
 // withPeople has Anna, the administrator, and Bea; both are signed in.
 func withPeople(t *testing.T) (s *identity.Service, c *clock, anna, bea identity.Person, beaToken string) {
 	t.Helper()
-	s, c, token := withOwner(t)
+	s, spaces, c, token := withSpaces(t)
 	anna, err := s.Authenticate(t.Context(), token)
 	if err != nil || !anna.Administrator {
 		t.Fatal(anna, err)
 	}
-	if _, err := s.AddPerson(t.Context(), anna, owner("bea", password)); err != nil {
-		t.Fatal(err)
-	}
-	beaToken, bea, err = s.SignIn(t.Context(), "bea", password, "", "Firefox, Linux")
+	input := owner("bea", password)
+	input.Device = "Firefox, Linux"
+	beaToken, bea, err = s.Join(t.Context(), invite(t, spaces, anna), input)
 	if err != nil || bea.Administrator {
 		t.Fatal(bea, err)
 	}
@@ -224,5 +224,38 @@ func TestSessions(t *testing.T) {
 	c.pass(identity.SessionIdle)
 	if list, err := s.Sessions(t.Context(), bea); err != nil || len(list) != 0 {
 		t.Errorf("ended sessions are listed: %+v %v", list, err)
+	}
+}
+
+// TestJoin creates an account with an invitation, and none without.
+func TestJoin(t *testing.T) {
+	t.Parallel()
+	s, spaces, c, token := withSpaces(t)
+	anna, err := s.Authenticate(t.Context(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.t = time.Now()
+	invitation := invite(t, spaces, anna)
+	token, bea, err := s.Join(t.Context(), invitation, owner(" Bea ", password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Authenticate(t.Context(), token); err != nil || got.ID != bea.ID || got.LoginName != "bea" || got.Administrator {
+		t.Error(got, err)
+	}
+	if list, err := spaces.List(t.Context(), bea.ID); err != nil || len(list) != 2 || list[0].Name != "Home" || list[0].Role != space.Editor ||
+		list[1].Kind != space.Private || list[1].Role != space.Owner {
+		t.Errorf("%+v %v", list, err)
+	}
+	late := invite(t, spaces, anna)
+	c.pass(space.InvitationLifetime + time.Minute)
+	for name, token := range map[string]string{"none": "", "used": invitation, "expired": late} {
+		if _, _, err := s.Join(t.Context(), token, owner("cid", password)); !errors.Is(err, space.ErrInvitation) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if people, err := s.People(t.Context(), anna); err != nil || len(people) != 2 {
+		t.Errorf("%+v %v", people, err)
 	}
 }
