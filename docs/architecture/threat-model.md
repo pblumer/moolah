@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M6.9 (2026-12-24). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M6.10 (2026-12-24). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -90,7 +90,8 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Backups stop unnoticed, or a failed one replaces a good one | The administrator sees a failed or overdue backup on the overview. Older files are deleted only after a new one was read back completely; a full disk, a missing folder, another disk in its place and a killed program leave the earlier ones | `TestFailuresKeepBackups`, `TestLostFolder`, `TestKillDuringBackup`, browser test; a full disk also by hand | Nothing is shown while nobody starts or unlocks the program. The backups are verified when written, not later |
 | Regular backups delete or overwrite other files, or write where they should not | Only the administrator, and only on the computer itself, chooses the folder; new files never replace one; only files in the own list are deleted, if they are still as they were written; a restored copy starts without the list | `TestForeignFiles`, `TestSave`, `TestBackups`, `TestKillDuringBackup` | The administrator learns whether a folder exists on that computer, and can fill its disk |
 | Excessive requests | Body and header limits, timeouts, at most 200 connections for each door, at most two password calculations at once | API and server tests, `TestConnectionLimit` | One device in the network can use up the connections of the remote door, not those of the computer itself. A search through 100,000 entries stays below 300 ms, but a signed-in person can repeat it at will. The same goes for a budget proposal and a forecast, which take longer. Exports are made one at a time |
-| Malicious or vulnerable dependency | Few and pinned dependencies, govulncheck and npm audit in CI, actions pinned by hash, license test | CI | Executables are not signed. The encryption module has no known independent audit |
+| Malicious or vulnerable dependency | Few and pinned dependencies, govulncheck and npm audit in CI, actions pinned by hash, license test; each release has a list of its components | CI, `TestNotices`, `TestDocument`, `TestSQLite` | The encryption module has no known independent audit |
+| Somebody offers a changed program, or changes one on the way | GitHub confirms from which commit and by which workflow each file was built; two builds on different computers have to be identical, and everybody can build the same files. The job that may write runs nothing from the repository. A person publishes, never the workflow | The release workflow checks its files and a changed copy with the commands of the [instructions](../install.md); `TestExamine` | No certificate of Apple or Microsoft, so the systems warn, and people have to check by themselves. Checking the origin needs an account at GitHub, or comparing a checksum by hand. Whoever takes over the account of the owner can release something else |
 | Data leaves the computer | The code opens no outgoing connection except two to this computer: `moolah mcp` to the instance and the optional language model, both only to 127.0.0.1; no telemetry. The pages may only call the program itself (content security policy) | `TestNoNewConnection` and `TestPages` compare every place that could connect with a list, for the program, its libraries and the pages; `TestMCPEndpoint`, `TestLoopbackOnly`; server tests for the policy | The libraries for agents contain a client that the program does not use. The test reads names in the code; it does not watch the running program |
 
 ## Test structure
@@ -108,6 +109,6 @@ Each later area starts with tests for what must be refused, next to the feature:
 ## Required before real financial data
 
 - Space isolation and its tests (M1).
-- Signed or otherwise verifiable downloads.
+- Verifiable downloads. The way exists since M6.10; nothing has been published yet.
 - A restore tried by a user (M6.11). Regular backups exist since M6.7.
 - An independent review of the encryption and sign-in code, or a clear notice that there was none.
