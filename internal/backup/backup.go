@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/pblumer/moolah/internal/branding"
@@ -76,7 +75,7 @@ func reasonOf(err error) Reason {
 		return Damaged
 	case errors.Is(err, ErrOther):
 		return Other
-	case errors.Is(err, ErrRefused), errors.Is(err, fs.ErrPermission), errors.Is(err, syscall.EROFS):
+	case errors.Is(err, ErrRefused), errors.Is(err, fs.ErrPermission), writeProtected(err):
 		return Refused
 	}
 	return Unknown

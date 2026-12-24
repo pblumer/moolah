@@ -11,6 +11,8 @@ func diskFull(err error) bool {
 	return errors.Is(err, windows.ERROR_DISK_FULL) || errors.Is(err, windows.ERROR_HANDLE_DISK_FULL)
 }
 
+func writeProtected(err error) bool { return errors.Is(err, windows.ERROR_WRITE_PROTECT) }
+
 // sameDisk recognizes the same volume. Two volumes of one disk look like two
 // disks, so false means only that it is not known.
 func sameDisk(a, b string) bool {

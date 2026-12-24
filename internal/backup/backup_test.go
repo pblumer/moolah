@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -205,7 +204,7 @@ func TestStatus(t *testing.T) {
 	if s := b.status(); !s.Overdue {
 		t.Errorf("%+v", s)
 	}
-	b.fail = fmt.Errorf("write: %w", syscall.ENOSPC)
+	b.fail = fmt.Errorf("write: %w", errDiskFull)
 	if b.regular(t.Context()) {
 		t.Error("the failure is not noticed")
 	}
@@ -236,10 +235,11 @@ func TestFailuresKeepBackups(t *testing.T) {
 		change func(b *bench)
 		want   Reason
 	}{
-		"disk full":   {func(b *bench) { b.fail = ErrFull }, Full},
+		"disk full":   {func(b *bench) { b.fail = &os.PathError{Op: "write", Err: errDiskFull} }, Full},
+		"no room":     {func(b *bench) { b.fail = ErrFull }, Full},
 		"damaged":     {func(b *bench) { b.fail = ErrDamaged }, Damaged},
 		"refused":     {func(b *bench) { b.fail = os.ErrPermission }, Refused},
-		"read-only":   {func(b *bench) { b.fail = syscall.EROFS }, Refused},
+		"read-only":   {func(b *bench) { b.fail = &os.PathError{Op: "open", Err: errWriteProtected} }, Refused},
 		"other":       {func(b *bench) { b.fail = errors.New("x") }, Unknown},
 		"interrupted": {func(b *bench) { b.fail = context.Canceled }, ""},
 	} {

@@ -10,6 +10,8 @@ import (
 
 func diskFull(err error) bool { return errors.Is(err, unix.ENOSPC) || errors.Is(err, unix.EDQUOT) }
 
+func writeProtected(err error) bool { return errors.Is(err, unix.EROFS) }
+
 // sameDisk recognizes the same file system. Two partitions of one disk look
 // like two disks, so false means only that it is not known.
 func sameDisk(a, b string) bool {
