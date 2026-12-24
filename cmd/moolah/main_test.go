@@ -6,11 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/pblumer/moolah/internal/instance"
+	"github.com/pblumer/moolah/internal/privatefile"
+	"github.com/pblumer/moolah/internal/privatefile/privatetest"
 	"github.com/pblumer/moolah/internal/vault"
 )
 
@@ -192,14 +193,10 @@ func TestSecretFile(t *testing.T) {
 	if _, err := readSecretFile(secretFile(t, strings.Repeat("x", maxSecretBytes+1))); err == nil {
 		t.Error("huge file accepted")
 	}
-	if runtime.GOOS != "windows" {
-		path := secretFile(t, "x")
-		if err := os.Chmod(path, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := readSecretFile(path); err == nil {
-			t.Error("file readable by others accepted")
-		}
+	path := secretFile(t, "x")
+	privatetest.Share(t, path)
+	if _, err := readSecretFile(path); !errors.Is(err, privatefile.ErrNotPrivate) {
+		t.Errorf("file readable by others: %v", err)
 	}
 }
 

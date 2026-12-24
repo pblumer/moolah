@@ -11,6 +11,7 @@ import (
 	"github.com/pblumer/moolah/internal/branding"
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/instance"
+	"github.com/pblumer/moolah/internal/privatefile"
 	"github.com/pblumer/moolah/internal/structure"
 	"github.com/pblumer/moolah/internal/transport/httpserver"
 	"github.com/pblumer/moolah/internal/vault"
@@ -368,7 +369,7 @@ func (a app) structure(ctx context.Context, args []string) (err error) {
 		a.printf("%s", report)
 		return nil
 	}
-	out, err := os.OpenFile(*output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	out, err := privatefile.Create(*output)
 	if err != nil {
 		return err
 	}

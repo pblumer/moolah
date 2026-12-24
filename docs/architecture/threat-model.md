@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M6.8 (2026-12-24). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M6.9 (2026-12-24). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -26,7 +26,8 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Threat | Protection today | Evidence | Remaining risk |
 | --- | --- | --- | --- |
 | Stolen disk, copied data directory or backup | Encryption at rest, keys protected by passphrase and recovery key (ADR-0007) | Tests in `internal/vault`, `internal/instance`, `internal/storage/sqlite` | A weak passphrase can be guessed offline. The length is checked, not the quality |
-| Another user of the computer reads files | Private file modes; secret files with wider access are refused | Instance and command tests on Linux and macOS | Access rights are not checked on Windows |
+| Another user of the computer reads files | Only the user has access to the data directory, backups and structure reports; secret files and a data directory with wider access are refused. On Windows an earlier data directory gets these rights at the next start, including the files in it | `internal/privatefile`, `TestFilesArePrivate`, `TestAcquireRefuses`, launch test `TestUpdate`, on three systems; on Windows also with another owner and a disk without access rights | Administrators and the system have access. Disks without access rights are accepted for backups, which are encrypted. On Windows the data directory is not checked in a network folder |
+| Private data ends in a log | Errors are written down without what a request contained; the connection of an agent names only known methods | `TestOutput`: 1700 requests with a finished executable, most of them wrong, and all commands; every text sent or received is searched in the output, on three systems | The output contains paths of files, which can include the name of the user. `init` without a terminal prints the recovery key, which the documentation says. The library for reading PDF files is not covered |
 | Another local user or program calls the port | Session required on every route not on the public list; setup needs the one-time link; attempts are limited | API tests compare the public routes with a fixed list | Can see whether the instance is set up and locked, and can delay sign-in or unlocking by guessing |
 | Another program takes the port first and imitates the page | None. The program fails to start if its port is taken | - | Check that the program started before typing the passphrase |
 | Somebody in the network reads or changes what a device sends | The remote door exists only with HTTPS: either TLS 1.3 with a certificate checked at the start, whose key others cannot read, or a proxy on this computer, and then only requests that it received over HTTPS. Without a certificate the program refuses every address except 127.0.0.1. `Secure` cookie, `Strict-Transport-Security` | `TestHTTPS`, `TestRemoteNeedsHTTPS`, `TestRemoteNames`, `TestRefusedCertificates`, launch tests on three systems | The proxy sees everything in clear text. The first visit with `http://` can be redirected by an attacker |
@@ -90,7 +91,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Regular backups delete or overwrite other files, or write where they should not | Only the administrator, and only on the computer itself, chooses the folder; new files never replace one; only files in the own list are deleted, if they are still as they were written; a restored copy starts without the list | `TestForeignFiles`, `TestSave`, `TestBackups`, `TestKillDuringBackup` | The administrator learns whether a folder exists on that computer, and can fill its disk |
 | Excessive requests | Body and header limits, timeouts, at most 200 connections for each door, at most two password calculations at once | API and server tests, `TestConnectionLimit` | One device in the network can use up the connections of the remote door, not those of the computer itself. A search through 100,000 entries stays below 300 ms, but a signed-in person can repeat it at will. The same goes for a budget proposal and a forecast, which take longer. Exports are made one at a time |
 | Malicious or vulnerable dependency | Few and pinned dependencies, govulncheck and npm audit in CI, actions pinned by hash, license test | CI | Executables are not signed. The encryption module has no known independent audit |
-| Data leaves the computer | The code opens no outgoing connection except two to this computer: `moolah mcp` to the instance and the optional language model, both only to 127.0.0.1; no telemetry. The pages may only call the program itself (content security policy) | Code review for M0.6, searched again for M3.7, M4.8 and M5.8; `TestMCPEndpoint`, `TestLoopbackOnly`; server tests for the policy | The search is not enforced by a test |
+| Data leaves the computer | The code opens no outgoing connection except two to this computer: `moolah mcp` to the instance and the optional language model, both only to 127.0.0.1; no telemetry. The pages may only call the program itself (content security policy) | `TestNoNewConnection` and `TestPages` compare every place that could connect with a list, for the program, its libraries and the pages; `TestMCPEndpoint`, `TestLoopbackOnly`; server tests for the policy | The libraries for agents contain a client that the program does not use. The test reads names in the code; it does not watch the running program |
 
 ## Test structure
 
@@ -108,6 +109,5 @@ Each later area starts with tests for what must be refused, next to the feature:
 
 - Space isolation and its tests (M1).
 - Signed or otherwise verifiable downloads.
-- Access rights of the data directory on Windows.
 - A restore tried by a user (M6.11). Regular backups exist since M6.7.
 - An independent review of the encryption and sign-in code, or a clear notice that there was none.

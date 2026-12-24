@@ -18,14 +18,6 @@ func lockFile(f *os.File) error {
 	return err
 }
 
-// checkPrivate refuses a directory that other users can enter.
-func checkPrivate(info os.FileInfo) error {
-	if info.Mode().Perm()&0o077 != 0 {
-		return ErrNotPrivate
-	}
-	return nil
-}
-
 // syncDir makes a rename durable.
 func syncDir(path string) error {
 	d, err := os.Open(path)

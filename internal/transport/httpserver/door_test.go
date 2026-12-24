@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"io"
 	"math/big"
 	"net"
@@ -22,6 +23,8 @@ import (
 	"time"
 
 	"github.com/pblumer/moolah/internal/app"
+	"github.com/pblumer/moolah/internal/privatefile"
+	"github.com/pblumer/moolah/internal/privatefile/privatetest"
 )
 
 const publicName = "moolah.example.net"
@@ -292,10 +295,14 @@ func TestRefusedCertificates(t *testing.T) {
 			if err := os.Chmod(key, mode); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := LoadCertificate(cert, key, testRemote.Address); err == nil || !strings.Contains(err.Error(), "chmod 600") {
+			if _, err := LoadCertificate(cert, key, testRemote.Address); !errors.Is(err, privatefile.ErrNotPrivate) {
 				t.Errorf("key with mode %o: %v", mode, err)
 			}
 		}
+	}
+	privatetest.Share(t, key)
+	if _, err := LoadCertificate(cert, key, testRemote.Address); !errors.Is(err, privatefile.ErrNotPrivate) {
+		t.Errorf("shared key: %v", err)
 	}
 }
 

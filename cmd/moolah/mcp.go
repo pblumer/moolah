@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -151,16 +152,18 @@ func (f *forwarder) forward(ctx context.Context, message []byte) {
 	}
 	answer, err := f.send(ctx, message, m.headers(version))
 	if err != nil {
-		what := m.Method
-		if what == "" {
-			what = "an answer of the client"
+		what := "a message of the client"
+		if slices.Contains(logged, m.Method) {
+			what = m.Method
 		}
+		f.mu.Lock()
 		_, _ = fmt.Fprintf(f.log, "%s mcp: %s: %v\n", branding.Command, what, err)
+		f.mu.Unlock()
 		if len(m.ID) == 0 {
 			return
 		}
 		answer, _ = json.Marshal(map[string]any{"jsonrpc": "2.0", "id": m.ID,
-			"error": map[string]any{"code": -32603, "message": err.Error()}})
+			"error": map[string]any{"code": -32603, "message": explain(err)}})
 	}
 	if len(answer) == 0 {
 		return // a notification or a response of the client
@@ -180,6 +183,23 @@ func (f *forwarder) forward(ctx context.Context, message []byte) {
 	}
 	compact.WriteByte('\n')
 	_, _ = f.out.Write(compact.Bytes())
+}
+
+// logged are the methods that can be named in the log: clients keep it, so
+// nothing else of a message belongs there.
+var logged = []string{"initialize", "notifications/initialized", "ping", "tools/list", "tools/call"}
+
+// answerError is an answer that is not the one to a message. Its text can
+// repeat the message, so only the client gets it.
+type answerError struct{ status, text string }
+
+func (e answerError) Error() string { return "the instance answered " + e.status }
+
+func explain(err error) string {
+	if e, ok := errors.AsType[answerError](err); ok {
+		return e.Error() + ": " + e.text
+	}
+	return err.Error()
 }
 
 var errRefused = errors.New("the instance refused the key: it is unknown, expired, renewed or revoked")
@@ -238,7 +258,7 @@ func (f *forwarder) send(ctx context.Context, message []byte, headers http.Heade
 	case res.StatusCode == http.StatusAccepted:
 		return nil, nil
 	case res.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("the instance answered %s: %s", res.Status, bytes.TrimSpace(body[:min(len(body), 200)]))
+		return nil, answerError{res.Status, string(bytes.TrimSpace(body[:min(len(body), 200)]))}
 	case len(body) > maxMessage:
 		return nil, errors.New("the answer is too large")
 	}

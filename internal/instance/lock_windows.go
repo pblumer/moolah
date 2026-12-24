@@ -17,12 +17,9 @@ func lockFile(f *os.File) error {
 	return err
 }
 
-// checkPrivate does nothing: access is inherited from the user's profile, and
-// file modes say nothing about it here.
-func checkPrivate(os.FileInfo) error { return nil }
-
 // syncDir does nothing: directories cannot be flushed this way on Windows.
 func syncDir(string) error { return nil }
 
-// RestrictFileModes does nothing on Windows; see checkPrivate.
+// RestrictFileModes does nothing on Windows: files get the
+// access rights of the data directory, see package privatefile.
 func RestrictFileModes() {}

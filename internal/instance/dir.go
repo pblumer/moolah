@@ -27,6 +27,7 @@ import (
 	"uuid"
 
 	"github.com/pblumer/moolah/internal/branding"
+	"github.com/pblumer/moolah/internal/privatefile"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
 	"github.com/pblumer/moolah/internal/vault"
 )
@@ -43,7 +44,6 @@ const (
 
 var (
 	ErrInUse       = errors.New("the data directory is in use by another process")
-	ErrNotPrivate  = errors.New("other users can access the data directory; restrict it with: chmod 700")
 	ErrNotEmpty    = errors.New("the directory contains other files; choose an empty or new one")
 	ErrExists      = errors.New("the data directory already contains an instance")
 	ErrNotSetUp    = errors.New("the data directory contains no instance")
@@ -99,10 +99,6 @@ func Acquire(path string) (*Dir, error) {
 	if err := os.MkdirAll(path, 0o700); err != nil {
 		return nil, fmt.Errorf("create data directory: %w", err)
 	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
 		return nil, err
@@ -114,8 +110,8 @@ func Acquire(path string) (*Dir, error) {
 			return nil, fmt.Errorf("%s: %w", path, ErrNotEmpty)
 		}
 	}
-	if err := checkPrivate(info); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+	if err := privatefile.Directory(path); err != nil {
+		return nil, fmt.Errorf("data directory: %w", err)
 	}
 	f, err := os.OpenFile(filepath.Join(path, lockName), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {

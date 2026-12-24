@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pblumer/moolah/internal/privatefile"
+	"github.com/pblumer/moolah/internal/privatefile/privatetest"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
 	"github.com/pblumer/moolah/internal/vault"
 )
@@ -133,17 +135,17 @@ func TestAcquireRefuses(t *testing.T) {
 		t.Error("directory below a file accepted")
 	}
 
-	if runtime.GOOS == "windows" {
-		return
-	}
 	open := t.TempDir()
-	if err := os.Chmod(open, 0o755); err != nil {
-		t.Fatal(err)
+	if runtime.GOOS == "windows" { // the first start would set the rights
+		if err := acquire(t, open).Release(); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, err := Acquire(open); !errors.Is(err, ErrNotPrivate) {
+	privatetest.Share(t, open)
+	if _, err := Acquire(open); !errors.Is(err, privatefile.ErrNotPrivate) {
 		t.Errorf("readable by others: %v", err)
 	}
-	if os.Getuid() != 0 {
+	if runtime.GOOS != "windows" && os.Getuid() != 0 {
 		if err := os.Chmod(open, 0o500); err != nil {
 			t.Fatal(err)
 		}
@@ -154,23 +156,34 @@ func TestAcquireRefuses(t *testing.T) {
 }
 
 func TestFilesArePrivate(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("file modes carry no information on Windows")
-	}
 	d, _, _ := setUp(t)
 	i, err := d.Open(t.Context(), pass)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = i.Close() }()
-	if err := i.Backup(t.Context(), d.file(instanceName, "b")); err != nil {
+	shared := t.TempDir()
+	privatetest.Share(t, shared)
+	outside := filepath.Join(shared, "b")
+	for _, path := range []string{d.file(instanceName, "b"), outside} {
+		if err := i.Backup(t.Context(), path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.WriteSetupLink("link"); err != nil {
 		t.Fatal(err)
 	}
-	err = filepath.Walk(d.path, func(path string, info os.FileInfo, err error) error {
-		if err == nil && info.Mode().Perm()&0o077 != 0 {
-			t.Errorf("%s has mode %v", path, info.Mode())
+	if err := privatefile.Check(outside); err != nil {
+		t.Error(err)
+	}
+	err = filepath.WalkDir(d.path, func(path string, _ os.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
-		return err
+		if err := privatefile.Check(path); err != nil {
+			t.Error(err)
+		}
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)

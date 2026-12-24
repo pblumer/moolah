@@ -3,15 +3,18 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/pblumer/moolah/internal/privatefile"
+	"github.com/pblumer/moolah/internal/privatefile/privatetest"
 )
 
 func TestMCPEndpoint(t *testing.T) {
@@ -65,6 +68,8 @@ func TestForward(t *testing.T) {
 		}
 		mu.Unlock()
 		switch {
+		case strings.Contains(string(body), "private words"):
+			http.Error(w, "not known: private words", http.StatusBadRequest)
 		case len(m.ID) == 0:
 			w.WriteHeader(http.StatusAccepted)
 		case m.Method == "initialize":
@@ -133,17 +138,19 @@ func TestForward(t *testing.T) {
 		t.Errorf("wrong key: %q %q %v", out, log, err)
 	}
 
-	if runtime.GOOS != "windows" {
-		open := filepath.Join(dir, "open")
-		if err := os.WriteFile(open, []byte("secret key"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chmod(open, 0o644); err != nil { // the umask may be strict
-			t.Fatal(err)
-		}
-		if _, _, err := run("", "--token-file", open); err == nil {
-			t.Error("a key that others can read was used")
-		}
+	// The log of the client does not get what a message contains.
+	out, log, err = run(`{"jsonrpc":"2.0","id":4,"method":"private words","params":{"text":"private words"}}`+"\n"+`private words`+"\n", "--token-file", keyFile)
+	if err != nil || !strings.Contains(out, "400 Bad Request: not known: private words") || strings.Contains(log, "private") || strings.Count(log, "a message of the client: the instance answered 400") != 2 {
+		t.Errorf("unknown message: %q %q %v", out, log, err)
+	}
+
+	open := filepath.Join(dir, "open")
+	if err := os.WriteFile(open, []byte("secret key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	privatetest.Share(t, open)
+	if _, _, err := run("", "--token-file", open); !errors.Is(err, privatefile.ErrNotPrivate) {
+		t.Errorf("a key that others can read: %v", err)
 	}
 	if _, _, err := run(""); err == nil {
 		t.Error("no key, no error")

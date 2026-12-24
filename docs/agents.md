@@ -18,7 +18,7 @@ printf '%s' 'THE-KEY' > ~/.moolah-agent-key
 chmod 600 ~/.moolah-agent-key
 ```
 
-On Windows, save it in a file in your user folder, which other users cannot open.
+On Windows, save it in a file in your user folder, which other users cannot open. If they can, `moolah mcp` refuses the file and names the commands that restrict it.
 
 The program must be running while the agent works. Agents reach it only on this computer (127.0.0.1).
 

@@ -70,7 +70,7 @@ If you have a certificate and its key as files, no other program is needed:
 moolah serve --public-url https://moolah.example.net:7443 --listen 0.0.0.0:7443 --tls-cert cert.pem --tls-key key.pem
 ```
 
-- `cert.pem` contains the certificate and the intermediate ones, `key.pem` the key. Other users must not be able to read the key (`chmod 600`); Windows access rights are not checked yet.
+- `cert.pem` contains the certificate and the intermediate ones, `key.pem` the key. The program refuses a key that other users can read, and the message names the command that helps: on Linux and macOS `chmod 600`.
 - The program refuses to start with a certificate that is expired, not valid yet, for another name or not for a server.
 - When the files are renewed, the program notices within a minute. If the new files do not fit, it says so and keeps the former certificate until that expires.
 - Only TLS 1.3 is accepted. Whoever asks for another name does not get the certificate.
