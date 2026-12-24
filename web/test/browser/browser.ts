@@ -57,6 +57,7 @@ export class Page {
   readonly #waiting = new Map<number, (reply: Reply) => void>();
   #lastId = 0;
   #interrupted = false;
+  readonly #failures: string[] = [];
 
   private constructor(process: ChildProcess, profile: string, socket: WebSocket) {
     this.#process = process;
@@ -71,6 +72,9 @@ export class Page {
         // Refused requests are part of the tests; everything else is a defect.
         if (entry.level === "error" && entry.source !== "network") this.problems.push(entry.text);
         if (entry.text.includes("ERR_CERT_VERIFIER_CHANGED")) this.#interrupted = true;
+        // Such as ERR_NETWORK_CHANGED, when this computer joins another network.
+        const reason = /net::(ERR_\w+)/.exec(entry.text)?.[1];
+        if (reason) this.#failures.push(`${new Date().toISOString()} ${reason}`);
       }
     });
   }
@@ -135,13 +139,18 @@ export class Page {
       while (!this.#interrupted) {
         const state = await this.evaluate<string>("document.body?.dataset.state").catch(() => undefined);
         if (state && state !== "loading" && state !== "failed") return;
-        if (Date.now() > end)
-          throw new Error(`Timeout: ${url}\n${await this.evaluate("document.body.innerText")}`);
+        if (Date.now() > end) throw new Error(await this.#timeout(url));
         await sleep(25);
       }
       await sleep(200);
     }
     throw new Error(`${url} was interrupted three times`);
+  }
+
+  async #timeout(what: string): Promise<string> {
+    const now = new Date().toISOString();
+    const failures = `requests that failed until ${now}: ${this.#failures.slice(-10).join(", ") || "none"}`;
+    return `Timeout: ${what}\n${failures}\n${await this.evaluate("document.body.innerText")}`;
   }
 
   async evaluate<T>(expression: string): Promise<T> {
@@ -158,7 +167,7 @@ export class Page {
     const end = Date.now() + 15_000;
     while (!(await this.evaluate<boolean>(`Boolean(${expression})`).catch(() => false))) {
       if (Date.now() > end) {
-        throw new Error(`Timeout: ${expression}\n${await this.evaluate("document.body.innerText")}`);
+        throw new Error(await this.#timeout(expression));
       }
       await sleep(25);
     }

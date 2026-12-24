@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/pblumer/moolah/internal/privatefile"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
 	"github.com/pblumer/moolah/internal/vault"
 )
@@ -74,7 +75,7 @@ func (i *Instance) Backup(ctx context.Context, path string) (err error) {
 	}
 
 	partial := path + ".partial"
-	out, err := os.OpenFile(partial, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	out, err := privatefile.Create(partial)
 	if err != nil {
 		return err
 	}

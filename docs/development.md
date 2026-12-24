@@ -50,11 +50,13 @@ Without options the server accepts loopback connections only. For other devices 
 - `internal/backup`: when backups are made, where, how many stay, and what went wrong.
 - `internal/branding`: the only definition of the product name. The executable name is also set in the Makefile and CI workflow.
 - `internal/transport/httpserver`: UI delivery, Host validation and security headers. `door.go` has what differs between the computer itself and other devices (ADR-0016), `certificate.go` the certificate files.
-- `internal/privatefile`: reads files with secrets and refuses those that others can access.
+- `internal/privatefile`: creates files that only the user can access, and refuses secret files and data directories that others can access. Use it for every new file outside of the data directory.
+- `internal/connections`: only tests. They fail when something new in the program or its pages could connect to another computer.
 - `internal/transport/mcpserver`: tools for agents over MCP at `/mcp` (ADR-0015). Only a Bearer token of an agent counts; cookies do not, and requests from web pages are refused.
 - `web`: TypeScript, styles and the `en`/`de` catalogs. `web/dist` is generated and embedded.
 - `test/smoke`: tests a finished executable.
-- `test/history`: records an invented household with a finished executable.
+- `test/household`: records an invented household over the API of a running program.
+- `test/history`: stores that household as a finished executable writes it.
 
 Development-only npm packages are TypeScript, Biome (lint and format), the Node.js type definitions, and axe-core (MPL-2.0), which checks accessibility in the browser tests and is never shipped. `web/test/licenses.test.ts` fails for packages nobody reviewed. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, the MCP SDK with its dependencies, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`. `internal/notices` lists them all.
 
@@ -74,7 +76,7 @@ moolah passphrase --recovery  # set a new one after forgetting it
 ```
 
 - Without a terminal, use `--passphrase-file`, `--new-passphrase-file` and `--recovery-key-file`. These files must be readable by you only and are as sensitive as the data. `init` without a terminal prints the recovery key to standard output, where logs may capture it.
-- On Windows, the program relies on the access rights of your user profile and does not check them.
+- Only you may have access to the data directory. On Linux and macOS the program refuses one that others can enter (`chmod 700`). On Windows it takes away the access of other users at the first start with a directory, and refuses it if somebody gives them access later; the message names the command that helps. Administrators and the system keep access there, as root has it elsewhere. A disk without access rights, such as a USB stick with FAT or exFAT, is refused as a place for the data, but not for backups. In a network folder the program does not check anything on Windows, because the other computer decides about access.
 
 ## Setup and sign-in
 
@@ -90,11 +92,17 @@ The passphrase unlocks the data when the program starts. The password identifies
 
 In `internal/transport/httpserver/api.go`, register a route with `private` unless strangers may use it, and a public one with `onComputer` unless it has to work from other devices. Tests compare the public routes with fixed lists for both doors. Use `a.identity()`, never `a.app.Identity()`: each door has its own sessions and limits.
 
+## Output and connections
+
+What the program writes to standard output and standard error often ends in the log of the system or of another program. Never write what people entered, amounts, names or secrets there, nor answers that could repeat them. `TestOutput` in `test/smoke` records the household, repeats one request of each kind with every value replaced by something wrong, breaks the data so that errors are written down, runs the other commands, and searches the output for every text that was sent or received. Paths of files and addresses of this computer are allowed. None of these requests may end with status 500 before the data is broken.
+
+`TestNoNewConnection` in `internal/connections` lists every place that names a client for connections or starts another program, in this code and in the libraries, for the three systems. If it fails, look at the new place before you add it to the list, and update the threat model if it is in this code. It recognizes names of the standard library and of the library for agents; a new library with a client of its own under another name is found through the names it uses itself.
+
 ## Migrations
 
 Files in `internal/storage/sqlite/migrations` are numbered without gaps. Never change one after it was released: the program compares checksums and refuses to start. Each file runs in one transaction with foreign keys checked at its end.
 
-Before you add one, run `make history` with the program as it is, and check in `internal/instance/testdata/history/schema-NN.db.gz`. `TestEveryEarlierSchema` fails without it. It updates the data of every schema since M1, each written by the program of that time, and compares every field before and after. If a migration changes something on purpose, the test has to say so. Extend `test/history/main.go` when there is something new to record, with the schema from which on it exists.
+Before you add one, run `make history` with the program as it is, and check in `internal/instance/testdata/history/schema-NN.db.gz`. `TestEveryEarlierSchema` fails without it. It updates the data of every schema since M1, each written by the program of that time, and compares every field before and after. If a migration changes something on purpose, the test has to say so. Extend `test/household` when there is something new to record, with the schema from which on it exists.
 
 A new table is compared by `moolah compare` without further work; if it only says how the instance is used, add it to `notCompared` in `compare.go`. A rule that the triggers of a new table enforce belongs to `contentChecks` in `examine.go`, too; `TestExamine` has to break it.
 

@@ -26,6 +26,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pblumer/moolah/internal/privatefile"
+	"github.com/pblumer/moolah/internal/privatefile/privatetest"
 )
 
 const passphrase = "synthetic passphrase"
@@ -335,7 +338,9 @@ func TestUpdate(t *testing.T) {
 	if err := os.CopyFS(old, os.DirFS("testdata/m1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(old, 0o700); err != nil {
+	if runtime.GOOS == "windows" { // the first start with this version sets the rights
+		privatetest.Share(t, old)
+	} else if err := os.Chmod(old, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	data, other := []string{"--data-dir", old, "--passphrase-file", secret}, []string{"--data-dir", restored, "--passphrase-file", secret}
@@ -344,6 +349,15 @@ func TestUpdate(t *testing.T) {
 	}
 	cmd, _ := start(t, data...)
 	stop(t, cmd)
+	paths := []string{old}
+	if runtime.GOOS == "windows" { // elsewhere nobody gets past the directory
+		paths = append(paths, filepath.Join(old, "instance", "keys.json"), filepath.Join(old, "instance", "data.db"))
+	}
+	for _, path := range paths {
+		if err := privatefile.Check(path); err != nil {
+			t.Error(err)
+		}
+	}
 	if out := must(t, append([]string{"check"}, data...)...); !strings.Contains(out, "2 spaces") || !strings.Contains(out, "No problems found.") {
 		t.Error(out)
 	}
@@ -496,13 +510,9 @@ func TestOtherDevices(t *testing.T) {
 	phone.expectState("signed_in")
 	stop(t, cmd)
 
-	if runtime.GOOS != "windows" {
-		if err := os.Chmod(key, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if out, err := finish(t, append([]string{"serve", "--port", "0"}, remote...)...); err == nil || !strings.Contains(out, "chmod 600") {
-			t.Errorf("key that others can read: %v %s", err, out)
-		}
+	privatetest.Share(t, key)
+	if out, err := finish(t, append([]string{"serve", "--port", "0"}, remote...)...); err == nil || !strings.Contains(out, "other users can access it") {
+		t.Errorf("key that others can read: %v %s", err, out)
 	}
 }
 

@@ -65,6 +65,7 @@ If a new version changes how the data is stored, it first writes a backup to `ba
 ## Limits
 
 - Changing the passphrase does not change earlier backups.
+- Other users of the computer cannot open the file of a backup, unless it is on a disk without access rights (such as FAT or exFAT) or in a network folder. Without the passphrase or the recovery key it says nothing to them anyway. After installing Windows again, an administrator can open earlier backups: copy the file to a folder of your own first.
 - What you delete, such as the file of a statement, remains in earlier backups.
 - Backups detect changes to them. But whoever can write to the folder can delete them, or put an older one there.
 - Two disks that take turns under the same path are not recognized as such: after each change, save the settings again. The program then no longer looks after the files of the other disk.
