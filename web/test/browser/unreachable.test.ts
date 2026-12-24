@@ -70,7 +70,8 @@ const shown = (page: Page) => page.evaluate<string>("document.body.innerText");
 /** Loads again with the link of the page, and waits for the result. */
 async function again(page: Page, expected: string): Promise<void> {
   await page.evaluate("window.before = true");
-  assert.equal(await page.evaluate(`${visible}.length`), 1);
+  // The script that chooses the language runs after the page is there.
+  await page.waitFor(`${visible}.length === 1`);
   await page.evaluate(`${visible}[0].click()`);
   await page.waitFor(`!window.before && ${state(expected)}`);
 }
@@ -144,7 +145,7 @@ describe("a device without the instance", { concurrency: true }, () => {
       await page.evaluate("history.replaceState(null, '', '#/month')");
       network.all = "cut";
       await page.send("Page.reload");
-      await page.waitFor(state("unreachable"));
+      await page.waitFor(`${state("unreachable")} && ${visible}.length === 1`);
       const text = await shown(page);
       assert.match(text, new RegExp(texts.unreachable));
       assert.equal(text.includes(texts.other), false, "only one language");

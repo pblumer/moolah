@@ -1,7 +1,15 @@
 // Sets up a new instance with the keyboard only, restarts it and finds the
 // same settings. Runs against the finished executable; see "make browser".
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -1839,7 +1847,10 @@ async function shareSpace(page: Page, languages: string, own: string, secure: Se
       "Home and a private space of their own",
     );
     assert.equal(await other.evaluate("document.body.textContent.includes('Main account')"), false);
-    assert.equal(await other.evaluate("document.querySelector('#to-people').hidden"), true);
+    assert.equal(
+      await other.evaluate("[...document.querySelectorAll('[data-administrator]')].every((e) => e.hidden)"),
+      true,
+    );
 
     const form = `document.querySelector("#transaction-form")`;
     await click(other, "#record");
@@ -1993,6 +2004,57 @@ async function decidePeople(page: Page, other: Page, name: string): Promise<void
   await fill(other, "#sign-in", { login_name: name, password });
   await arrive(other, "signed_in");
   await other.idle();
+}
+
+/** Chooses a folder, makes backups, and loses the folder for a while. */
+async function makeBackups(page: Page, root: string): Promise<void> {
+  const folder = join(root, "backups");
+  const state = `document.querySelector("#backup-state").dataset.i18n`;
+  const [notice, now] = ["#backup-notice", "#back-up-now"];
+  const files = () => readdirSync(folder).length;
+  mkdirSync(folder);
+  await openFromMenu(page, "settings");
+  await openPage(page, "backups");
+  await page.waitFor(`${state} === "backup.none"`);
+  await page.idle();
+  assert.equal(await page.evaluate(`document.querySelector("${now}").checkVisibility()`), false);
+  for (const wrong of ["backups", join(folder, "missing"), join(root, "data")]) {
+    await fill(page, "#backup-plan", { folder: wrong });
+    await page.waitFor(hasError);
+    await page.idle();
+    assert.equal(await page.evaluate(focused), "folder");
+    await arrive(page, "signed_in");
+  }
+  await fill(page, "#backup-plan", { folder, days: "7", keep: "2" });
+  await page.waitFor(`${state} === "backup.good" && ${count("#backups > li", 1)}`);
+  await arrive(page, "signed_in");
+  for (const expected of [2, 2]) {
+    await click(page, now);
+    await page.waitFor(`document.querySelector("#saved").dataset.i18n === "backup.made"`);
+    await page.waitFor(count("#backups > li", expected));
+    assert.equal(files(), expected);
+    await page.idle();
+  }
+  assert.match(
+    await page.evaluate<string>("document.querySelector('#backups').innerText"),
+    /moolah-\d{8}T\d{6}\.\d{3}Z\.backup · \d+\D/,
+  );
+
+  renameSync(folder, `${folder}-away`);
+  await click(page, now);
+  await page.waitFor(`${hasError} && ${state} === "backup.failed"`);
+  await arrive(page, "signed_in");
+  await openPage(page, "overview");
+  await page.waitFor(`document.querySelector("${notice}").checkVisibility()`);
+  await arrive(page, "signed_in");
+  await click(page, `${notice} a`);
+  await page.waitFor(`document.querySelector("#backup-reason").checkVisibility()`);
+  renameSync(`${folder}-away`, folder);
+  await click(page, now);
+  await page.waitFor(`${state} === "backup.good" && document.querySelector("#backup-reason").hidden`);
+  await openPage(page, "overview");
+  await page.waitFor(`!document.querySelector("${notice}").checkVisibility()`);
+  assert.equal(files(), 2);
 }
 
 /** Changes the password there and back; the own session stays. */
@@ -2291,6 +2353,7 @@ describe("setup", { concurrency: true }, () => {
         port: remotePort,
         key: certificate,
       });
+      await makeBackups(page, root);
       await changePassword(page);
       await page.evaluate("document.querySelector('#sign-out').click()");
       await arrive(page, "signed_out");

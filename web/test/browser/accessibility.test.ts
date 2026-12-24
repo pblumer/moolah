@@ -3,7 +3,7 @@
 // WCAG 2.2 AA, as far as a program can; see docs/accessibility.md for the rest.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, type TestContext, test } from "node:test";
@@ -452,8 +452,11 @@ const written = (page: Page, selector: string) =>
 describe("accessibility", { concurrency: true }, () => {
   test("every page in every appearance", { timeout: 90_000 }, async (t) => {
     // German has the longer words.
-    const { address, owner } = await start(t, "de");
+    const { address, owner, root } = await start(t, "de");
     const house = await furnish(owner);
+    const folder = join(root, "backups");
+    mkdirSync(folder);
+    await owner.call("PUT", "backups", { folder, days: 1, keep: 3 });
     const found = await Promise.all(
       widths.map(async (width) => {
         const page = await Page.launch("en-GB");

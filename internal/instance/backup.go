@@ -22,6 +22,8 @@ const (
 	backupKind    = "finance-instance-backup"
 	backupFormat  = 1
 	maxHeaderLine = 64 << 10
+
+	workPrefix = ".backup-" // folders for the copy while a backup is made
 )
 
 // ErrNotBackup means that the file is not a backup, is damaged or incomplete.
@@ -46,7 +48,7 @@ func (i *Instance) Backup(ctx context.Context, path string) (err error) {
 	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%s already exists", path)
 	}
-	work, err := os.MkdirTemp(i.dir.file(instanceName), ".backup-*")
+	work, err := os.MkdirTemp(i.dir.file(instanceName), workPrefix+"*")
 	if err != nil {
 		return err
 	}
@@ -76,9 +78,9 @@ func (i *Instance) Backup(ctx context.Context, path string) (err error) {
 	if err != nil {
 		return err
 	}
-	err = errors.Join(i.writeBackup(out, content, snapshot), out.Sync(), out.Close())
+	err = errors.Join(i.writeBackup(ctx, out, content, snapshot), out.Sync(), out.Close())
 	if err == nil {
-		err = i.verifyBackup(partial)
+		err = i.verifyBackup(ctx, partial)
 	}
 	if err == nil {
 		err = os.Rename(partial, path)
@@ -89,7 +91,20 @@ func (i *Instance) Backup(ctx context.Context, path string) (err error) {
 	return syncDir(filepath.Dir(path))
 }
 
-func (i *Instance) writeBackup(dst io.Writer, content backupContent, snapshot string) error {
+// readUntil stops reading when ctx ends.
+type readUntil struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r readUntil) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(p)
+}
+
+func (i *Instance) writeBackup(ctx context.Context, dst io.Writer, content backupContent, snapshot string) error {
 	err := json.NewEncoder(dst).Encode(backupHeader{backupKind, backupFormat, i.vault.WrappedIdentity()})
 	if err != nil {
 		return err
@@ -105,12 +120,12 @@ func (i *Instance) writeBackup(dst io.Writer, content backupContent, snapshot st
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(w, in)
+	_, err = io.Copy(w, readUntil{ctx, in})
 	return errors.Join(err, in.Close(), w.Close())
 }
 
 // verifyBackup decrypts the whole file, which authenticates every byte.
-func (i *Instance) verifyBackup(path string) error {
+func (i *Instance) verifyBackup(ctx context.Context, path string) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -124,8 +139,8 @@ func (i *Instance) verifyBackup(path string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(io.Discard, stream); err != nil {
-		return ErrNotBackup
+	if _, err := io.Copy(io.Discard, readUntil{ctx, stream}); err != nil {
+		return errors.Join(ErrNotBackup, ctx.Err())
 	}
 	return nil
 }
@@ -243,7 +258,7 @@ func finishRestore(ctx context.Context, path string, key vault.DatabaseKey, want
 		}
 	}
 	if err == nil {
-		err = store.AuditSystem(ctx, "instance.restored")
+		err = store.MarkRestored(ctx)
 	}
 	return errors.Join(err, store.Close())
 }

@@ -126,4 +126,43 @@ func TestMeasureAgents(t *testing.T) {
 			t.Fatalf("not stopped after %d pages", pages)
 		}
 	}
+
+	start = time.Now()
+	if found, err := h.app.StoreForMeasure().Examine(ctx); err != nil || len(found.Problems) > 0 {
+		t.Errorf("%+v %v", found, err)
+	}
+	t.Logf("%-28s %4d ms", "check everything", time.Since(start).Milliseconds())
+
+	// A backup does not hold up those who go on working.
+	if status, body, _ := anna.do("PUT", "/api/v1/backups", `{"folder":`+strconv.Quote(t.TempDir())+`,"days":0,"keep":1}`); status != 204 {
+		t.Fatal(status, body)
+	}
+	record := func() time.Duration {
+		start := time.Now()
+		h.post(t, "owner", path+"/transactions", `{"operation":"{operation}","kind":"expense","date":"2025-12-31","account_id":"`+banks[0]+`",
+			"to_account_id":"","amount":"","refunds":"","parts":[{"category_id":"`+spent[0]+`","amount":"12.50"}]}`)
+		return time.Since(start)
+	}
+	alone, during, booked := record(), time.Duration(0), 0
+	start = time.Now()
+	if status, body, _ := anna.do("POST", "/api/v1/backups", ""); status != 202 {
+		t.Fatal(status, body)
+	}
+	for {
+		_, body, _ := anna.do("GET", "/api/v1/backups", "")
+		if body["running"] == false {
+			if body["last"] == nil {
+				t.Fatal(body)
+			}
+			size := body["files"].([]any)[0].(map[string]any)["size"].(float64)
+			t.Logf("%-28s %4d ms, %.0f MB", "backup", time.Since(start).Milliseconds(), size/1e6)
+			break
+		}
+		during = max(during, record())
+		booked++
+	}
+	t.Logf("%-28s %4d ms alone, at most %d ms beside the backup (%d times)", "record a transaction", alone.Milliseconds(), during.Milliseconds(), booked)
+	if during > time.Second {
+		t.Errorf("recording beside a backup takes %v, more than a second", during)
+	}
 }

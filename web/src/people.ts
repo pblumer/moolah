@@ -2,6 +2,7 @@
 // sees and changes (ADR-0017). The server checks who is the administrator.
 
 import { ApiError, api, type Member, type Session } from "./api.ts";
+import { watchBackups } from "./backups.ts";
 import { describeChoices, readDefaultChoices, setDefaultChoices, suggest } from "./choices.ts";
 import { moment, phrase, text, translated } from "./content.ts";
 import { find, onSubmit, render, run, showSaved, value } from "./page.ts";
@@ -19,7 +20,8 @@ export function describeDefaults(locale: string, currencies: readonly string[]):
 }
 
 export function useAdministrator(is: boolean): void {
-  find<HTMLElement>("#to-people").hidden = !is;
+  for (const one of document.querySelectorAll<HTMLElement>("[data-administrator]")) one.hidden = !is;
+  watchBackups(is);
 }
 
 // Own sessions

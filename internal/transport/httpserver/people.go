@@ -94,12 +94,6 @@ func (a *api) listPeople(w http.ResponseWriter, r *http.Request, c caller) {
 		a.fail(w, err)
 		return
 	}
-	some := func(t time.Time) *time.Time {
-		if t.IsZero() {
-			return nil
-		}
-		return &t
-	}
 	out := make([]memberView, len(people))
 	for i, m := range people {
 		out[i] = memberView{m.ID, m.LoginName, m.Administrator, m.Created, some(m.SignedIn), some(m.Blocked)}

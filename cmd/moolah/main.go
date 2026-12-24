@@ -26,6 +26,8 @@ Commands:
   init        create a new encrypted data directory
   backup      write an encrypted backup to a new file
   restore     create a data directory from a backup
+  check       look for mistakes in the data, without changing it
+  compare     tell whether two data directories contain the same
   passphrase  change the passphrase, or reset it with the recovery key
   password    set a new sign-in password for a person
   structure   describe how a statement file is built, without its content
@@ -77,6 +79,10 @@ func (a app) run(ctx context.Context, args []string) error {
 		return a.backup(ctx, args)
 	case "restore":
 		return a.restore(ctx, args)
+	case "check":
+		return a.check(ctx, args)
+	case "compare":
+		return a.compare(ctx, args)
 	case "passphrase":
 		return a.passphrase(args)
 	case "password":

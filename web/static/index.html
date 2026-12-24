@@ -217,6 +217,7 @@
 </div>
 <div class="content columns">
 <section>
+<p id="backup-notice" class="notice" hidden><a href="#/backups" data-i18n="backup.notice">The backups need your attention</a></p>
 <p id="unusual-notice" class="notice" hidden><a href="#/unusual"><span id="unusual-count" data-i18n="unusual.title">Unusual transactions</span></a></p>
 <div class="heading"><h2 data-i18n="accounts.title">Accounts</h2><a href="#/new-account" data-change data-i18n="account.new">Create an account</a></div>
 <ul id="accounts" class="list accounts"></ul>
@@ -1483,6 +1484,39 @@
 </div>
 </section>
 
+        <section data-page="backups" data-section="settings" hidden>
+<div class="hero">
+<a class="back" href="#/settings"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="settings.title">Settings</span></a>
+<h1 data-i18n="backup.title" tabindex="-1">Backups</h1>
+</div>
+<div class="content sheet">
+<p id="backup-state"></p>
+<p id="backup-reason" hidden></p>
+<p class="hint" data-i18n="backup.hint">A backup contains the data of everybody, encrypted. It opens with the passphrase that is valid when it is made, or with the recovery key.</p>
+<p id="backup-elsewhere" class="notice" data-i18n="backup.elsewhere" hidden>You can change this only on the computer that the program runs on.</p>
+<form id="backup-plan" hidden>
+<label><span data-i18n="field.backup_folder">Folder for backups</span><input name="folder" maxlength="4096" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="backup-folder-hint" required /></label>
+<p id="backup-folder-hint" class="hint" data-i18n="backup.folder_hint">The whole path of a folder that exists, best on another disk, such as /media/usb/backups or E:\Backups.</p>
+<p id="backup-same-disk" class="notice" data-i18n="backup.same_disk" hidden>This folder is on the same disk as your data. If the disk breaks, both are lost. Choose another disk, or copy the files to another place from time to time.</p>
+<label><span data-i18n="field.backup_days">How often</span><select name="days" required>
+<option value="1" data-i18n="backup.days_1">Every day</option>
+<option value="7" data-i18n="backup.days_7">Every week</option>
+<option value="30" data-i18n="backup.days_30">Every month</option>
+<option value="0" data-i18n="backup.days_0">Only when I ask for it</option>
+</select></label>
+<label><span data-i18n="field.backup_keep">How many to keep</span><input name="keep" type="number" min="1" max="365" aria-describedby="backup-keep-hint" required /></label>
+<p id="backup-keep-hint" class="hint" data-i18n="backup.keep_hint">After a new backup is verified, the oldest ones beyond this number are deleted. The program deletes only files that it wrote itself.</p>
+<button type="submit" data-i18n="action.save">Save</button>
+</form>
+<div id="backup-files" hidden>
+<h2 data-i18n="backup.files">Backups in this folder</h2>
+<p class="hint"><span data-i18n="backup.restore">To restore a backup, or only to look into it, use this command with a new folder:</span> <code>moolah restore --input FILE --data-dir FOLDER</code></p>
+<p><button id="back-up-now" type="button" class="secondary" data-i18n="backup.now">Back up now</button></p>
+<ul id="backups" class="list rows"></ul>
+</div>
+</div>
+</section>
+
         <section data-page="agents" data-section="settings" hidden>
 <div class="hero">
 <a class="back" href="#/settings"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="settings.title">Settings</span></a>
@@ -1561,7 +1595,8 @@
           </form>
           <p><a href="#/security" data-i18n="security.title">Password and devices</a></p>
           <p><a href="#/agents" data-i18n="agent.title">Agents</a></p>
-          <p id="to-people" hidden><a href="#/people" data-i18n="people.title">Administration</a></p>
+          <p data-administrator hidden><a href="#/people" data-i18n="people.title">Administration</a></p>
+          <p data-administrator hidden><a href="#/backups" data-i18n="backup.title">Backups</a></p>
           <p class="actions"><button id="sign-out" type="button" class="secondary" data-i18n="action.sign_out">Sign out</button>
             <button id="sign-out-everywhere" type="button" class="secondary" data-i18n="action.sign_out_everywhere">Sign out on all devices</button>
           </p>

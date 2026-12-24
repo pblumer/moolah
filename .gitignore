@@ -14,6 +14,9 @@
 *.pem
 .env*
 
+# An invented household, see test/smoke/testdata/README.md
+!/test/smoke/testdata/m1/instance/data.db
+
 # Statements and exports; only reviewed synthetic fixtures belong in testdata/
 *.csv
 *.pdf

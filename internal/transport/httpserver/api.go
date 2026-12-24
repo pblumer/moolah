@@ -13,6 +13,7 @@ import (
 
 	"github.com/pblumer/moolah/internal/agent"
 	"github.com/pblumer/moolah/internal/app"
+	"github.com/pblumer/moolah/internal/backup"
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/export"
 	"github.com/pblumer/moolah/internal/forecast"
@@ -69,6 +70,7 @@ type caller struct {
 	goals     *goal.Service
 	agents    *agent.Service
 	together  *together.Service
+	backups   *backup.Service
 }
 
 func newAPI(config Config, d door, uploads chan struct{}) *api {
@@ -99,6 +101,9 @@ func newAPI(config Config, d door, uploads chan struct{}) *api {
 	a.private("POST /api/v1/people/{person}/blocking", a.decidePerson((*identity.Service).Block))
 	a.private("POST /api/v1/people/{person}/unblocking", a.decidePerson((*identity.Service).Unblock))
 	a.private("POST /api/v1/people/{person}/administration", a.decidePerson((*identity.Service).HandOver))
+	a.private("GET /api/v1/backups", a.getBackups)
+	a.private("PUT /api/v1/backups", a.onlyOnComputer(a.saveBackups))
+	a.private("POST /api/v1/backups", a.onlyOnComputer(a.startBackup))
 	a.private("GET /api/v1/together/{month}", a.getTogether)
 	a.private("PUT /api/v1/together", a.saveTogether)
 	a.private("GET /api/v1/spaces", a.listSpaces)
@@ -237,6 +242,16 @@ func (a *api) private(pattern string, h func(http.ResponseWriter, *http.Request,
 	a.signedIn(pattern, h)
 }
 
+// onlyOnComputer refuses what a signed-in person can do only at the local door.
+func (a *api) onlyOnComputer(h func(http.ResponseWriter, *http.Request, caller)) func(http.ResponseWriter, *http.Request, caller) {
+	if !a.door.remote() {
+		return h
+	}
+	return func(w http.ResponseWriter, _ *http.Request, _ caller) {
+		fail(w, http.StatusForbidden, "only_on_computer")
+	}
+}
+
 func (a *api) signedIn(pattern string, h func(http.ResponseWriter, *http.Request, caller)) {
 	a.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		c, err := a.caller(r)
@@ -295,7 +310,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 // services are those of the open instance, on behalf of a person.
 func (a *api) services(p identity.Person, token string) caller {
 	return caller{p, token, a.identity(), a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(),
-		a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents(), a.app.Together()}
+		a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents(), a.app.Together(), a.app.Backups()}
 }
 
 type personView struct {
@@ -672,6 +687,20 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnprocessableEntity, "import_choice_invalid")
 	case errors.Is(err, ledger.ErrUndecided):
 		fail(w, http.StatusConflict, "import_undecided")
+	case errors.Is(err, backup.ErrInvalid):
+		fail(w, http.StatusUnprocessableEntity, "backup_invalid")
+	case errors.Is(err, backup.ErrPath):
+		fail(w, http.StatusUnprocessableEntity, "backup_folder_path")
+	case errors.Is(err, backup.ErrInside):
+		fail(w, http.StatusUnprocessableEntity, "backup_folder_inside")
+	case errors.Is(err, backup.ErrMissing):
+		fail(w, http.StatusUnprocessableEntity, "backup_folder_missing")
+	case errors.Is(err, backup.ErrRefused):
+		fail(w, http.StatusUnprocessableEntity, "backup_folder_refused")
+	case errors.Is(err, backup.ErrRunning):
+		fail(w, http.StatusConflict, "backup_running")
+	case errors.Is(err, backup.ErrNoPlan):
+		fail(w, http.StatusConflict, "backup_no_folder")
 	case errors.Is(err, context.DeadlineExceeded):
 		fail(w, http.StatusServiceUnavailable, "too_slow")
 	case errors.As(err, &rate):

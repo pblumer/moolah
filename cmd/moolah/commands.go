@@ -274,7 +274,7 @@ func (a app) restore(ctx context.Context, args []string) (err error) {
 	if err := dir.Restore(ctx, f, secret); err != nil {
 		return err
 	}
-	a.printf("Restored to %s\n", o.dataDir)
+	a.printf("Restored to %s\nIt makes no regular backups until the administrator chooses a folder for them.\n", o.dataDir)
 	return nil
 }
 

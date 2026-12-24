@@ -21,8 +21,13 @@ import (
 	"github.com/pblumer/moolah/internal/vault"
 )
 
-// ErrWrongKey also covers files that are not an encrypted database at all.
-var ErrWrongKey = errors.New("the database cannot be read with this key")
+var (
+	// ErrWrongKey also covers files that are not an encrypted database at all.
+	ErrWrongKey = errors.New("the database cannot be read with this key")
+	// ErrDamaged means that the file has lost its structure.
+	ErrDamaged = errors.New("the database is damaged")
+	ErrFull    = errors.New("the disk is full")
+)
 
 // Store is an open database.
 type Store struct {
@@ -61,11 +66,19 @@ func Open(ctx context.Context, path string, key vault.DatabaseKey) (*Store, erro
 	return open(ctx, path, key, true)
 }
 
+// OpenToRead opens an existing database that no statement can change.
+func OpenToRead(ctx context.Context, path string, key vault.DatabaseKey) (*Store, error) {
+	return openWith(ctx, path, key, "PRAGMA query_only=ON;")
+}
+
 func open(ctx context.Context, path string, key vault.DatabaseKey, durable bool) (*Store, error) {
-	synchronous := "FULL"
-	if !durable {
-		synchronous = "OFF"
+	if durable {
+		return openWith(ctx, path, key, "PRAGMA synchronous=FULL;")
 	}
+	return openWith(ctx, path, key, "PRAGMA synchronous=OFF;")
+}
+
+func openWith(ctx context.Context, path string, key vault.DatabaseKey, pragma string) (*Store, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, err
 	}
@@ -80,9 +93,8 @@ func open(ctx context.Context, path string, key vault.DatabaseKey, durable bool)
 		return c.Exec(`PRAGMA busy_timeout=60000;
 			PRAGMA trusted_schema=OFF;
 			PRAGMA foreign_keys=ON;
-			PRAGMA synchronous=` + synchronous + `;
 			PRAGMA journal_mode=WAL;
-			PRAGMA temp_store=MEMORY;`)
+			PRAGMA temp_store=MEMORY;` + pragma)
 	})
 	if err != nil {
 		return nil, openError(err)
@@ -112,7 +124,7 @@ func (s *Store) Check(ctx context.Context) error {
 		return fmt.Errorf("check database: %w", err)
 	}
 	if result != "ok" {
-		return errors.New("the database is damaged")
+		return ErrDamaged
 	}
 	return nil
 }
@@ -126,6 +138,9 @@ func (s *Store) CopyTo(ctx context.Context, path string, key vault.DatabaseKey) 
 	hexKey := hex.EncodeToString(key[:])
 	target := fileURI(path, url.Values{"vfs": {"adiantum"}, "hexkey": {hexKey}})
 	if _, err := s.db.ExecContext(ctx, "VACUUM INTO ?", target); err != nil {
+		if errors.Is(err, sqlite3.FULL) {
+			return fmt.Errorf("copy database: %w", ErrFull)
+		}
 		// SQLite may quote the target, which contains the key.
 		return fmt.Errorf("copy database: %s", strings.ReplaceAll(err.Error(), hexKey, "[redacted]"))
 	}
