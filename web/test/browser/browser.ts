@@ -49,6 +49,9 @@ const keys = {
   ArrowRight: { code: 39, text: "" },
 };
 
+/** How requests fail that Chrome ends itself shortly after its start, see open. */
+const startFailures = ["ERR_FAILED", "ERR_SOCKET_NOT_CONNECTED", "ERR_CONNECTION_CLOSED"];
+
 export class Page {
   readonly problems: string[] = [];
   readonly #process: ChildProcess;
@@ -57,6 +60,7 @@ export class Page {
   readonly #waiting = new Map<number, (reply: Reply) => void>();
   #lastId = 0;
   #interrupted = false;
+  readonly #started = Date.now();
   readonly #failures: string[] = [];
 
   private constructor(process: ChildProcess, profile: string, socket: WebSocket) {
@@ -71,10 +75,12 @@ export class Page {
         const { entry } = reply.params as { entry: { text: string; level: string; source: string } };
         // Refused requests are part of the tests; everything else is a defect.
         if (entry.level === "error" && entry.source !== "network") this.problems.push(entry.text);
-        if (entry.text.includes("ERR_CERT_VERIFIER_CHANGED")) this.#interrupted = true;
         // Such as ERR_NETWORK_CHANGED, when this computer joins another network.
         const reason = /net::(ERR_\w+)/.exec(entry.text)?.[1];
-        if (reason) this.#failures.push(`${new Date().toISOString()} ${reason}`);
+        if (!reason) return;
+        this.#failures.push(`${new Date().toISOString()} ${reason}`);
+        const starting = Date.now() - this.#started < 2000 && startFailures.includes(reason);
+        if (starting || reason === "ERR_CERT_VERIFIER_CHANGED") this.#interrupted = true;
       }
     });
   }
@@ -128,7 +134,8 @@ export class Page {
   /**
    * Opens a page over HTTPS. Shortly after its start, Chrome replaces what
    * checks certificates and ends the requests that are running, so the page
-   * may have to load again. Only this one reason counts.
+   * may have to load again. Only this one reason counts. It has several names:
+   * in 1080 starts on computers of GitHub, 0.1 to 0.7 seconds after the start.
    */
   async open(url: string): Promise<void> {
     for (let i = 0; i < 3; i++) {
