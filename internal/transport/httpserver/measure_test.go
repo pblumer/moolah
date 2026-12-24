@@ -105,6 +105,12 @@ func TestMeasureAgents(t *testing.T) {
 		}
 	})
 
+	measure("activity of the space", limit, func() {
+		if status, body, _ := anna.do("GET", path+"/activity", ""); status != 200 || len(body["events"].([]any)) == 0 {
+			t.Fatal(status, body)
+		}
+	})
+
 	// Copying: page through everything until the daily limit stops it.
 	after, pages := "", 0
 	for {

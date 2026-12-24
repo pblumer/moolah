@@ -84,6 +84,8 @@ type Import struct {
 	RowCount         int // when read in a list
 	LineCount        int
 	OriginalSize     int // in bytes; 0 if the file is not kept
+	// OriginalUntil is the day on which a kept file is deleted, or empty.
+	OriginalUntil Date
 }
 
 // StatementInfo is what a file says about a period. Amounts are decimal

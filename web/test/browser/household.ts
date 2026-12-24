@@ -118,7 +118,7 @@ export async function furnish(owner: Client): Promise<Household> {
   const home = first.id;
   const post = <T = Id>(path: string, body: object = {}) =>
     owner.call<T>("POST", `spaces/${home}/${path}`, { operation: randomUUID(), ...body });
-  const details = { currency: "CHF", fiscal_year_start_month: 1, keep_originals: false };
+  const details = { currency: "CHF", fiscal_year_start_month: 1, keep_originals: false, keep_months: 0 };
   const shared = await owner.call<Space>("POST", "spaces", { kind: "shared", name: "Family", ...details });
   const empty = await owner.call<Space>("POST", "spaces", { kind: "private", name: "Empty", ...details });
 

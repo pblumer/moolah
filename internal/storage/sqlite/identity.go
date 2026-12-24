@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
+	"github.com/pblumer/moolah/internal/activity"
 	"github.com/pblumer/moolah/internal/identity"
 	"github.com/pblumer/moolah/internal/settings"
 	"github.com/pblumer/moolah/internal/space"
@@ -57,6 +59,9 @@ func insertEvent(ctx context.Context, tx *sql.Tx, e event) error {
 	}
 	if e.outcome == "" {
 		e.outcome = "success"
+	}
+	if !activity.Known(e.action, e.outcome) {
+		return fmt.Errorf("the pages have no text for %s with the outcome %s", e.action, e.outcome)
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO audit_event
 		(id, occurred_at, actor_kind, actor_id, action, outcome, space_id, subject_id)
@@ -133,7 +138,7 @@ func (s *Store) PersonByID(ctx context.Context, id string) (p identity.Person, e
 }
 
 func (s *Store) CreateSession(ctx context.Context, session identity.Session, passwordHash string, replaced identity.TokenHash, idleSince time.Time) error {
-	return s.change(ctx, session.PersonID, "session.created", "success", func(tx *sql.Tx) error {
+	return s.record(ctx, event{person: session.PersonID, action: "session.created", subject: session.ID}, func(tx *sql.Tx) error {
 		var current, blocked bool
 		if err := tx.QueryRowContext(ctx, `SELECT p.password_hash = ?, s.blocked_at IS NOT NULL
 			FROM person p LEFT JOIN person_state s ON s.person_id = p.id WHERE p.id = ?`, passwordHash, session.PersonID).Scan(&current, &blocked); err != nil {
@@ -202,7 +207,7 @@ func (s *Store) DeleteSessions(ctx context.Context, personID string) error {
 }
 
 func (s *Store) SetPassword(ctx context.Context, personID, hash string) error {
-	return s.change(ctx, "", "person.password_reset", "success", func(tx *sql.Tx) error {
+	return s.record(ctx, event{action: "person.password_reset", subject: personID}, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "UPDATE person SET password_hash = ? WHERE id = ?", hash, personID); err != nil {
 			return err
 		}
@@ -239,8 +244,8 @@ func saveDefaults(ctx context.Context, tx *sql.Tx, chosen settings.Defaults) err
 	return err
 }
 
-func (s *Store) AuditRefusedSignIn(ctx context.Context) error {
-	return s.change(ctx, "", "session.created", "denied", func(*sql.Tx) error { return nil })
+func (s *Store) AuditRefusedSignIn(ctx context.Context, personID string) error {
+	return s.record(ctx, event{action: "session.created", outcome: "denied", subject: personID}, func(*sql.Tx) error { return nil })
 }
 
 func notFound(err error) error {

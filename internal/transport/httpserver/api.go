@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/pblumer/moolah/internal/activity"
 	"github.com/pblumer/moolah/internal/agent"
 	"github.com/pblumer/moolah/internal/app"
 	"github.com/pblumer/moolah/internal/backup"
@@ -71,6 +72,7 @@ type caller struct {
 	agents    *agent.Service
 	together  *together.Service
 	backups   *backup.Service
+	activity  *activity.Service
 }
 
 func newAPI(config Config, d door, uploads chan struct{}) *api {
@@ -95,6 +97,7 @@ func newAPI(config Config, d door, uploads chan struct{}) *api {
 	a.private("PUT /api/v1/password", a.changePassword)
 	a.private("GET /api/v1/sessions", a.listSessions)
 	a.private("POST /api/v1/sessions/{session}/ending", a.endOneSession)
+	a.private("GET /api/v1/activity", a.ownActivity)
 	// These are for the administrator; the service checks it.
 	a.private("PUT /api/v1/defaults", a.saveDefaults)
 	a.private("GET /api/v1/people", a.listPeople)
@@ -110,6 +113,7 @@ func newAPI(config Config, d door, uploads chan struct{}) *api {
 	a.private("POST /api/v1/spaces", a.createSpace)
 	a.space("GET /api/v1/spaces/{space}", space.View, a.getSpace)
 	a.space("PUT /api/v1/spaces/{space}", space.Manage, a.updateSpace)
+	a.space("GET /api/v1/spaces/{space}/activity", space.Manage, a.spaceActivity)
 	a.space("GET /api/v1/spaces/{space}/members", space.View, a.listMembers)
 	a.space("PUT /api/v1/spaces/{space}/members/{member}", space.Manage, a.changeRole)
 	a.space("POST /api/v1/spaces/{space}/members/{member}/removal", space.Manage, a.removeMember)
@@ -310,7 +314,7 @@ func (a *api) caller(r *http.Request) (caller, error) {
 // services are those of the open instance, on behalf of a person.
 func (a *api) services(p identity.Person, token string) caller {
 	return caller{p, token, a.identity(), a.app.Spaces(), a.app.Ledger(), a.app.Budgets(), a.app.Recurring(), a.app.Exports(),
-		a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents(), a.app.Together(), a.app.Backups()}
+		a.app.Forecasts(), a.app.Transfers(), a.app.Unusual(), a.app.Goals(), a.app.Agents(), a.app.Together(), a.app.Backups(), a.app.Activity()}
 }
 
 type personView struct {
@@ -750,6 +754,8 @@ func (a *api) fail(w http.ResponseWriter, err error) {
 		fail(w, http.StatusNotFound, "space_not_found")
 	case errors.Is(err, space.ErrForbidden):
 		fail(w, http.StatusForbidden, "role_insufficient")
+	case errors.Is(err, activity.ErrCursor):
+		fail(w, http.StatusNotFound, "activity_not_found")
 	case errors.Is(err, together.ErrInvalid):
 		fail(w, http.StatusUnprocessableEntity, "together_invalid")
 	case errors.Is(err, space.ErrInvitation):

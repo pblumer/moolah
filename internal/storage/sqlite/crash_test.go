@@ -54,7 +54,7 @@ func TestCrashChild(t *testing.T) {
 		importUntilKilled(t, openBook(t, s, "anna", spaceID))
 	}
 	for {
-		if err := s.AuditSystem(context.Background(), "crash"); err != nil {
+		if err := s.AuditSystem(context.Background(), "instance.created"); err != nil {
 			t.Fatal(err)
 		}
 		fmt.Println("done") // only after the commit
@@ -153,7 +153,7 @@ func TestKillDuringMigration(t *testing.T) {
 	t.Parallel()
 	seed, seedPath, key := newStore(t)
 	for range 120 {
-		if err := seed.AuditSystem(t.Context(), "seed"); err != nil {
+		if err := seed.AuditSystem(t.Context(), "instance.created"); err != nil {
 			t.Fatal(err)
 		}
 	}

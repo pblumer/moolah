@@ -104,7 +104,8 @@ type Store interface {
 	Settings(ctx context.Context, personID string) (settings.Settings, error)
 	SaveSettings(ctx context.Context, personID string, chosen settings.Personal) error
 	SaveAppearance(ctx context.Context, personID string, chosen settings.Appearance) error
-	AuditRefusedSignIn(ctx context.Context) error
+	// AuditRefusedSignIn is about the person whose name was used, or "".
+	AuditRefusedSignIn(ctx context.Context, personID string) error
 
 	Sessions(ctx context.Context, personID string, now, idleSince time.Time) ([]Session, error)
 	// EndSession returns ErrUnknownSession for a session of somebody else.
@@ -326,7 +327,7 @@ func (s *Service) SignIn(ctx context.Context, loginName, password, previous, dev
 		return "", Person{}, err
 	}
 	if !known || !match {
-		return "", Person{}, errors.Join(ErrCredentials, s.store.AuditRefusedSignIn(context.WithoutCancel(ctx)))
+		return "", Person{}, errors.Join(ErrCredentials, s.store.AuditRefusedSignIn(context.WithoutCancel(ctx), p.ID))
 	}
 	token, session := s.newSession(p.ID, device)
 	if err := s.store.CreateSession(ctx, session, p.PasswordHash, hashToken(previous), s.now().Add(-SessionIdle)); err != nil {

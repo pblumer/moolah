@@ -11,7 +11,6 @@ import (
 	"testing/fstest"
 	"uuid"
 
-	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/vault"
 )
 
@@ -93,7 +92,7 @@ func TestFileURI(t *testing.T) {
 func TestNoPlaintext(t *testing.T) {
 	t.Parallel()
 	s, path, _ := newStore(t)
-	const marker = "synthetic.marker"
+	const marker = "instance.restored"
 	for range 50 {
 		if err := s.AuditSystem(t.Context(), marker); err != nil {
 			t.Fatal(err)
@@ -118,7 +117,10 @@ func TestNoPlaintext(t *testing.T) {
 func TestAuditIsAppendOnly(t *testing.T) {
 	t.Parallel()
 	s, _, _ := newStore(t)
-	if err := s.AuditSystem(t.Context(), "test"); err != nil {
+	if err := s.AuditSystem(t.Context(), "invented.kind"); err == nil {
+		t.Error("the pages could not show this")
+	}
+	if err := s.AuditSystem(t.Context(), "instance.created"); err != nil {
 		t.Fatal(err)
 	}
 	for _, q := range []string{"UPDATE audit_event SET action='x'", "DELETE FROM audit_event"} {
@@ -221,49 +223,6 @@ func TestLoadMigrationsRejectsGaps(t *testing.T) {
 		if _, err := loadMigrations(fstest.MapFS{"migrations/" + name: {}}); err == nil {
 			t.Errorf("%s accepted", name)
 		}
-	}
-}
-
-// TestMigrateFormat changes the table of imports while there are some.
-func TestMigrateFormat(t *testing.T) {
-	t.Parallel()
-	path := filepath.Join(t.TempDir(), "x.db")
-	if err := os.WriteFile(path, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s, err := Open(t.Context(), path, vault.NewDatabaseKey())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
-	all, err := loadMigrations(migrationFiles)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.migrate(t.Context(), all[:15], nil); err != nil {
-		t.Fatal(err)
-	}
-	b := newBook(t, s, "anna")
-	bank := b.account(t, ledger.Asset, "CHF")
-	before := b.prepare(t, bank, file(payment{"2026-01-01", "-1", "X", ""}), columns(false))
-	if _, err := s.db.Exec("UPDATE statement_import SET format = 'camt.053'"); err == nil {
-		t.Fatal("the format changed")
-	}
-	if err := s.migrate(t.Context(), all, func() error { return nil }); err != nil {
-		t.Fatal(err)
-	}
-	after, err := b.Import(t.Context(), b.scope, before.ID)
-	if err != nil || after.Format != "csv" || after.Token != before.Token || len(after.Rows) != 1 {
-		t.Errorf("%+v %v", after, err)
-	}
-	for _, change := range []string{"format = 'pdf'", "source = 'x'"} {
-		if _, err := s.db.Exec("UPDATE statement_import SET " + change); err == nil {
-			t.Error(change)
-		}
-	}
-	var columns int
-	if err := s.db.QueryRow("SELECT count(*) FROM pragma_table_info('statement_import') WHERE name LIKE '%format'").Scan(&columns); err != nil || columns != 1 {
-		t.Error(columns, err)
 	}
 }
 

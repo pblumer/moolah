@@ -29,6 +29,7 @@ import {
   moment,
   money,
   phrase,
+  setMessage,
   setText,
   spaceId,
   text,
@@ -458,6 +459,11 @@ function describeImport({ space, review, names }: Opened): void {
   visible("#undo-import", review.state === "booked" && mine);
   visible("#kept-file", review.original_size > 0);
   find<HTMLElement>("#kept-file-about").replaceChildren(phrase("span", "original.kept", kilobytes(review)));
+  setMessage(
+    "#kept-file-until",
+    review.original_until ? "original.until" : "",
+    review.original_until ? { date: day(review.original_until) } : {},
+  );
   find<HTMLAnchorElement>("#get-original").href = api.originalAddress(space, review);
   for (const selector of ["#get-original", "#delete-original"]) visible(selector, mine);
   for (const selector of ["#confirm-discard", "#confirm-undo", "#confirm-original"]) visible(selector, false);

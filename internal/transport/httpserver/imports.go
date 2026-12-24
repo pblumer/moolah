@@ -46,6 +46,7 @@ type importView struct {
 	RowCount      int                    `json:"row_count"`
 	LineCount     int                    `json:"line_count"`    // rows with a transaction
 	OriginalSize  int                    `json:"original_size"` // in bytes; 0 if the file is not kept
+	OriginalUntil ledger.Date            `json:"original_until,omitempty"`
 }
 
 type importReviewView struct {
@@ -129,7 +130,7 @@ type reconciledView struct {
 
 func viewImport(im ledger.Import) importView {
 	v := importView{im.ID, im.AccountID, im.Format, im.Mapping, im.Part, im.AccountEnding, im.Statements, im.State, im.CreatedBy, im.CreatedAt,
-		im.BookedBy, nil, im.UndoneBy, nil, im.RowCount, im.LineCount, im.OriginalSize}
+		im.BookedBy, nil, im.UndoneBy, nil, im.RowCount, im.LineCount, im.OriginalSize, im.OriginalUntil}
 	if !im.BookedAt.IsZero() {
 		v.BookedAt = &im.BookedAt
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/pblumer/moolah/internal/activity"
 	"github.com/pblumer/moolah/internal/agent"
 	"github.com/pblumer/moolah/internal/ledger"
 	"github.com/pblumer/moolah/internal/space"
@@ -105,6 +106,11 @@ func TestReadTools(t *testing.T) {
 	var names []string
 	for _, tool := range tools.Tools {
 		names = append(names, tool.Name)
+		for _, outcome := range []string{"success", "denied", "failure"} {
+			if !activity.Known("agent.call."+tool.Name, outcome) {
+				t.Errorf("a call of %s cannot be recorded", tool.Name)
+			}
+		}
 		books := strings.HasSuffix(tool.Name, "_transaction") || strings.HasPrefix(tool.Name, "propose_")
 		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint == books || tool.InputSchema == nil || tool.OutputSchema == nil {
 			t.Errorf("%s: no schema or read-only wrong", tool.Name)

@@ -58,6 +58,11 @@ export function say(key: string, values: Record<string, string> = {}): string {
   return translate(messages, key, { ...parameters, ...values });
 }
 
+/** What the program is called; also the name for what it does by itself. */
+export function programName(): string {
+  return parameters["name"] ?? "";
+}
+
 /**
  * Names the tab after the kind of page. Browsers write titles into their
  * history, so the names of accounts, goals or spaces must not get there.
@@ -68,7 +73,7 @@ function nameTab(): void {
   );
   const label = heading?.closest("[data-tab]")?.getAttribute("data-tab") ?? heading?.dataset["i18n"];
   const part = label ?? heading?.querySelector<HTMLElement>("[data-i18n]")?.dataset["i18n"];
-  const name = parameters["name"] ?? "";
+  const name = programName();
   document.title = part ? `${say(part)} – ${name}` : name;
 }
 

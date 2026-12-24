@@ -29,6 +29,7 @@ let defaults: Omit<SpaceDetails, "name"> = {
   currency: "",
   fiscal_year_start_month: 1,
   keep_originals: false,
+  keep_months: 0,
 };
 
 export function describeSpaces(locale: string, currencies: readonly string[]): void {
@@ -88,6 +89,7 @@ function readForm(form: HTMLFormElement): SpaceDetails {
     currency: value(form, "currency"),
     fiscal_year_start_month: Number(value(form, "fiscal_year_start_month")),
     keep_originals: (form.elements.namedItem("keep_originals") as HTMLInputElement).checked,
+    keep_months: Number(value(form, "keep_months")),
     model_address: value(form, "model_address").trim(),
     model_name: value(form, "model_name").trim(),
   };
@@ -115,13 +117,23 @@ function fillPages(): void {
     currency,
     fiscal_year_start_month,
     keep_originals,
+    keep_months,
     model_address = "",
     model_name = "",
   } = space;
-  fillForm(editForm, { name, currency, fiscal_year_start_month, keep_originals, model_address, model_name });
+  fillForm(editForm, {
+    name,
+    currency,
+    fiscal_year_start_month,
+    keep_originals,
+    keep_months,
+    model_address,
+    model_name,
+  });
   find<HTMLElement>("#to-members").hidden = space.kind !== "shared";
   find<HTMLElement>("#to-export").hidden = !mayPost(space);
   find<HTMLElement>("#stored-files").hidden = space.role !== "owner";
+  find<HTMLElement>("#to-activity").hidden = space.role !== "owner";
   askDeletion(false);
   for (const field of editForm.elements) {
     (field as HTMLInputElement | HTMLSelectElement | HTMLButtonElement).disabled = space.role !== "owner";
@@ -154,6 +166,7 @@ export function setDefaults(settings: Defaults): void {
     currency: settings.currency || suggested.currency,
     fiscal_year_start_month: settings.fiscal_year_start_month || suggested.fiscal_year_start_month,
     keep_originals: false,
+    keep_months: 0,
   };
   fillForm(newForm, { name: "", ...defaults });
 }

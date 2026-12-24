@@ -1,6 +1,7 @@
 // The own password and sessions, and what the administrator of the instance
 // sees and changes (ADR-0017). The server checks who is the administrator.
 
+import { showOwnActivity } from "./activity.ts";
 import { ApiError, api, type Member, type Session } from "./api.ts";
 import { watchBackups } from "./backups.ts";
 import { describeChoices, readDefaultChoices, setDefaultChoices, suggest } from "./choices.ts";
@@ -61,7 +62,7 @@ async function loadSessions(): Promise<void> {
 onPage("security", async () => {
   passwordForm.reset();
   sessionList.replaceChildren();
-  await loadSessions();
+  await Promise.all([loadSessions(), showOwnActivity()]);
 });
 
 onSubmit(passwordForm, async () => {
@@ -69,7 +70,7 @@ onSubmit(passwordForm, async () => {
   if (next !== value(passwordForm, "repeat")) throw new ApiError("passwords_differ");
   await api.changePassword(value(passwordForm, "current"), next);
   passwordForm.reset();
-  await loadSessions();
+  await Promise.all([loadSessions(), showOwnActivity()]);
   showSaved("security.password_changed");
 });
 

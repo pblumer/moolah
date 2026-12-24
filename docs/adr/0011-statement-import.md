@@ -1,7 +1,7 @@
 # ADR-0011 — Importing statements without counting twice
 
 Date: 2026-12-19
-Status: Accepted by the product owner on 2026-12-19. Drafts, duplicates, booking and undo are implemented since M2.3, transfers, suggested opening balances and comparing balances since M2.5, rules and suggestions since M2.6; keeping original files since M2.9.
+Status: Accepted by the product owner on 2026-12-19. Drafts, duplicates, booking and undo are implemented since M2.3, transfers, suggested opening balances and comparing balances since M2.5, rules and suggestions since M2.6; keeping original files since M2.9, for a chosen time since M6.8.
 
 ## Context
 

@@ -67,6 +67,9 @@ function describeGrants(agent: Agent, spaces: Space[]): HTMLElement {
 
 onPage("agents", async () => {
   list.replaceChildren();
+  // An earlier key goes at once, also when nothing can be loaded.
+  keyArea.hidden = true;
+  setText("#agent-key-value", "");
   const [{ agents, address }, spaces] = await Promise.all([api.agents(), api.spaces()]);
   keyArea.hidden = newKey === "";
   setText("#agent-key-value", newKey);

@@ -148,9 +148,10 @@ async function visit(page: Page, name: string, width: number, empty: boolean): P
   if (!/^.+ – Moolah$/.test(title) || names.test(title)) problems.push(`title: ${title}`);
   if (!(await page.evaluate(`document.activeElement === ${shown(name)}.querySelector("h1")`)))
     problems.push("the title has no focus");
-  // Where nothing is recorded, something leads on. Nothing unusual is just good.
+  // Where nothing is recorded, something leads on. Nothing unusual is just good,
+  // and the activity always has who created the space.
   const leads = `[...${shown(name)}.querySelectorAll(".content :is(a, button), .hero .button")].some((e) => e.checkVisibility())`;
-  if (empty && name !== "unusual" && !(await page.evaluate(leads)))
+  if (empty && name !== "unusual" && name !== "activity" && !(await page.evaluate(leads)))
     problems.push("does not say what to do next");
   await page.evaluate(
     `(() => { for (const one of ${shown(name)}.querySelectorAll("details")) one.open = true; })()`,

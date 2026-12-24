@@ -573,6 +573,40 @@
         }
       }
     },
+    "/api/v1/activity": {
+      "get": {
+        "summary": "What happened with the own account, newest first",
+        "description": "Sign-ins, also refused ones with the own name, and what the person and their agents did outside of spaces. At most 50 events a page.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The value of next from the previous page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/defaults": {
       "put": {
         "summary": "Change the defaults for new spaces, as administrator",
@@ -874,6 +908,16 @@
                   "keep_originals": {
                     "type": "boolean",
                     "description": "Whether the files of new imports are stored. Without it, they are not."
+                  },
+                  "keep_months": {
+                    "type": "integer",
+                    "enum": [
+                      0,
+                      3,
+                      12,
+                      24
+                    ],
+                    "description": "After how many months after booking the kept files of the space are deleted, also those that are kept already; 0 until somebody deletes them. Without it, 0."
                   }
                 }
               }
@@ -960,6 +1004,16 @@
                   "keep_originals": {
                     "type": "boolean",
                     "description": "Whether the files of new imports are stored. Without it, they are not."
+                  },
+                  "keep_months": {
+                    "type": "integer",
+                    "enum": [
+                      0,
+                      3,
+                      12,
+                      24
+                    ],
+                    "description": "After how many months after booking the kept files of the space are deleted, also those that are kept already; 0 until somebody deletes them. Without it, 0."
                   },
                   "model_address": {
                     "type": "string",
@@ -3052,7 +3106,7 @@
       ],
       "get": {
         "summary": "Download the kept file of an import",
-        "description": "Only for those who may book, because the file can contain more than the rows. Without a kept file, the error is original_not_kept.",
+        "description": "Only for those who may book, because the file can contain more than the rows. Without a kept file, the error is original_not_kept. Every download is recorded in the audit trail.",
         "responses": {
           "200": {
             "description": "The file as it was uploaded",
@@ -6411,6 +6465,48 @@
         }
       }
     },
+    "/api/v1/spaces/{space}/activity": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Space"
+        }
+      ],
+      "get": {
+        "summary": "Who did what in the space, newest first",
+        "description": "Needs the role owner. People and agents, at most 50 events a page. What another event says already is left out: the opposite entry of a correction, and the call of a tool that booked or proposed something. Nothing from other spaces.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The value of next from the previous page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/spaces/{space}/members": {
       "parameters": [
         {
@@ -7081,6 +7177,7 @@
           "version",
           "role",
           "keep_originals",
+          "keep_months",
           "model_address",
           "model_name"
         ],
@@ -7111,6 +7208,16 @@
           "keep_originals": {
             "type": "boolean",
             "description": "Whether the files of new imports are stored. Without it, they are not."
+          },
+          "keep_months": {
+            "type": "integer",
+            "enum": [
+              0,
+              3,
+              12,
+              24
+            ],
+            "description": "After how many months after booking the kept files of the space are deleted, also those that are kept already; 0 until somebody deletes them. Without it, 0."
           },
           "model_address": {
             "type": "string",
@@ -8162,6 +8269,9 @@
           "original_size": {
             "type": "integer",
             "description": "Size of the kept file in bytes; 0 if it is not kept."
+          },
+          "original_until": {
+            "$ref": "#/components/schemas/Date"
           }
         }
       },
@@ -11522,6 +11632,81 @@
                 }
               }
             }
+          }
+        }
+      },
+      "ActivityEvent": {
+        "type": "object",
+        "description": "An entry of the audit trail. It names what it was about as it is called now, and nothing that is gone.",
+        "required": [
+          "id",
+          "at",
+          "action",
+          "outcome"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "action": {
+            "type": "string",
+            "description": "The kind, such as entry.posted or agent.call.get_month. More can be added; internal/activity/kinds.go has all."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "success",
+              "denied",
+              "failure"
+            ]
+          },
+          "person": {
+            "type": "string",
+            "description": "Login name, also of the person of an agent. Missing if the program did it itself or nobody signed in."
+          },
+          "agent": {
+            "type": "string",
+            "description": "Name of the agent that did it."
+          },
+          "name": {
+            "type": "string",
+            "description": "That of the account, category, goal, scenario, person, agent or browser."
+          },
+          "month": {
+            "type": "string",
+            "description": "First month of a budget."
+          },
+          "transaction_id": {
+            "type": "string"
+          },
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "import_id": {
+            "type": "string",
+            "description": "Only if the import still exists."
+          }
+        }
+      },
+      "ActivityPage": {
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEvent"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "Missing on the last page."
           }
         }
       }

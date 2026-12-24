@@ -392,6 +392,7 @@
 <ul id="changed-since" class="list" hidden></ul>
 <section id="kept-file" class="fields" hidden>
 <p id="kept-file-about"></p>
+<p id="kept-file-until" class="hint"></p>
 <div class="actions">
 <a id="get-original" href="#/imports" download data-i18n="original.download">Download the file</a>
 <button id="delete-original" type="button" class="secondary" data-i18n="original.delete">Delete the file</button>
@@ -1329,6 +1330,7 @@
 </div>
 </section>
           <p id="to-members"><a href="#/members" data-i18n="member.title">Members</a></p>
+          <p id="to-activity"><a href="#/activity" data-i18n="activity.title">Activity</a></p>
           <p id="to-export"><a href="#/export" data-i18n="export.link">Export as a file</a></p>
           <p><a href="#/new-space" data-i18n="space.new">Create a space</a></p>
 </div>
@@ -1430,6 +1432,17 @@
 </div>
 </section>
 
+        <section data-page="activity" data-section="space" hidden>
+<div class="hero">
+<a class="back" href="#/space"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg><span data-i18n="nav.space">Space</span></a>
+<h1 tabindex="-1" data-i18n="activity.title">Activity</h1>
+</div>
+<div class="content sheet">
+<p class="hint" data-i18n="activity.hint">Who did what in this space, people and agents. Only its owners see this. Nobody can change or delete it.</p>
+<ul id="activity" class="list rows"></ul>
+<button id="more-activity" type="button" class="secondary" data-i18n="action.more" hidden>Show older ones</button>
+</div>
+</section>
         <section data-page="more" hidden>
 <div class="hero"><h1 tabindex="-1" data-i18n="nav.more">More</h1></div>
 <div class="content"><ul class="list menu">
@@ -1462,6 +1475,10 @@
 </form>
 <h2 data-i18n="security.sessions">Where you are signed in</h2>
 <ul id="sessions" class="list rows"></ul>
+<h2 data-i18n="security.activity">What happened with your account</h2>
+<p class="hint" data-i18n="security.activity_hint">Sign-ins and what you changed outside of spaces. Only you see this. If something looks unfamiliar, change your password.</p>
+<ul id="own-activity" class="list rows"></ul>
+<button id="more-own-activity" type="button" class="secondary" data-i18n="action.more" hidden>Show older ones</button>
 </div>
 </section>
 
@@ -1638,6 +1655,16 @@
         <input name="keep_originals" type="checkbox" />
         <span data-i18n="field.keep_originals">Keep the files of imported statements. They can contain more than the rows, such as full account numbers and addresses.</span>
       </label>
+      <label>
+        <span data-i18n="field.keep_months">Delete kept files</span>
+        <select name="keep_months" required>
+          <option value="0" data-i18n="original.months_0">Only when somebody deletes them</option>
+          <option value="3" data-i18n="original.months_3">3 months after booking</option>
+          <option value="12" data-i18n="original.months_12">12 months after booking</option>
+          <option value="24" data-i18n="original.months_24">24 months after booking</option>
+        </select>
+      </label>
+      <p class="hint" data-i18n="original.months_hint">This is for all files of this space, also those kept already. If their time is over, they disappear soon after saving. Earlier backups still contain them.</p>
     </template>
   </body>
 </html>

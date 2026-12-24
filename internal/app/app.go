@@ -5,10 +5,12 @@ package app
 import (
 	"context"
 	"errors"
+	"log"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/pblumer/moolah/internal/activity"
 	"github.com/pblumer/moolah/internal/agent"
 	"github.com/pblumer/moolah/internal/backup"
 	"github.com/pblumer/moolah/internal/budget"
@@ -65,7 +67,8 @@ type opened struct {
 	agents    *agent.Service
 	together  *together.Service
 	backups   *backup.Service
-	// stop ends the regular backups and waits for that.
+	activity  *activity.Service
+	// stop ends what runs regularly and waits for that.
 	stop func()
 }
 
@@ -112,6 +115,14 @@ func (a *App) Agents() *agent.Service {
 func (a *App) Backups() *backup.Service {
 	if o := a.open.Load(); o != nil {
 		return o.backups
+	}
+	return nil
+}
+
+// Activity returns nil until the instance is open.
+func (a *App) Activity() *activity.Service {
+	if o := a.open.Load(); o != nil {
+		return o.activity
 	}
 	return nil
 }
@@ -336,11 +347,31 @@ func (a *App) publish(i *instance.Instance) *identity.Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	var running sync.WaitGroup
 	running.Go(func() { backups.Run(ctx) })
+	running.Go(func() { deleteExpired(ctx, accounts) })
 	stop := func() { cancel(); running.Wait() }
 	a.open.Store(&opened{i, s, s.Remote(), spaces, accounts, budgets, payments, export.NewService(i.Store(), accounts, budgets),
 		forecasts, transfers, unusual.NewService(i.Store(), payments), goal.NewService(i.Store(), accounts, forecasts, payments, spaces),
-		agents, together.NewService(i.Store(), spaces, accounts), backups, stop})
+		agents, together.NewService(i.Store(), spaces, accounts), backups, activity.NewService(i.Store()), stop})
 	return s
+}
+
+// expiredEvery is how often the program looks for statement files whose time
+// is over, first when the instance opens.
+const expiredEvery = 15 * time.Minute
+
+func deleteExpired(ctx context.Context, accounts *ledger.Service) {
+	tick := time.NewTicker(expiredEvery)
+	defer tick.Stop()
+	for {
+		if err := accounts.DeleteExpired(ctx); err != nil && ctx.Err() == nil {
+			log.Print("statement files whose time is over were not deleted: ", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 // writeBackup translates what the administrator should know about a failure.
