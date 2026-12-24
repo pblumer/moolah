@@ -787,6 +787,8 @@ func TestImportTriggers(t *testing.T) {
 		{"transaction of another account", "of its account", set("statement_row", draft.ID, "transaction_id = '"+elsewhere.ID+"'")},
 		{"second line", "UNIQUE", set("statement_row", draft.ID, "transaction_id = '"+booked.Rows[0].TransactionID+"'")},
 		{"file of an import", "cannot change", set("statement_import", booked.ID, "part = 2")},
+		{"format of an import", "cannot change", set("statement_import", draft.ID, "format = 'pdf'")},
+		{"source of an import", "cannot change", set("statement_import", draft.ID, "source = 'x'")},
 		{"draft again", "booked once", set("statement_import", booked.ID, "state = 'draft', booked_by = NULL, booked_at = NULL")},
 		{"undone with lines", "released first", set("statement_import", booked.ID, "state = 'undone', undone_by = 'anna', undone_at = 'x'")},
 		{"undone draft", "booked once", set("statement_import", draft.ID, "state = 'undone', booked_by = 'anna', booked_at = 'x', undone_by = 'anna', undone_at = 'x'")},

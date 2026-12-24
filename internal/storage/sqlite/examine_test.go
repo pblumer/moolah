@@ -238,10 +238,10 @@ func TestOpenToRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = r.Close() }()
-	if err := r.AuditSystem(t.Context(), "x"); err == nil {
+	if err := r.AuditSystem(t.Context(), "instance.created"); err == nil {
 		t.Error("a store to read was changed")
 	}
-	if err := s.AuditSystem(t.Context(), "x"); err != nil {
+	if err := s.AuditSystem(t.Context(), "instance.created"); err != nil {
 		t.Fatal(err)
 	}
 }

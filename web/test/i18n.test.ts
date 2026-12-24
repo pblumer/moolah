@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { locales, type Messages, negotiate, translate } from "../src/i18n.ts";
+import { kindKey, sameAs } from "../src/kinds.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const catalog = (locale: string) => JSON.parse(read(`../locales/${locale}.json`)) as Messages;
@@ -100,4 +101,45 @@ test("every id of the page is unique", () => {
     ids.filter((id, index) => ids.indexOf(id) !== index),
     [],
   );
+});
+
+test("every kind in the audit trail has a text", () => {
+  const source = read("../../internal/activity/kinds.go");
+  const kinds = [...source.matchAll(/^\t"([a-z._]+)": +\{([^}]+)\}/gm)].flatMap(
+    ([, action = "", outcomes = ""]) =>
+      [...outcomes.matchAll(/"(\w+)"/g)].map(([, outcome = ""]) => kindKey(action, outcome)),
+  );
+  const tools = [...source.matchAll(/^\t"(\w+)",$/gm)].flatMap(([, tool]) =>
+    ["success", "denied", "failure"].map((outcome) => kindKey(`agent.call.${tool}`, outcome)),
+  );
+  assert.ok(kinds.length > 90 && tools.length === 3 * 18, `${kinds.length} ${tools.length}`);
+  const needed = new Set([...kinds, ...tools]);
+  for (const locale of locales) {
+    const texts = Object.keys(catalog(locale)).filter((key) => key.startsWith("done."));
+    assert.deepEqual(texts.sort(), [...needed].sort(), locale);
+  }
+});
+
+test("only events that read the same are put together", () => {
+  const read = {
+    id: "1",
+    at: "",
+    action: "agent.call.get_month",
+    outcome: "success",
+    person: "anna",
+    agent: "x",
+  } as const;
+  assert.ok(sameAs(read, { ...read, id: "2" }));
+  const refused = { ...read, action: "session.created", outcome: "denied" } as const;
+  assert.ok(sameAs(refused, { ...refused, id: "2" }));
+  const signedIn = { ...refused, outcome: "success" } as const;
+  assert.ok(!sameAs(signedIn, { ...signedIn, id: "2" }));
+  for (const other of [
+    { agent: "y" },
+    { person: "bea" },
+    { outcome: "denied" as const },
+    { action: "x" },
+    { name: "Bank" },
+  ])
+    assert.ok(!sameAs(read, { ...read, ...other }), JSON.stringify(other));
 });

@@ -37,7 +37,7 @@ func (s *Store) FillForMeasure(ctx context.Context, scope space.Scope, entries i
 		return ids, nil
 	}
 	n := 0
-	err := s.change(ctx, "", "measure", "success", func(tx *sql.Tx) error {
+	err := s.change(ctx, "", "instance.created", "success", func(tx *sql.Tx) error {
 		// Building these indexes once at the end is faster.
 		indexes := map[string]string{"posting_account": "", "posting_amount": ""}
 		for name := range indexes {
@@ -111,7 +111,12 @@ func (s *Store) FillForMeasure(ctx context.Context, scope space.Scope, entries i
 				return err
 			}
 		}
-		return nil
+		// The audit trail that comes with them.
+		_, err = tx.ExecContext(ctx, `INSERT INTO audit_event (id, occurred_at, actor_kind, actor_id, action, outcome, space_id, subject_id)
+			SELECT 'measured-' || id, created_at, 'person', created_by, CASE WHEN reverses_id IS NOT NULL THEN 'entry.reversed'
+				WHEN id <> transaction_id THEN 'entry.corrected' ELSE 'entry.posted' END, 'success', space_id, id
+			FROM entry WHERE space_id = ?`, scope.SpaceID())
+		return err
 	})
 	return n, err
 }

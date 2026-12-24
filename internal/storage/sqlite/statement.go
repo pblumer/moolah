@@ -82,16 +82,19 @@ const selectImport = `SELECT i.id, i.account_id, i.format, i.source, i.mapping, 
 	coalesce(u.login_name, ''), coalesce(i.undone_at, ''),
 	(SELECT count(*) FROM statement_row WHERE import_id = i.id),
 	(SELECT count(*) FROM statement_row r WHERE r.import_id = i.id AND ` + activeLine + `),
-	coalesce((SELECT size FROM original WHERE space_id = i.space_id AND fingerprint = i.fingerprint), 0)
-	FROM statement_import i JOIN person c ON c.id = i.created_by LEFT JOIN person b ON b.id = i.booked_by
+	coalesce(o.size, 0), CASE WHEN o.size IS NULL THEN 0 ELSE s.keep_months END,
+	CASE WHEN o.size IS NULL OR s.keep_months = 0 THEN '' ELSE coalesce(` + lastBooking + `, '') END
+	FROM statement_import i JOIN space s ON s.id = i.space_id
+	LEFT JOIN original o ON o.space_id = i.space_id AND o.fingerprint = i.fingerprint JOIN person c ON c.id = i.created_by LEFT JOIN person b ON b.id = i.booked_by
 	LEFT JOIN person u ON u.id = i.undone_by WHERE i.space_id = ?`
 
 func scanImport(scan func(...any) error) (im ledger.Import, err error) {
-	var mapping, statements, created, booked, undone string
+	var mapping, statements, created, booked, undone, lastBooked string
 	var fingerprint []byte
+	var months int
 	if err := scan(&im.ID, &im.AccountID, &im.Format, &im.Source, &mapping, &fingerprint, &im.Part, &im.UniqueReferences, &im.AccountEnding,
 		&statements, &im.State, &im.Version, &im.CreatedBy, &created, &im.BookedBy, &booked, &im.UndoneBy, &undone,
-		&im.RowCount, &im.LineCount, &im.OriginalSize); err != nil {
+		&im.RowCount, &im.LineCount, &im.OriginalSize, &months, &lastBooked); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			err = ledger.ErrImport
 		}
@@ -117,7 +120,8 @@ func scanImport(scan func(...any) error) (im ledger.Import, err error) {
 			return im, err
 		}
 	}
-	return im, nil
+	im.OriginalUntil, _, err = keptUntil(lastBooked, months)
+	return im, err
 }
 
 func (s *Store) Imports(ctx context.Context, scope space.Scope) ([]ledger.Import, error) {

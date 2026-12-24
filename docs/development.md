@@ -40,6 +40,7 @@ Without options the server accepts loopback connections only. For other devices 
 - `internal/settings`: supported languages, time zones and currencies.
 - `internal/importer`: turns CAMT.053 and CSV files into rows with exact amounts.
 - `internal/charset`: text encodings of files.
+- `internal/activity`: who did what, read from the audit trail, and the list of all its kinds.
 - `internal/structure`: masked description of statement files.
 - `internal/identity`: people, passwords, sessions, limits on guessing, and the administrator of the instance (ADR-0017).
 - `internal/agent`: agents of a person, their tokens and grants per space, and the scope of each call (ADR-0015).
@@ -221,7 +222,15 @@ The token of a review covers states and decisions of all rows. Every change of a
 
 The pages are in `web/src/imports.ts`. A CSV file first gets an answer with its first rows (`POST /imports/columns`, nothing is stored), then the person confirms what the columns mean. `web/src/mapping.ts` suggests this by the titles, or takes it from the last import of the account that still exists; there is no separate store. Titles are preferred to numbers, so that moved columns are found. The file stays in the memory of the page. Changing the columns makes a new draft and discards the old one with its decisions; after reloading the page, the file has to be chosen again.
 
-If `keep_originals` is set for the space, `CreateImport` also stores the file in the table `original`, once per space and fingerprint. Triggers check the setting and delete the file with its last import. The download has a fixed name and type, so that a browser never shows the content of a file as a page of the program.
+If `keep_originals` is set for the space, `CreateImport` also stores the file in the table `original`, once per space and fingerprint. Triggers check the setting and delete the file with its last import. The download has a fixed name and type, so that a browser never shows the content of a file as a page of the program. It is recorded in the audit trail before the file is given out.
+
+`keep_months` of the space says for how long after booking files stay, for all files of the space. `KeptUntil` in `internal/ledger/original.go` counts the months from the day of the last booking in the time zone of the person who booked; there is no day as long as a draft of the same file exists. `internal/app` calls `DeleteExpired` when the instance opens and every 15 minutes.
+
+## Audit trail and activity
+
+Every change writes its entry in the same transaction, with `event` in `internal/storage/sqlite/identity.go`. A new kind needs a line in `internal/activity/kinds.go`, or writing it fails, and a text `done.<action>` in both languages, or the i18n test fails. Entries contain IDs only, never amounts or texts.
+
+`internal/activity` reads the trail for the owners of a space and for each person. `internal/storage/sqlite/activity.go` looks up names as they are today, and leaves out what another entry says already. `web/src/activity.ts` puts the kinds into words.
 
 Decisions are stored one after the other while the person goes on. Booking waits for them.
 

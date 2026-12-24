@@ -106,12 +106,35 @@ export interface Offer extends Defaults {
   expires: string;
 }
 
+/** One entry of the audit trail. Names are those of today. */
+export interface ActivityEvent {
+  id: string;
+  at: string;
+  action: string;
+  outcome: "success" | "denied" | "failure";
+  /** Also that of an agent; missing if the program did it itself. */
+  person?: string;
+  agent?: string;
+  name?: string;
+  month?: string;
+  transaction_id?: string;
+  date?: string;
+  import_id?: string;
+}
+
+export interface ActivityPage {
+  events: ActivityEvent[];
+  next?: string;
+}
+
 export interface SpaceDetails {
   name: string;
   currency: string;
   fiscal_year_start_month: number;
   /** Whether the files of new imports are stored. */
   keep_originals: boolean;
+  /** After how many months all kept files are deleted; 0 for never. */
+  keep_months: number;
   /** A language model on this computer that suggests categories; empty when off. */
   model_address?: string;
   model_name?: string;
@@ -418,6 +441,8 @@ export interface Import {
   row_count: number;
   /** In bytes; 0 if the file is not kept. */
   original_size: number;
+  /** The day on which the kept file is deleted, if there is one. */
+  original_until?: string;
 }
 
 export interface ImportReview extends Import {
@@ -1242,6 +1267,13 @@ export const api = {
   originalAddress: (space: string, { id }: Import) => `/api/v1/spaces/${space}/imports/${id}/original`,
   deleteOriginal: (space: string, { id }: Import) =>
     call("POST", `spaces/${space}/imports/${id}/original/deletion`, {}),
+  spaceActivity: (space: string, after: string) =>
+    call(
+      "GET",
+      `spaces/${space}/activity?${new URLSearchParams(after ? { after } : {})}`,
+    ) as Promise<ActivityPage>,
+  ownActivity: (after: string) =>
+    call("GET", `activity?${new URLSearchParams(after ? { after } : {})}`) as Promise<ActivityPage>,
   deleteOriginals: (space: string) => call("POST", `spaces/${space}/originals/deletion`, {}),
   budgets: (space: string) => call("GET", `spaces/${space}/budgets`) as Promise<Budget[]>,
   /** One revision of a budget. */

@@ -16,6 +16,7 @@ import (
 
 	"github.com/ncruces/go-sqlite3/driver"
 
+	"github.com/pblumer/moolah/internal/activity"
 	"github.com/pblumer/moolah/internal/storage/sqlite"
 )
 
@@ -152,6 +153,11 @@ func TestEveryEarlierSchema(t *testing.T) {
 			before := content(t, plain)
 			if got := len(before["schema_migration"]); got != schema || len(before["space"]) < 2 {
 				t.Fatalf("the file has schema %d and %d spaces", got, len(before["space"]))
+			}
+			for _, event := range before["audit_event"] {
+				if !activity.Known(event["action"].(string), event["outcome"].(string)) {
+					t.Errorf("the pages have no text for %s %s", event["action"], event["outcome"])
+				}
 			}
 			d := historyDir(t, plain)
 			i, err := d.Open(t.Context(), pass)

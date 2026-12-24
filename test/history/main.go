@@ -371,6 +371,9 @@ func (h *household) furnish() {
 	if h.schema >= 15 {
 		h.change(h.home, object{"keep_originals": true})
 	}
+	if h.schema >= 35 {
+		h.change(h.home, object{"keep_months": 12})
+	}
 	statement := func(rows ...string) any {
 		file := base64.StdEncoding.EncodeToString([]byte("Datum;Text;Name;Betrag\n" + strings.Join(rows, "\n")))
 		return h.post("imports", object{"account_id": bank, "file": file, "part": 0, "mapping": object{
@@ -444,7 +447,7 @@ func (h *household) change(space string, with object) {
 	current := h.call("GET", "spaces/"+space, nil).(object)
 	body := object{"version": current["version"], "name": current["name"], "currency": current["currency"],
 		"fiscal_year_start_month": current["fiscal_year_start_month"]}
-	for _, name := range []string{"keep_originals", "model_address", "model_name"} {
+	for _, name := range []string{"keep_originals", "keep_months", "model_address", "model_name"} {
 		if v, ok := current[name]; ok {
 			body[name] = v
 		}

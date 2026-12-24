@@ -122,6 +122,7 @@ func (h household) setRole(t *testing.T, name, role string) {
 var spaceCases = map[string]string{
 	"GET /api/v1/spaces/{space}":                                      "",
 	"PUT /api/v1/spaces/{space}":                                      `{"version":1,"name":"New name","currency":"EUR","fiscal_year_start_month":7}`,
+	"GET /api/v1/spaces/{space}/activity":                             "",
 	"GET /api/v1/spaces/{space}/members":                              "",
 	"PUT /api/v1/spaces/{space}/members/{member}":                     `{"role":"viewer"}`,
 	"POST /api/v1/spaces/{space}/members/{member}/removal":            "",
@@ -559,7 +560,7 @@ func (h household) checkRoute(t *testing.T, pattern string, needs space.Capabili
 func TestReviewedRoutes(t *testing.T) {
 	t.Parallel()
 	want := []string{"POST /api/v1/invitation/membership", "GET /api/v1/settings", "PUT /api/v1/settings", "PUT /api/v1/appearance",
-		"PUT /api/v1/password", "GET /api/v1/sessions", "POST /api/v1/sessions/{session}/ending", "PUT /api/v1/defaults", "GET /api/v1/people",
+		"PUT /api/v1/password", "GET /api/v1/sessions", "POST /api/v1/sessions/{session}/ending", "GET /api/v1/activity", "PUT /api/v1/defaults", "GET /api/v1/people",
 		"POST /api/v1/people/{person}/blocking", "POST /api/v1/people/{person}/unblocking", "POST /api/v1/people/{person}/administration",
 		"GET /api/v1/backups", "PUT /api/v1/backups", "POST /api/v1/backups",
 		"GET /api/v1/together/{month}", "PUT /api/v1/together",

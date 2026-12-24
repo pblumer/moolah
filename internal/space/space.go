@@ -112,6 +112,9 @@ type Details struct {
 	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
 	// KeepOriginals says whether the files of new imports are stored.
 	KeepOriginals bool `json:"keep_originals"`
+	// KeepMonths is for how long after booking files stay, also those that
+	// are stored already; 0 until somebody deletes them.
+	KeepMonths int `json:"keep_months"`
 	// ModelAddress and ModelName name a language model on this computer
 	// that may suggest categories; both are empty when it is off.
 	ModelAddress string `json:"model_address"`
@@ -123,7 +126,8 @@ func (d Details) normalize() (Details, error) {
 	n := utf8.RuneCountInString(d.Name)
 	if n == 0 || n > maxNameLength || !utf8.ValidString(d.Name) ||
 		strings.ContainsFunc(d.Name, func(r rune) bool { return !unicode.IsPrint(r) }) ||
-		!money.Supported(d.Currency) || d.FiscalYearStartMonth < 1 || d.FiscalYearStartMonth > 12 {
+		!money.Supported(d.Currency) || d.FiscalYearStartMonth < 1 || d.FiscalYearStartMonth > 12 ||
+		!slices.Contains([]int{0, 3, 12, 24}, d.KeepMonths) {
 		return Details{}, ErrInvalid
 	}
 	d.ModelAddress, d.ModelName = strings.TrimSpace(d.ModelAddress), strings.TrimSpace(d.ModelName)

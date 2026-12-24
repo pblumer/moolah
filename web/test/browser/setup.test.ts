@@ -806,10 +806,12 @@ async function importStatements(page: Page, home: string, groceries: string, fol
   await openFromMenu(page, "space");
   assert.equal(await page.evaluate(keeps), false);
   await click(page, "#edit-space [name=keep_originals]");
+  await page.evaluate(`document.querySelector("#edit-space [name=keep_months]").value = "3"`);
   await click(page, "#edit-space button[type=submit]");
   await page.waitFor(`!document.querySelector("#saved").matches(":empty")`);
   await page.idle();
   assert.equal(await page.evaluate(keeps), true);
+  assert.equal(await page.evaluate(`document.querySelector("#edit-space [name=keep_months]").value`), "3");
 
   await openPage(page, "overview");
   await openPurse();
@@ -918,6 +920,8 @@ async function importStatements(page: Page, home: string, groceries: string, fol
   await shown(4);
   const kept = `document.querySelector("#kept-file").checkVisibility()`;
   await page.waitFor(kept);
+  const until = await page.evaluate<string>(`document.querySelector("#kept-file-until").innerText`);
+  assert.match(until, new RegExp(String(new Date(Date.now() + 91 * 86_400_000).getFullYear())));
   const downloaded = await page.evaluate<string>(
     `fetch(document.querySelector("#get-original").href).then((r) => r.text())`,
   );
@@ -933,6 +937,7 @@ async function importStatements(page: Page, home: string, groceries: string, fol
     `!document.querySelector("#undo-import").checkVisibility() && !document.querySelector("#saved").matches(":empty")`,
   );
   await openAccount(before - 5);
+  await readActivity(page);
 
   // CAMT.053 needs no mapping. Its currency must be that of the account.
   await openFromMenu(page, "imports");
@@ -2057,6 +2062,49 @@ async function makeBackups(page: Page, root: string): Promise<void> {
   assert.equal(files(), 2);
 }
 
+/** The owner reads in words what happened in the space, and goes on from there. */
+async function readActivity(page: Page): Promise<void> {
+  await openFromMenu(page, "space");
+  await openPage(page, "activity");
+  const rows = "#activity > li";
+  await page.waitFor(`${isOpen("activity")} && document.querySelectorAll("${rows}").length > 10`);
+  await arrive(page, "signed_in");
+  const told = () =>
+    page.evaluate<string[]>(
+      `[...document.querySelectorAll("${rows} > span:first-child")].map((e) => e.innerText)`,
+    );
+  const first = await told();
+  // Undone, booked, and between them a download and a deletion
+  assert.equal(new Set(first.slice(0, 4)).size, 4, first.slice(0, 4).join(", "));
+  for (const text of first) assert.match(text, /^(anna|Moolah) (?!.*(done\.|\{))/, text);
+  await click(page, `${rows} a[href^="#/transaction/"]`);
+  await page.waitFor(
+    `${isOpen("transaction")} && document.querySelector("#transaction-account").innerText !== ""`,
+  );
+
+  // Older ones follow on request, and the keyboard goes on with them.
+  await page.evaluate(`(async () => {
+    const space = document.querySelector("#space").value;
+    for (let i = 0; i < 60; i++) {
+      const answer = await fetch("/api/v1/spaces/" + space + "/transactions/export", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: '{"from":"","to":""}' });
+      if (!answer.ok) throw new Error(answer.status);
+    }
+  })()`);
+  await openFromMenu(page, "space");
+  await openPage(page, "activity");
+  await page.waitFor(`document.querySelectorAll("${rows}").length === 50`);
+  await page.idle();
+  await click(page, "#more-activity");
+  await page.waitFor(`document.querySelectorAll("${rows}").length > 60`);
+  await page.idle();
+  assert.deepEqual((await told()).slice(60, 60 + first.length), first);
+  assert.equal(
+    await page.evaluate(`document.activeElement === document.querySelectorAll("${rows}")[50]`),
+    true,
+  );
+}
+
 /** Changes the password there and back; the own session stays. */
 async function changePassword(page: Page): Promise<void> {
   await openFromMenu(page, "settings");
@@ -2078,6 +2126,12 @@ async function changePassword(page: Page): Promise<void> {
     await page.waitFor("document.querySelector('#saved').innerText !== '' && !document.body.ariaBusy");
     assert.equal(await page.evaluate(error), false);
   }
+  // The refused attempt and both changes, the last one first
+  const events = await page.evaluate<string[]>(
+    `[...document.querySelectorAll("#own-activity > li > span:first-child")].map((e) => e.innerText)`,
+  );
+  assert.equal(events[0], events[1]);
+  assert.notEqual(events[1], events[2]);
   await openPage(page, "settings");
 }
 
