@@ -1,6 +1,6 @@
 # Starting with the computer
 
-The program is a single file. The system can start it for you; there is no installer yet. Replace the paths with yours.
+The program is a single file, see [Installing](install.md). The system can start it for you. Replace the paths with yours.
 
 **After every start the data is locked.** Open `http://127.0.0.1:7420` on the computer and enter the passphrase; until then other devices see that somebody has to do this.
 

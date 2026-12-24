@@ -23,7 +23,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `make icons` | Make the PNG icons again after changing `web/static/icon.svg` or `web/icons/full.svg`; needs `rsvg-convert` |
 | `make notices` | Update the license notices after reviewing a changed dependency |
 | `make smoke` | Launch the built executable without PATH in an empty directory |
-| `make release` | Cross-compile all targets into `bin/release/` |
+| `make release` | Cross-compile all targets into `bin/release/`, with `SHA256SUMS` and a list of the components; the same commit always gives the same files, see [releasing.md](releasing.md) |
 | `npm --prefix web run format` | Format the frontend |
 
 Without options the server accepts loopback connections only. For other devices see [remote-access.md](remote-access.md); to try that door here, use `--public-url https://moolah.example.net --listen 127.0.0.1:7443` with a certificate you made, as `makeCertificate` in the browser test does.
@@ -34,7 +34,9 @@ Without options the server accepts loopback connections only. For other devices 
 - `internal/app`: from no data or locked to open.
 - `internal/ledger`: accounts and balanced entries that never change, only get reversed.
 - `internal/money`: exact amounts and rates. `Rate.Convert` is the only place that rounds.
-- `internal/notices`: licenses of all components in the executable. Its test fails for components nobody reviewed.
+- `internal/components`: the list of all components in the executable with their licenses, and its description in the format CycloneDX. Only tests and the release build use it.
+- `internal/notices`: the texts of these licenses. Its test fails for components nobody reviewed.
+- `internal/release`: the last step of `make release`. It refuses executables that nobody else could build again.
 - `internal/space`: private and shared spaces, roles, members and invitations (ADR-0017), and the only place that grants access to them.
 - `internal/together`: the sums over several spaces, for one person alone.
 - `internal/settings`: supported languages, time zones and currencies.
@@ -48,7 +50,7 @@ Without options the server accepts loopback connections only. For other devices 
 - `internal/storage/sqlite`: encrypted database and migrations.
 - `internal/instance`: data directory, setup, writing and restoring one backup.
 - `internal/backup`: when backups are made, where, how many stay, and what went wrong.
-- `internal/branding`: the only definition of the product name. The executable name is also set in the Makefile and CI workflow.
+- `internal/branding`: the only definition of the product name. The executable name is also set in the Makefile and the workflows.
 - `internal/transport/httpserver`: UI delivery, Host validation and security headers. `door.go` has what differs between the computer itself and other devices (ADR-0016), `certificate.go` the certificate files.
 - `internal/privatefile`: creates files that only the user can access, and refuses secret files and data directories that others can access. Use it for every new file outside of the data directory.
 - `internal/connections`: only tests. They fail when something new in the program or its pages could connect to another computer.
@@ -58,7 +60,7 @@ Without options the server accepts loopback connections only. For other devices 
 - `test/household`: records an invented household over the API of a running program.
 - `test/history`: stores that household as a finished executable writes it.
 
-Development-only npm packages are TypeScript, Biome (lint and format), the Node.js type definitions, and axe-core (MPL-2.0), which checks accessibility in the browser tests and is never shipped. `web/test/licenses.test.ts` fails for packages nobody reviewed. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, the MCP SDK with its dependencies, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`. `internal/notices` lists them all.
+Development-only npm packages are TypeScript, Biome (lint and format), the Node.js type definitions, and axe-core (MPL-2.0), which checks accessibility in the browser tests and is never shipped. `web/test/licenses.test.ts` fails for packages nobody reviewed. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, the MCP SDK with its dependencies, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`. `internal/components` lists them all.
 
 ## Data directory
 
@@ -108,7 +110,7 @@ A new table is compared by `moolah compare` without further work; if it only say
 
 ## Platforms
 
-CI builds Linux, macOS and Windows for amd64 and arm64. It runs the Go tests and launches the binary on linux/amd64, darwin/arm64 and windows/amd64. The other three targets are built but not launched, so they are not verified.
+CI builds Linux, macOS and Windows for amd64 and arm64. It runs the Go tests and launches the binary on linux/amd64, darwin/arm64 and windows/amd64. The workflow for releases launches all six; until then the other three are built but not verified.
 
 ## Test data
 

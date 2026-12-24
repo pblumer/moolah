@@ -25,12 +25,21 @@ web/node_modules: web/package.json web/package-lock.json
 	npm --prefix web ci
 	touch $@
 
+# Whoever builds the same commit gets the same files, wherever the folder is:
+# exactly the Go version of go.mod, no settings of this computer, and nothing
+# about the state of the repository, which changes when a tag is added.
+RELEASE_ENV = GOENV=off GOFLAGS= GOEXPERIMENT= GOTOOLCHAIN=go$(shell go list -m -f '{{.GoVersion}}')
+
 release: web
+	rm -rf bin/release
 	@set -e; for p in $(PLATFORMS); do \
 		os=$${p%/*}; arch=$${p#*/}; ext=; [ $$os != windows ] || ext=.exe; \
 		echo "build $$p"; \
-		GOOS=$$os GOARCH=$$arch $(GOBUILD) -o bin/release/$(NAME)-$$os-$$arch$$ext ./cmd/moolah; \
+		GOOS=$$os GOARCH=$$arch $(RELEASE_ENV) $(GOBUILD) -buildvcs=false -o bin/release/$(NAME)-$$os-$$arch$$ext ./cmd/moolah; \
 	done
+	go run ./internal/release -folder bin/release -fonts web/static/fonts \
+		-version "$(VERSION)" -commit "$(COMMIT)" -date "$(DATE)" $(PLATFORMS)
+	@cat bin/release/SHA256SUMS
 
 smoke: build
 	SMOKE_BINARY=$(CURDIR)/bin/$(NAME) go test -count=1 -v ./test/smoke

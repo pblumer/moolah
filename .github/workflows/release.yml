@@ -1,0 +1,248 @@
+# Builds the executables for a release and creates a draft with them. Nobody
+# but the product owner publishes it, see docs/releasing.md.
+name: Release
+run-name: Release ${{ inputs.version || github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example v0.6.0-beta.1
+        required: true
+        type: string
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  # Two computers of different kinds, in different folders and without a cache.
+  build:
+    name: Build the ${{ matrix.copy }} time
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        include:
+          - { copy: first, runner: ubuntu-latest, folder: source }
+          - { copy: second, runner: ubuntu-26.04-arm, folder: another/place/for/the/source }
+    steps:
+      - name: Check the version
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]] ||
+            { echo "::error::A version looks like v1.2.3 or v1.2.3-beta.1"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ${{ matrix.folder }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ matrix.folder }}/go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: make -C "$FOLDER" release VERSION="$VERSION"
+        env:
+          FOLDER: ${{ matrix.folder }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.copy }}-build
+          path: ${{ matrix.folder }}/bin/release/
+          retention-days: 7
+          if-no-files-found: error
+
+  compare:
+    name: Compare the two builds
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-build"
+      - run: |
+          diff --recursive --report-identical-files first-build second-build
+          cd first-build && sha256sum --check --strict SHA256SUMS
+
+  launch:
+    name: Launch on ${{ matrix.target }}
+    needs: compare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # The job "draft" has the same list of targets.
+        include:
+          - { target: linux-amd64, runner: ubuntu-latest }
+          - { target: linux-arm64, runner: ubuntu-26.04-arm }
+          - { target: darwin-amd64, runner: macos-26-intel }
+          - { target: darwin-arm64, runner: macos-latest }
+          - { target: windows-amd64, runner: windows-latest, extension: .exe }
+          - { target: windows-arm64, runner: windows-11-arm, extension: .exe }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: first-build
+          path: bin/release
+      - name: Launch
+        id: launch
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          EXTENSION: ${{ matrix.extension }}
+        run: |
+          binary="$PWD/bin/release/moolah-$TARGET$EXTENSION"
+          chmod +x "$binary"
+          "$binary" version | tee version.txt
+          grep -F " $VERSION (" version.txt
+          grep -F " ${TARGET/-//})" version.txt
+          if [ "$RUNNER_OS" = Windows ]; then binary=$(cygpath -w "$binary"); fi
+          SMOKE_BINARY="$binary" go test -count=1 -v ./test/smoke
+      # Without a runner there is no result, and the draft says "not tried".
+      - name: Keep the result
+        if: always()
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          OUTCOME: ${{ steps.launch.outcome }}
+          SYSTEM: ${{ matrix.runner }}
+        run: mkdir result && echo "$OUTCOME $SYSTEM" > "result/$TARGET"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: launch-${{ matrix.target }}
+          path: result/
+          retention-days: 7
+          overwrite: true
+
+  # The only job that may write. It runs nothing from the repository.
+  draft:
+    name: Confirm the origin and create the draft
+    needs: [compare, launch]
+    # Also when a system got no runner, but not when a launch failed.
+    if: ${{ !cancelled() && needs.compare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: first-build
+          path: files
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: launch-*
+          path: results
+          merge-multiple: true
+      - name: Look at the results of the launches
+        run: |
+          mkdir -p results
+          failed=0
+          {
+            echo "| System | File | Tried |"
+            echo "| --- | --- | --- |"
+            while read -r target file system; do
+              outcome=missing runner=
+              if [ -f "results/$target" ]; then read -r outcome runner < "results/$target"; fi
+              case $outcome in
+                success) tried="Launched on \`$runner\`" ;;
+                missing) tried="**Not tried:** no result, usually because GitHub had no computer for it" ;;
+                *) tried="Failed"; failed=1; echo "::error::$target: $outcome" >&2 ;;
+              esac
+              [ -f "files/$file" ] || { echo "::error::$file is missing" >&2; failed=1; }
+              echo "| $system | \`$file\` | $tried |"
+            done <<'TARGETS'
+          linux-amd64 moolah-linux-amd64 Linux, Intel or AMD
+          linux-arm64 moolah-linux-arm64 Linux, ARM
+          darwin-arm64 moolah-darwin-arm64 macOS, Apple chip (M1 or later)
+          darwin-amd64 moolah-darwin-amd64 macOS, Intel
+          windows-amd64 moolah-windows-amd64.exe Windows, Intel or AMD
+          windows-arm64 moolah-windows-arm64.exe Windows, ARM
+          TARGETS
+          } > table.md
+          cat table.md | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $failed
+      - name: Refuse a version that exists
+        run: |
+          gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name' > releases.txt
+          if grep -Fx -e "$VERSION" releases.txt; then
+            echo "::error::There is a release or a draft for $VERSION. This workflow never changes one; delete the draft first, or choose another version."
+            exit 1
+          fi
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$VERSION" --jq '.[].ref' > tags.txt
+          if [ "$GITHUB_REF" != "refs/tags/$VERSION" ] && grep -Fx -e "refs/tags/$VERSION" tags.txt; then
+            echo "::error::The tag $VERSION exists. Start the workflow from the tag, or choose another version."
+            exit 1
+          fi
+      - name: Confirm the origin of the files
+        id: origin
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: files/*
+      - name: Confirm the list of components
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            files/moolah-linux-*
+            files/moolah-darwin-*
+            files/moolah-windows-*
+          sbom-path: files/moolah-components.cdx.json
+      # The commands are those of docs/install.md.
+      - name: Check the files like the instructions say, and find a changed one
+        run: |
+          origin() { gh attestation verify "$1" --repo "$GH_REPO" --signer-workflow "$GH_REPO/.github/workflows/release.yml"; }
+          cd files
+          sha256sum --check --strict SHA256SUMS
+          for file in *; do origin "$file"; done
+          mkdir ../changed && cp SHA256SUMS moolah-linux-amd64 ../changed && cd ../changed
+          printf x >> moolah-linux-amd64
+          if sha256sum --check --ignore-missing SHA256SUMS; then echo "::error::The checksum of a changed file was accepted"; exit 1; fi
+          if origin moolah-linux-amd64; then echo "::error::The origin of a changed file was confirmed"; exit 1; fi
+          echo "The changed file was refused twice, as it should be."
+      - name: Create the draft
+        env:
+          ORIGIN: ${{ steps.origin.outputs.attestation-url }}
+        run: |
+          docs="$GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA"
+          {
+            echo "Early version for trying out. It had no independent security review: do not use it for real financial data."
+            echo
+            cat table.md
+            echo
+            echo "**Install, check, update, remove:** [instructions]($docs/docs/install.md). The files are not signed with a certificate of Apple or Microsoft, so macOS and Windows warn about them; the instructions say what to do."
+            echo
+            echo "**Origin:** built from commit $GITHUB_SHA. [GitHub confirms this]($ORIGIN) for each file, with its checksum."
+            echo
+            echo '```'
+            echo "gh attestation verify FILE --repo $GH_REPO"
+            echo '```'
+            echo
+            echo "\`moolah-components.cdx.json\` lists what the program contains (CycloneDX)."
+          } > notes.md
+          options=(--draft --title "Moolah $VERSION" --notes-file notes.md --target "$GITHUB_SHA")
+          case $VERSION in *-*) options+=(--prerelease) ;; esac
+          gh release create "$VERSION" files/* "${options[@]}"

@@ -9,47 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
-)
 
-// reviewed lists the license of every component in the executable. Add a new
-// one only after reading its license; it must be compatible with AGPL-3.0-only.
-var reviewed = map[string]string{
-	"filippo.io/age":                         "BSD-3-Clause",
-	"filippo.io/hpke":                        "BSD-3-Clause",
-	"github.com/google/jsonschema-go":        "MIT",
-	"github.com/modelcontextprotocol/go-sdk": "Apache-2.0 AND MIT",
-	"github.com/segmentio/asm":               "MIT",
-	"github.com/segmentio/encoding":          "MIT",
-	"github.com/yosida95/uritemplate/v3":     "BSD-3-Clause",
-	"golang.org/x/oauth2":                    "BSD-3-Clause",
-	"golang.org/x/sync":                      "BSD-3-Clause",
-	"golang.org/x/time":                      "BSD-3-Clause",
-	"github.com/ncruces/go-sqlite3":          "MIT",
-	"github.com/ncruces/go-sqlite3-wasm/v6":  "MIT-0",
-	"github.com/ncruces/julianday":           "MIT",
-	"golang.org/x/crypto":                    "BSD-3-Clause",
-	"golang.org/x/sys":                       "BSD-3-Clause",
-	"golang.org/x/term":                      "BSD-3-Clause",
-	"github.com/xdg-go/stringprep":           "Apache-2.0",
-	"golang.org/x/text":                      "BSD-3-Clause",
-	"lukechampine.com/adiantum":              "MIT",
-	"seehuhn.de/go/dag":                      "BSD-3-Clause",
-	"seehuhn.de/go/geom":                     "BSD-3-Clause",
-	"seehuhn.de/go/icc":                      "BSD-3-Clause",
-	"seehuhn.de/go/jpx":                      "BSD-3-Clause",
-	"seehuhn.de/go/membudget":                "BSD-3-Clause",
-	"seehuhn.de/go/pdf":                      "BSD-3-Clause",
-	"seehuhn.de/go/postscript":               "BSD-3-Clause",
-	"seehuhn.de/go/sfnt":                     "BSD-3-Clause",
-	"seehuhn.de/go/xmp":                      "BSD-3-Clause",
-}
-
-// The SQLite translation also contains code that go list cannot see: SQLite and
-// five of its extensions (public domain), and the C library and allocator of
-// wasm2go (MIT). Read build/main.c of a new version before changing this.
-const (
-	translation         = "github.com/ncruces/go-sqlite3-wasm/v6"
-	translationReviewed = "v6.8.35500"
+	"github.com/pblumer/moolah/internal/components"
 )
 
 var platforms = []string{"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64", "windows/arm64"}
@@ -132,19 +93,19 @@ func TestNotices(t *testing.T) {
 		section("Font "+filepath.Base(dir), "OFL-1.1", dir)
 	}
 	for _, path := range slices.Sorted(maps.Keys(modules)) {
-		if reviewed[path] == "" {
+		if components.Licenses[path] == "" {
 			t.Errorf("review the license of %s and add it to the list", path)
 		}
-		section(path+" "+modules[path][0], reviewed[path], modules[path][1])
+		section(path+" "+modules[path][0], components.Licenses[path], modules[path][1])
 		if strings.HasPrefix(path, "seehuhn.de/") {
 			others(path, modules[path][1])
 		}
 	}
-	section("github.com/ncruces/wasm2go v0.4.25, parts contained in the SQLite translation", "MIT", "wasm2go")
-	if v := modules[translation][0]; v != translationReviewed {
-		t.Errorf("review the contents of %s %s", translation, v)
+	section("github.com/ncruces/wasm2go "+components.Wasm2go+", parts contained in the SQLite translation", "MIT", "wasm2go")
+	if v := modules[components.Translation][0]; v != components.TranslationReviewed {
+		t.Errorf("review the contents of %s %s", components.Translation, v)
 	}
-	for path := range reviewed {
+	for path := range components.Licenses {
 		if _, ok := modules[path]; !ok {
 			t.Errorf("%s is no longer used; remove it from the list", path)
 		}
