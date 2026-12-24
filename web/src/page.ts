@@ -89,6 +89,11 @@ function showError(code: string): void {
 /** Which field an error is about; the first one that is visible counts. */
 const fieldOf: Readonly<Record<string, string>> = {
   amount_unclear: "input[inputmode=decimal]",
+  backup_folder_inside: "[name=folder]",
+  backup_folder_missing: "[name=folder]",
+  backup_folder_other: "[name=folder]",
+  backup_folder_path: "[name=folder]",
+  backup_folder_refused: "[name=folder]",
   current_password_wrong: "[name=current]",
   login_name_invalid: "[name=login_name]",
   login_name_taken: "[name=login_name]",

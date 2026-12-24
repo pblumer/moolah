@@ -752,6 +752,74 @@
         }
       }
     },
+    "/api/v1/backups": {
+      "get": {
+        "summary": "How the backups are, as administrator",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backups"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Choose the folder, how often and how many to keep, as administrator and only on the computer itself",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupPlan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Back up now, as administrator and only on the computer itself",
+        "description": "The answer does not wait for the backup; GET tells when it is no longer running and whether it failed.",
+        "responses": {
+          "202": {
+            "description": "Started"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/spaces": {
       "get": {
         "summary": "Spaces of the person",
@@ -11346,6 +11414,114 @@
           },
           "received": {
             "$ref": "#/components/schemas/Decimal"
+          }
+        }
+      },
+      "BackupPlan": {
+        "type": "object",
+        "required": [
+          "folder",
+          "days",
+          "keep"
+        ],
+        "properties": {
+          "folder": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "The whole path of an existing folder on the computer the instance runs on, outside of the data directory."
+          },
+          "days": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              7,
+              30
+            ],
+            "description": "Days between backups; 0 makes them only on request."
+          },
+          "keep": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "How many backups stay in the folder. Older ones are removed, but only files that this instance wrote."
+          }
+        }
+      },
+      "Backups": {
+        "type": "object",
+        "required": [
+          "changeable",
+          "running",
+          "overdue",
+          "same_disk",
+          "files"
+        ],
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/BackupPlan"
+          },
+          "changeable": {
+            "type": "boolean",
+            "description": "False on other devices, where the folder and the files are left out."
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "same_disk": {
+            "type": "boolean",
+            "description": "True if the folder is known to be on the disk with the data; false if not, or if it is not known."
+          },
+          "last": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "next": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "failed": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Since when backups fail for this reason."
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "backup_folder_missing",
+              "backup_folder_refused",
+              "backup_folder_other",
+              "backup_disk_full",
+              "backup_data_damaged",
+              "backup_unknown"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "made",
+                "size"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "made": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "size": {
+                  "type": "integer",
+                  "description": "In bytes"
+                }
+              }
+            }
           }
         }
       }

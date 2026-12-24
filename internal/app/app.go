@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pblumer/moolah/internal/agent"
+	"github.com/pblumer/moolah/internal/backup"
 	"github.com/pblumer/moolah/internal/budget"
 	"github.com/pblumer/moolah/internal/export"
 	"github.com/pblumer/moolah/internal/forecast"
@@ -63,6 +64,9 @@ type opened struct {
 	goals     *goal.Service
 	agents    *agent.Service
 	together  *together.Service
+	backups   *backup.Service
+	// stop ends the regular backups and waits for that.
+	stop func()
 }
 
 // New takes over a locked directory; Close releases it.
@@ -73,6 +77,7 @@ func New(dir *instance.Dir) *App { return &App{dir: dir, attempts: identity.NewL
 func (a *App) Close() error {
 	err := a.dir.RemoveSetupLink()
 	if o := a.open.Swap(nil); o != nil {
+		o.stop()
 		err = errors.Join(err, o.instance.Close())
 	}
 	return errors.Join(err, a.dir.Release())
@@ -99,6 +104,14 @@ func (a *App) RemoteIdentity() *identity.Service {
 func (a *App) Agents() *agent.Service {
 	if o := a.open.Load(); o != nil {
 		return o.agents
+	}
+	return nil
+}
+
+// Backups returns nil until the instance is open.
+func (a *App) Backups() *backup.Service {
+	if o := a.open.Load(); o != nil {
+		return o.backups
 	}
 	return nil
 }
@@ -319,10 +332,29 @@ func (a *App) publish(i *instance.Instance) *identity.Service {
 	forecasts := forecast.NewService(accounts, budgets, spaces, i.Store(), transfers, i.Store(), i.Store())
 	agents := agent.NewService(i.Store(), spaces, accounts)
 	accounts.SetLimiter(agents)
+	backups := backup.NewService(i.Store(), a.dir.Path(), writeBackup(i))
+	ctx, cancel := context.WithCancel(context.Background())
+	var running sync.WaitGroup
+	running.Go(func() { backups.Run(ctx) })
+	stop := func() { cancel(); running.Wait() }
 	a.open.Store(&opened{i, s, s.Remote(), spaces, accounts, budgets, payments, export.NewService(i.Store(), accounts, budgets),
 		forecasts, transfers, unusual.NewService(i.Store(), payments), goal.NewService(i.Store(), accounts, forecasts, payments, spaces),
-		agents, together.NewService(i.Store(), spaces, accounts)})
+		agents, together.NewService(i.Store(), spaces, accounts), backups, stop})
 	return s
+}
+
+// writeBackup translates what the administrator should know about a failure.
+func writeBackup(i *instance.Instance) func(context.Context, string) error {
+	return func(ctx context.Context, path string) error {
+		err := i.Backup(ctx, path)
+		switch {
+		case errors.Is(err, sqlite.ErrFull):
+			return errors.Join(backup.ErrFull, err)
+		case errors.Is(err, sqlite.ErrDamaged):
+			return errors.Join(backup.ErrDamaged, err)
+		}
+		return err
+	}
 }
 
 // CreateOwner creates the owner of an open instance that has none.

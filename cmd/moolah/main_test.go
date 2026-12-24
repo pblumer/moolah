@@ -71,7 +71,7 @@ func TestInvalidUsage(t *testing.T) {
 		{"--public-url", "https://a.example", "--tls-cert", "a", "--tls-key", "b"},
 		{"--public-url", "https://a.example", "--proxy-port", "1", "--listen", "0.0.0.0:7443", "--tls-cert", "a", "--tls-key", "b"},
 		{"backup", "--data-dir", "x"}, {"restore", "--data-dir", "x"}, {"init", "--passphrase", "secret"},
-		{"structure"}, {"structure", "--data-dir", "x"},
+		{"structure"}, {"structure", "--data-dir", "x"}, {"compare", "--data-dir", "x"}, {"check", "x"},
 	} {
 		_, stderr, err := run(t, nil, args...)
 		if !errors.Is(err, errUsage) {
@@ -131,6 +131,33 @@ func TestInteractiveLifecycle(t *testing.T) {
 	if ok, err := instance.IsSetUp(restored); !ok {
 		t.Fatal(err)
 	}
+
+	if out, _, err := run(t, []func(string) string{text(pass)}, "check", "--data-dir", restored); err != nil || !strings.Contains(out, "No problems found.") {
+		t.Errorf("%s %v", out, err)
+	}
+	// The passphrase of the first directory was changed after the backup.
+	second := text("second passphrase")
+	out, _, err = run(t, []func(string) string{second, text(pass)}, "compare", "--data-dir", data, "--other", restored)
+	if err != nil || !strings.Contains(out, "The two directories contain the same.") {
+		t.Errorf("%s %v", out, err)
+	}
+	if _, _, err := run(t, nil, "compare", "--data-dir", data, "--other", restored, "--passphrase-file", secretFile(t, "second passphrase")); !errors.Is(err, vault.ErrWrongSecret) {
+		t.Error(err)
+	}
+	if _, _, err := run(t, nil, "compare", "--data-dir", data, "--other", filepath.Join(root, "restored", ".")); err == nil || strings.Contains(err.Error(), "twice") {
+		t.Error(err)
+	}
+	if _, _, err := run(t, nil, "compare", "--data-dir", data, "--other", filepath.Join(restored, "..", "data")); err == nil || !strings.Contains(err.Error(), "twice") {
+		t.Error(err)
+	}
+	fresh := filepath.Join(root, "fresh")
+	if _, _, err := run(t, nil, "init", "--data-dir", fresh, "--passphrase-file", secretFile(t, pass)); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err = run(t, []func(string) string{second, text(pass)}, "compare", "--data-dir", data, "--other", fresh)
+	if err == nil || !strings.Contains(out, "instance: 0 only in the first, 0 only in the second, 1 different (of 1 and 1)") {
+		t.Errorf("%s %v", out, err)
+	}
 }
 
 func TestWithoutTerminal(t *testing.T) {
@@ -141,12 +168,9 @@ func TestWithoutTerminal(t *testing.T) {
 	if _, _, err := run(t, nil, "init", "--data-dir", data, "--passphrase-file", secretFile(t, "synthetic passphrase\r\n")); err != nil {
 		t.Fatal(err)
 	}
-	for _, command := range []string{"backup", "passphrase"} {
+	for command, more := range map[string][]string{"backup": {"--output", "x"}, "passphrase": nil, "check": nil, "compare": {"--other", data}} {
 		missing := filepath.Join(t.TempDir(), "missing")
-		_, _, err := run(t, nil, command, "--data-dir", missing, "--output", "x")
-		if command == "passphrase" {
-			_, _, err = run(t, nil, command, "--data-dir", missing)
-		}
+		_, _, err := run(t, nil, append([]string{command, "--data-dir", missing}, more...)...)
 		if !errors.Is(err, instance.ErrNotSetUp) {
 			t.Errorf("%s: %v", command, err)
 		}

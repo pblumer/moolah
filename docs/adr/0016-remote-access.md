@@ -55,6 +55,7 @@ The program opens no connection to other computers. Fetching a certificate by it
 
 Details decided while implementing:
 
+- The administrator sees at the remote door whether the regular backups are in order, but not where they are. Choosing the folder and "Back up now" work only on the computer itself (M6.7).
 - `--public-url` switches the remote door on; `--proxy-port` (7443) is its port behind a proxy. The address needs a name with a dot, not an IP address.
 - At the remote door, an instance that is not set up, has no owner or is locked gives one answer, `closed`, so the network does not learn which.
 - `Strict-Transport-Security` lasts 30 days from the last visit. Longer would only make it harder to stop using the address, and browsers apply it to all ports of the name.

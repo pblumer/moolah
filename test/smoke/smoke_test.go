@@ -320,6 +320,46 @@ func TestSignIn(t *testing.T) {
 	b.expectState("signed_in") // the session survives a crash
 }
 
+// TestUpdate opens data that the program wrote at the end of M1, with its
+// encryption, and follows it through a backup to another place.
+func TestUpdate(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	secret, password := filepath.Join(root, "passphrase"), filepath.Join(root, "password")
+	for path, content := range map[string]string{secret: passphrase, password: "another password"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old, restored, file := filepath.Join(root, "old"), filepath.Join(root, "restored"), filepath.Join(root, "a.backup")
+	if err := os.CopyFS(old, os.DirFS("testdata/m1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	data, other := []string{"--data-dir", old, "--passphrase-file", secret}, []string{"--data-dir", restored, "--passphrase-file", secret}
+	if out := must(t, append([]string{"check"}, data...)...); !strings.Contains(out, "an earlier version") {
+		t.Error(out)
+	}
+	cmd, _ := start(t, data...)
+	stop(t, cmd)
+	if out := must(t, append([]string{"check"}, data...)...); !strings.Contains(out, "2 spaces") || !strings.Contains(out, "No problems found.") {
+		t.Error(out)
+	}
+	must(t, append([]string{"backup", "--output", file}, data...)...)
+	must(t, append([]string{"restore", "--input", file}, other...)...)
+	compare := append([]string{"compare", "--other", restored}, data...)
+	if out := must(t, compare...); !strings.Contains(out, "The two directories contain the same.") {
+		t.Error(out)
+	}
+	must(t, append([]string{"password", "--login", "anna", "--new-password-file", password}, other...)...)
+	out, err := finish(t, compare...)
+	if err == nil || !strings.Contains(out, "person: 0 only in the first, 0 only in the second, 1 different") || !strings.Contains(out, "do not contain the same") {
+		t.Errorf("%v %s", err, out)
+	}
+}
+
 // TestPDF starts the executable a second time, by itself.
 func TestPDF(t *testing.T) {
 	t.Parallel()

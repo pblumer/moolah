@@ -202,7 +202,7 @@ func TestPassphraseChangeAndReset(t *testing.T) {
 	}
 }
 
-func backup(t *testing.T, d *Dir) []byte {
+func backupOf(t *testing.T, d *Dir) []byte {
 	t.Helper()
 	i, err := d.Open(t.Context(), pass)
 	if err != nil {
@@ -231,7 +231,7 @@ func backup(t *testing.T, d *Dir) []byte {
 
 func TestRestoreOnEmptyMachine(t *testing.T) {
 	d, recovery, id := setUp(t)
-	data := backup(t, d)
+	data := backupOf(t, d)
 	for name, tc := range map[string]struct {
 		secret Secret
 		opens  string
@@ -263,7 +263,7 @@ func TestRestoreOnEmptyMachine(t *testing.T) {
 
 func TestRestoreRefuses(t *testing.T) {
 	d, _, id := setUp(t)
-	data := backup(t, d)
+	data := backupOf(t, d)
 	if err := d.Restore(t.Context(), bytes.NewReader(data), Secret{Passphrase: pass}); !errors.Is(err, ErrExists) {
 		t.Errorf("restore over an instance: %v", err)
 	}

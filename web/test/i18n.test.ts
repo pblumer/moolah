@@ -78,6 +78,12 @@ test("every state, reason and problem of an imported row has a text", () => {
   for (const key of [...codes, ...states]) assert.ok(key in catalog("en"), key);
 });
 
+test("every reason why a backup failed has a text", () => {
+  const reasons = [...read("../../internal/backup/backup.go").matchAll(/^\t\w+ +Reason = "(\w+)"/gm)];
+  assert.equal(reasons.length, 6);
+  for (const [, reason] of reasons) assert.ok(`error.backup_${reason}` in catalog("en"), reason);
+});
+
 test("every text named in the scripts exists", () => {
   for (const file of readdirSync(new URL("../src", import.meta.url))) {
     for (const [, key = ""] of read(`../src/${file}`).matchAll(

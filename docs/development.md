@@ -18,6 +18,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `./bin/moolah version` | Show version, commit and platform |
 | `make measure` | Times of lists, search and reports with 100,000 entries; fails above 300 ms, or above the targets of the plans for imports, proposals, comparisons and exports |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
+| `make history` | Store an invented household as the program writes it now, for testing later updates; see [Migrations](#migrations) |
 | `make browser` | Test the pages in Chrome or Chromium, also for [accessibility](accessibility.md); set `BROWSER` if it is not found |
 | `make icons` | Make the PNG icons again after changing `web/static/icon.svg` or `web/icons/full.svg`; needs `rsvg-convert` |
 | `make notices` | Update the license notices after reviewing a changed dependency |
@@ -44,13 +45,15 @@ Without options the server accepts loopback connections only. For other devices 
 - `internal/agent`: agents of a person, their tokens and grants per space, and the scope of each call (ADR-0015).
 - `internal/vault`: passphrase, recovery key and encryption of keys and backups.
 - `internal/storage/sqlite`: encrypted database and migrations.
-- `internal/instance`: data directory, setup, backup and restore.
+- `internal/instance`: data directory, setup, writing and restoring one backup.
+- `internal/backup`: when backups are made, where, how many stay, and what went wrong.
 - `internal/branding`: the only definition of the product name. The executable name is also set in the Makefile and CI workflow.
 - `internal/transport/httpserver`: UI delivery, Host validation and security headers. `door.go` has what differs between the computer itself and other devices (ADR-0016), `certificate.go` the certificate files.
 - `internal/privatefile`: reads files with secrets and refuses those that others can access.
 - `internal/transport/mcpserver`: tools for agents over MCP at `/mcp` (ADR-0015). Only a Bearer token of an agent counts; cookies do not, and requests from web pages are refused.
 - `web`: TypeScript, styles and the `en`/`de` catalogs. `web/dist` is generated and embedded.
 - `test/smoke`: tests a finished executable.
+- `test/history`: records an invented household with a finished executable.
 
 Development-only npm packages are TypeScript, Biome (lint and format), the Node.js type definitions, and axe-core (MPL-2.0), which checks accessibility in the browser tests and is never shipped. `web/test/licenses.test.ts` fails for packages nobody reviewed. There is no bundler and no JavaScript runtime dependency. Go modules used by the program are the SQLite driver, age, the MCP SDK with its dependencies, and `golang.org/x/crypto` (Argon2id), `x/sys` and `x/term`. `internal/notices` lists them all.
 
@@ -62,20 +65,14 @@ Development-only npm packages are TypeScript, Biome (lint and format), the Node.
 | macOS | `~/Library/Application Support/Moolah` |
 | Windows | `%LOCALAPPDATA%\Moolah` |
 
-Use `--data-dir` to choose another one. Only one process can use it at a time, so stop the server before `backup` or `passphrase`.
+Use `--data-dir` to choose another one. Only one process can use it at a time, so stop the server before `backup`, `check`, `compare` or `passphrase`. Backups, restoring and checking are described in [backups.md](backups.md).
 
 ```sh
-moolah backup --output /media/usb/2026-12-18.backup
-moolah restore --input /media/usb/2026-12-18.backup             # asks for the passphrase
-moolah restore --input /media/usb/2026-12-18.backup --recovery  # asks for the recovery key
 moolah passphrase             # change it
 moolah passphrase --recovery  # set a new one after forgetting it
 ```
 
-- Restore works only where no instance exists yet. It never replaces data.
-- A backup opens with the passphrase that was valid when it was made, or with the recovery key. Changing the passphrase does not change earlier backups.
 - Without a terminal, use `--passphrase-file`, `--new-passphrase-file` and `--recovery-key-file`. These files must be readable by you only and are as sensitive as the data. `init` without a terminal prints the recovery key to standard output, where logs may capture it.
-- Before a schema change the program writes a backup to `backups/` in the data directory. It does not delete old ones.
 - On Windows, the program relies on the access rights of your user profile and does not check them.
 
 ## Setup and sign-in
@@ -95,6 +92,10 @@ In `internal/transport/httpserver/api.go`, register a route with `private` unles
 ## Migrations
 
 Files in `internal/storage/sqlite/migrations` are numbered without gaps. Never change one after it was released: the program compares checksums and refuses to start. Each file runs in one transaction with foreign keys checked at its end.
+
+Before you add one, run `make history` with the program as it is, and check in `internal/instance/testdata/history/schema-NN.db.gz`. `TestEveryEarlierSchema` fails without it. It updates the data of every schema since M1, each written by the program of that time, and compares every field before and after. If a migration changes something on purpose, the test has to say so. Extend `test/history/main.go` when there is something new to record, with the schema from which on it exists.
+
+A new table is compared by `moolah compare` without further work; if it only says how the instance is used, add it to `notCompared` in `compare.go`. A rule that the triggers of a new table enforce belongs to `contentChecks` in `examine.go`, too; `TestExamine` has to break it.
 
 ## Platforms
 

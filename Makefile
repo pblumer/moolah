@@ -13,7 +13,7 @@ PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 win
 STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
-.PHONY: build web release smoke browser check measure accuracy notices icons fmt vet staticcheck vuln test web-check clean
+.PHONY: build web release smoke browser check measure accuracy history notices icons fmt vet staticcheck vuln test web-check clean
 
 build: web
 	$(GOBUILD) -o bin/$(NAME) ./cmd/moolah
@@ -79,6 +79,11 @@ measure:
 accuracy:
 	@out=$$(go test -count=1 -v -run '^TestAccuracy$$' ./internal/storage/sqlite); status=$$?; \
 	printf '%s\n' "$$out" | sed -n 's/^ *|/|/p'; [ $$status -eq 0 ] || printf '%s\n' "$$out"; exit $$status
+
+# Data of the program as it is now, for testing later updates. Run it before
+# adding a migration, and check the new file in.
+history: build
+	go run ./test/history --binary $(CURDIR)/bin/$(NAME) --output internal/instance/testdata/history
 
 web-check: web/node_modules
 	npm --prefix web run check

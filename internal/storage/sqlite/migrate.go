@@ -105,6 +105,12 @@ func (s *Store) migrate(ctx context.Context, migrations []migration, beforeChang
 	return err
 }
 
+// SchemaVersion returns how many migrations the data has.
+func (s *Store) SchemaVersion(ctx context.Context) (int, error) {
+	applied, err := s.applied(ctx)
+	return len(applied), err
+}
+
 // applied returns the recorded checksums in order.
 func (s *Store) applied(ctx context.Context) ([]string, error) {
 	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migration (

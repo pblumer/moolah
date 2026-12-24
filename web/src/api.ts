@@ -47,6 +47,29 @@ export interface Session {
 }
 
 /** Somebody who can sign in, as the administrator sees them. */
+/** What the administrator chose: 0 days means only on request. */
+export interface BackupPlan {
+  folder: string;
+  days: number;
+  keep: number;
+}
+
+export interface Backups {
+  /** Missing until somebody chose a folder. */
+  plan?: BackupPlan;
+  /** False on other devices, which do not learn the folder and the files. */
+  changeable: boolean;
+  running: boolean;
+  overdue: boolean;
+  same_disk: boolean;
+  last?: string;
+  next?: string;
+  failed?: string;
+  /** The code of an error. */
+  failure?: string;
+  files: { name: string; made: string; size: number }[];
+}
+
 export interface Member {
   id: string;
   login_name: string;
@@ -1056,6 +1079,9 @@ export const api = {
   people: () => call("GET", "people") as Promise<{ people: Member[] }>,
   decidePerson: (id: string, decision: "blocking" | "unblocking" | "administration") =>
     call("POST", `people/${id}/${decision}`),
+  backups: () => call("GET", "backups") as Promise<Backups>,
+  saveBackups: (plan: BackupPlan) => call("PUT", "backups", plan),
+  startBackup: () => call("POST", "backups"),
   saveAppearance: (appearance: Appearance) => call("PUT", "appearance", appearance) as Promise<Appearance>,
   together: (month: string) => call("GET", `together/${month}`) as Promise<Together>,
   saveTogether: (currency: string, spaces: string[]) => call("PUT", "together", { currency, spaces }),

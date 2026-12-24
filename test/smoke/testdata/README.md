@@ -1,0 +1,1 @@
+`m1` is a whole data directory as the program wrote it at the end of M1 (schema 11, commit 4fb93f5), including its encryption. The household is invented, recorded with `test/history`; the passphrase is the one in `smoke_test.go`.

@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M6.6 (2026-12-23). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of M6.7 (2026-12-24). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -82,8 +82,10 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Interrupted setup, write or migration | Setup appears in one step; transactions; backup before each migration | Crash tests with killed processes on three systems | Power failure is untested |
 | Defect or retry records money wrongly or twice | Balance checked by application and database; entries cannot change, corrections keep every version; operation IDs; one transaction with the audit event | Property, concurrency and crash tests in `internal/storage/sqlite`, and totals calculated by a separate script | Somebody with the key can change the database directly |
 | Full account or card numbers leak | Never requested; at most four characters are accepted by application and database | `TestRefusedAccounts`, `TestCategories` | Somebody can type a number into a name |
-| Changed database or backup file | Encrypted backup detects changes; integrity check for the database | Vault and spike tests | Someone with write access can restore an older state unnoticed |
-| Lost passphrase or device | Recovery key, backup and restore on another computer | Smoke test | If both secrets are lost, so is the data. Backups are started by hand |
+| Changed database or backup file | Encrypted backup detects changes; `moolah check` examines the file, all references, every entry and the triggers | Vault and spike tests, `TestExamine`, `TestExamineFile` | Someone with write access can restore an older state unnoticed |
+| Lost passphrase or device | Recovery key, regular backups, restore on another computer, `moolah compare` | Smoke tests, `TestCompare`, `TestBackupWhileBooking` | If both secrets are lost, so is the data. The administrator has to choose a folder first; nobody is urged to. A backup on the same disk is lost with it; the page says so where the system tells |
+| Backups stop unnoticed, or a failed one replaces a good one | The administrator sees a failed or overdue backup on the overview. Older files are deleted only after a new one was read back completely; a full disk, a missing folder, another disk in its place and a killed program leave the earlier ones | `TestFailuresKeepBackups`, `TestLostFolder`, `TestKillDuringBackup`, browser test; a full disk also by hand | Nothing is shown while nobody starts or unlocks the program. The backups are verified when written, not later |
+| Regular backups delete or overwrite other files, or write where they should not | Only the administrator, and only on the computer itself, chooses the folder; new files never replace one; only files in the own list are deleted, if they are still as they were written; a restored copy starts without the list | `TestForeignFiles`, `TestSave`, `TestBackups`, `TestKillDuringBackup` | The administrator learns whether a folder exists on that computer, and can fill its disk |
 | Excessive requests | Body and header limits, timeouts, at most 200 connections for each door, at most two password calculations at once | API and server tests, `TestConnectionLimit` | One device in the network can use up the connections of the remote door, not those of the computer itself. A search through 100,000 entries stays below 300 ms, but a signed-in person can repeat it at will. The same goes for a budget proposal and a forecast, which take longer. Exports are made one at a time |
 | Malicious or vulnerable dependency | Few and pinned dependencies, govulncheck and npm audit in CI, actions pinned by hash, license test | CI | Executables are not signed. The encryption module has no known independent audit |
 | Data leaves the computer | The code opens no outgoing connection except two to this computer: `moolah mcp` to the instance and the optional language model, both only to 127.0.0.1; no telemetry. The pages may only call the program itself (content security policy) | Code review for M0.6, searched again for M3.7, M4.8 and M5.8; `TestMCPEndpoint`, `TestLoopbackOnly`; server tests for the policy | The search is not enforced by a test |
@@ -105,5 +107,5 @@ Each later area starts with tests for what must be refused, next to the feature:
 - Space isolation and its tests (M1).
 - Signed or otherwise verifiable downloads.
 - Access rights of the data directory on Windows.
-- Regular backups that do not depend on memory, and a tested restore by a user.
+- A restore tried by a user (M6.11). Regular backups exist since M6.7.
 - An independent review of the encryption and sign-in code, or a clear notice that there was none.

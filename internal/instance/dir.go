@@ -19,7 +19,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
+	"strings"
 	"time"
 	"uuid"
 
@@ -124,6 +127,9 @@ func Acquire(path string) (*Dir, error) {
 	return &Dir{path: path, lock: f}, nil
 }
 
+// Path returns the absolute path of the directory.
+func (d *Dir) Path() string { return d.path }
+
 // IsSetUp reports whether the directory contains an instance.
 func (d *Dir) IsSetUp() (bool, error) { return IsSetUp(d.path) }
 
@@ -207,17 +213,94 @@ func (d *Dir) OpenWith(ctx context.Context, v *vault.Vault) (*Instance, error) {
 		return nil, err
 	}
 	i := &Instance{dir: d, vault: v, store: store}
+	if err := d.removeWork(); err != nil {
+		return nil, errors.Join(err, store.Close())
+	}
+	before, err := store.SchemaVersion(ctx)
+	if err != nil {
+		return nil, errors.Join(err, store.Close())
+	}
+	var made string
 	err = store.Migrate(ctx, func() error {
 		if err := os.MkdirAll(d.file(backupsName), 0o700); err != nil {
 			return err
 		}
-		name := "before-migration-" + time.Now().UTC().Format("20060102T150405.000Z") + ".backup"
-		return i.Backup(ctx, d.file(backupsName, name))
+		path := d.file(backupsName, "before-migration-"+time.Now().UTC().Format("20060102T150405.000Z")+".backup")
+		if err := i.Backup(ctx, path); err != nil {
+			return err
+		}
+		made = path
+		return nil
 	})
+	switch {
+	case err != nil:
+		// If nothing changed, the copy says nothing new, and trying again and
+		// again would fill the disk.
+		if now, failed := store.SchemaVersion(ctx); made != "" && failed == nil && now == before {
+			err = errors.Join(err, os.Remove(made))
+		}
+	case made != "":
+		err = d.thinMigrationBackups()
+	}
 	if err != nil {
 		return nil, errors.Join(err, store.Close())
 	}
 	return i, nil
+}
+
+// OpenToRead unlocks an instance without updating or changing it, for checks.
+func (d *Dir) OpenToRead(ctx context.Context, passphrase string) (*sqlite.Store, error) {
+	data, err := d.readKeys()
+	if err != nil {
+		return nil, err
+	}
+	v, err := vault.Unlock(data, passphrase)
+	if err != nil {
+		return nil, err
+	}
+	store, err := sqlite.OpenToRead(ctx, d.file(instanceName, databaseName), v.DatabaseKey())
+	if errors.Is(err, sqlite.ErrWrongKey) { // the key belongs to it, so it is the file
+		return nil, sqlite.ErrDamaged
+	}
+	return store, err
+}
+
+// keptMigrations is how many backups made before a schema change stay.
+const keptMigrations = 3
+
+var migrationBackup = regexp.MustCompile(`^before-migration-\d{8}T\d{6}\.\d{3}Z\.backup$`)
+
+// thinMigrationBackups removes the oldest ones after a successful change. It
+// touches only files with the names that OpenWith gives.
+func (d *Dir) thinMigrationBackups() error {
+	entries, err := os.ReadDir(d.file(backupsName)) // sorted, so the oldest first
+	if err != nil {
+		return err
+	}
+	entries = slices.DeleteFunc(entries, func(e os.DirEntry) bool { return !e.Type().IsRegular() || !migrationBackup.MatchString(e.Name()) })
+	for _, e := range entries[:max(0, len(entries)-keptMigrations)] {
+		if err := os.Remove(d.file(backupsName, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// removeWork clears up after a backup that was interrupted. The directory is
+// locked, so none can be running.
+func (d *Dir) removeWork() error {
+	entries, err := os.ReadDir(d.file(instanceName))
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), workPrefix) {
+			if err := os.RemoveAll(d.file(instanceName, e.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // WriteSetupLink stores the address for creating the owner in a private file
