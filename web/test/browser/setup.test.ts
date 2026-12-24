@@ -134,6 +134,8 @@ async function fill(page: Page, form: string, fields: Record<string, string>): P
 }
 
 const isOpen = (name: string) => `document.querySelector('[data-page="${name}"]:not([hidden])')`;
+/** The page of an account is there, and not what an earlier visit left behind. */
+const accountShown = `${isOpen("account")} && document.querySelector("#account-body").checkVisibility()`;
 const hasError = "!document.querySelector('#message').hidden";
 
 /** Creates a bank account, a card, and a category with a subcategory. */
@@ -157,7 +159,7 @@ async function createAccounts(
 
   // A balance needs a confirmation before closing.
   await page.evaluate(`document.querySelector("#accounts a").click()`);
-  await page.waitFor(isOpen("account"));
+  await page.waitFor(accountShown);
   await page.waitFor(`document.querySelector("#account-title").innerText === "Main account"`);
   await arrive(page, "signed_in");
   await page.evaluate(`document.querySelector("#account-settings").open = true`);
@@ -220,7 +222,7 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
     await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
     await page.waitFor(`${isOpen("overview")} && ${count("#accounts li", 2)}`);
     await page.evaluate(`document.querySelector("#accounts a").click()`);
-    await page.waitFor(isOpen("account"));
+    await page.waitFor(accountShown);
   };
 
   await openMain();
@@ -245,7 +247,7 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
   await fillPart(page, 1, `${groceries} › Market`, "25,50");
   assert.match(await page.evaluate<string>(`document.querySelector("#total-amount").innerText`), /85.50/);
   await page.press("Enter");
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 2)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 2)}`);
   await arrive(page, "signed_in");
 
   await click(page, "#transactions a");
@@ -277,7 +279,7 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
   await page.waitFor(hasError);
   await fillPart(page, 0, groceries, "10");
   await click(page, save);
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 3)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 3)}`);
 
   // Paying the card is not an expense.
   await click(page, "#account-record");
@@ -286,7 +288,7 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
     `[...${form}.account_id.options].find((o) => o.text === "Card").value`,
   );
   await fill(page, "#transaction-form", { kind: "transfer", to_account_id: card, amount: "250.40" });
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 4)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 4)}`);
   assert.equal(await spent(), expenses[0]);
 
   // Delete the refund, second from the top.
@@ -296,7 +298,7 @@ async function recordTransactions(page: Page, groceries: string, expenses: reado
   await page.waitFor(`${isOpen("transaction")} && ${count("#transaction-links li", 1)}`);
   await click(page, "#delete");
   await click(page, "#confirm-delete");
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 3)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 3)}`);
   await page.evaluate(`document.querySelector("#deleted").open = true`);
   await page.waitFor(count("#deleted-transactions li", 1));
   await arrive(page, "signed_in");
@@ -309,7 +311,7 @@ async function labelAndSearch(page: Page, groceries: string): Promise<void> {
   const found = (number: number) => page.waitFor(`${isOpen("search")} && ${count("#found li", number)}`);
   await page.evaluate(`document.querySelector('nav a[href="#/overview"]').click()`);
   await click(page, "#accounts a");
-  await page.waitFor(isOpen("account"));
+  await page.waitFor(accountShown);
   await click(page, "#account-record");
   await page.waitFor(`${isOpen("entry")} && ${form}.checkVisibility() && ${form}.account_id.value`);
   await fillPart(page, 0, groceries, "12.35");
@@ -317,7 +319,7 @@ async function labelAndSearch(page: Page, groceries: string): Promise<void> {
   await arrive(page, "signed_in");
   const counterparty = "Bäckerei <i>Süss</i>";
   await fill(page, "#transaction-form", { note: "Cake for Ännchen", counterparty, tags: "party, family" });
-  await page.waitFor(`${isOpen("account")} && document.querySelector("#transactions .labels")`);
+  await page.waitFor(`${accountShown} && document.querySelector("#transactions .labels")`);
   assert.equal(
     await page.evaluate(`document.querySelector("#transactions .labels").textContent`),
     `${counterparty} · Cake for Ännchen · #family · #party`,
@@ -359,7 +361,7 @@ async function labelAndSearch(page: Page, groceries: string): Promise<void> {
   await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 3)}`);
   await click(page, "#delete");
   await click(page, "#confirm-delete");
-  await page.waitFor(isOpen("account"));
+  await page.waitFor(accountShown);
   await openPage(page, "search");
   await found(0);
   await click(page, "#reset-search");
@@ -572,7 +574,7 @@ async function moveBetweenSpaces(page: Page, privateSpace: string): Promise<void
   await fill(page, "#transaction-form", {
     other_account_id: await optionId("other_account_id", "Joint purse"),
   });
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 4)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 4)}`);
   await click(page, "#transactions a");
   await click(page, "#show-other");
   await page.waitFor(`${spaceTitle} === "Home" && ${isOpen("transaction")}`);
@@ -582,12 +584,12 @@ async function moveBetweenSpaces(page: Page, privateSpace: string): Promise<void
   // Deleting one side deletes both.
   await click(page, "#delete");
   await click(page, "#confirm-delete");
-  await page.waitFor(`${isOpen("account")} && document.querySelector("#no-transactions").checkVisibility()`);
+  await page.waitFor(`${accountShown} && document.querySelector("#no-transactions").checkVisibility()`);
 
   // Each side on its own, with different amounts
   await openForm();
   await fill(page, "#transaction-form", { kind: "received", amount: "30" });
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 1)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 1)}`);
   await change(privateSpace);
   await openForm();
   await fill(page, "#transaction-form", {
@@ -595,7 +597,7 @@ async function moveBetweenSpaces(page: Page, privateSpace: string): Promise<void
     kind: "sent",
     amount: "31",
   });
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 4)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 4)}`);
   await click(page, "#transactions a");
   await click(page, "#find-other");
   await click(page, "#candidates button");
@@ -653,7 +655,7 @@ async function useCurrencies(page: Page, home: string, groceries: string): Promi
     amount: "10",
     to_amount: "1'500",
   });
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 2)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 2)}`);
   await click(page, "#transactions a");
   await page.waitFor(
     `${isOpen("transaction")} && /1[',’]500/.test(document.querySelector("#transaction-details").innerText)`,
@@ -680,7 +682,7 @@ async function useCurrencies(page: Page, home: string, groceries: string): Promi
   await page.waitFor(hasError.replace("!", "")); // the required category is missing, so nothing was sent
   await fillPart(page, 0, groceries, "500");
   await page.press("Enter");
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 2)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 2)}`);
   await page.evaluate(`document.querySelector('a[href="#/month"]').click()`);
   await page.waitFor(`${isOpen("month")} && document.querySelector("#month-totals dl")`);
   await arrive(page, "signed_in");
@@ -699,7 +701,7 @@ async function useCurrencies(page: Page, home: string, groceries: string): Promi
   });
   await page.waitFor(hasError); // without its currency
   await fill(page, "#transaction-form", { original_currency: "USD" });
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 3)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 3)}`);
   await click(page, "#transactions a");
   await page.waitFor(`document.querySelector("#transaction-details").innerText.includes("5.60")`);
 
@@ -730,7 +732,7 @@ async function useWideScreen(page: Page, groceries: string): Promise<void> {
   await page.evaluate(
     `[...document.querySelectorAll("#side-accounts a")].find((a) => a.innerText.includes("Joint purse")).click()`,
   );
-  await page.waitFor(`${isOpen("account")} && ${count("#transactions li", 3)}`);
+  await page.waitFor(`${accountShown} && ${count("#transactions li", 3)}`);
   await arrive(page, "signed_in");
   const before = Number(await digits("#account-balance"));
   const expense = await page.evaluate<string>(
@@ -816,7 +818,7 @@ async function importStatements(page: Page, home: string, groceries: string, fol
   await openPage(page, "overview");
   await openPurse();
   const balance = `document.querySelector("#account-balance").innerText.replace(/[^\\d.-]/g, "")`;
-  await page.waitFor(`${isOpen("account")} && ${balance}`);
+  await page.waitFor(`${accountShown} && ${balance}`);
   const before = Number(await page.evaluate(balance));
   // Something recorded by hand that is in the statement, too
   await click(page, "#account-record");
@@ -824,7 +826,7 @@ async function importStatements(page: Page, home: string, groceries: string, fol
   await fillPart(page, 0, groceries, "5");
   await page.evaluate(`document.querySelector("#transaction-form [name=date]").value = "2026-03-04"`);
   await click(page, "#transaction-form button[type=submit]");
-  await page.waitFor(isOpen("account"));
+  await page.waitFor(accountShown);
 
   await click(page, "#account-import");
   await page.waitFor(isOpen("imports"));
@@ -898,7 +900,7 @@ async function importStatements(page: Page, home: string, groceries: string, fol
   const openAccount = async (expected: number) => {
     await openPage(page, "overview");
     await openPurse();
-    await page.waitFor(`${isOpen("account")} && Math.abs(Number(${balance}) - ${expected}) < 0.001`);
+    await page.waitFor(`${accountShown} && Math.abs(Number(${balance}) - ${expected}) < 0.001`);
   };
   await openAccount(before - 5 - 12.5 + 100);
 
@@ -983,7 +985,7 @@ async function importStatements(page: Page, home: string, groceries: string, fol
   await page.waitFor(isOpen("transaction"));
   await click(page, "#delete");
   await click(page, "#confirm-delete");
-  await page.waitFor(isOpen("account"));
+  await page.waitFor(accountShown);
   await openPage(page, "overview");
 }
 
@@ -1070,7 +1072,7 @@ async function importTransfer(page: Page, folder: string): Promise<void> {
   })()`);
   await page.type("7");
   await click(page, "#transaction-form button[type=submit]");
-  await page.waitFor(`${isOpen("account")} && document.querySelector("#transactions a")`);
+  await page.waitFor(`${accountShown} && document.querySelector("#transactions a")`);
   await page.idle();
   await click(page, "#transactions a");
   await page.waitFor(`${isOpen("transaction")} && ${count("#versions li", 1)}`);
@@ -1869,7 +1871,7 @@ async function shareSpace(page: Page, languages: string, own: string, secure: Se
     );
     await other.evaluate(`${form}.elements.namedItem("note").closest("details").open = true`);
     await fill(other, "#transaction-form", { account_id: purse, note: "Cake from Bea" });
-    await other.waitFor(`${isOpen("account")} && document.querySelector("#transactions a")`);
+    await other.waitFor(`${accountShown} && document.querySelector("#transactions a")`);
     await arrive(other, "signed_in");
 
     // Members see each other; only owners get buttons.
@@ -1889,7 +1891,7 @@ async function shareSpace(page: Page, languages: string, own: string, secure: Se
     );
     await click(page, "#delete");
     await click(page, "#confirm-delete");
-    await page.waitFor(isOpen("account"));
+    await page.waitFor(accountShown);
 
     await decidePeople(page, other, name);
 
