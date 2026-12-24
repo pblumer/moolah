@@ -27,7 +27,7 @@ The files are not signed with a certificate of Apple or Microsoft. Instead, GitH
 gh attestation verify moolah-linux-amd64 --repo pblumer/moolah --signer-workflow pblumer/moolah/.github/workflows/release.yml
 ```
 
-It has to end with "Verification succeeded!". If the file was changed or comes from somewhere else, it says "no attestations found" or "verifying with ... failed". Then do not start it.
+It has to say "Verification succeeded!". If the file was changed or comes from somewhere else, it says "HTTP 404: Not Found" or that the verification failed. Then do not start it.
 
 **Without an account:** calculate the checksum of your file.
 
