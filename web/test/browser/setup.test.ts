@@ -2168,6 +2168,7 @@ async function createAgent(page: Page): Promise<void> {
     true,
     "the key is shown once",
   );
+  assert.equal(await page.evaluate("document.querySelector('#agent-key-value').textContent"), "");
 }
 
 /** An agent proposes over MCP; the person approves on a phone, and the agent sees it booked. */
