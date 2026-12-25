@@ -42,7 +42,13 @@ moolah restore --input FILE --data-dir NEW_FOLDER --recovery  # asks for the rec
 moolah serve --data-dir NEW_FOLDER
 ```
 
-Restoring never replaces data; it needs a folder without any. The restored instance makes no regular backups until the administrator chooses a folder. Otherwise two copies of one instance would look after the same files.
+Restoring never replaces data; it needs a folder without any. The restored instance makes no regular backups until the administrator chooses a folder. Otherwise two copies of one instance would look after the same files. Everybody has to sign in again.
+
+Everything else is as it was when the backup was made. If something changed since for a reason, do it again after restoring:
+
+- change passwords that were changed,
+- block people and remove members, as before,
+- end agents whose key somebody else could have, and withdraw invitations.
 
 ## Checking
 
@@ -50,7 +56,7 @@ Restoring never replaces data; it needs a folder without any. The restored insta
 moolah check --data-dir FOLDER
 ```
 
-reads the whole data and changes nothing: the file itself, the references between records, the balance of every entry, reversals, movements, budgets, members, and the triggers that protect all this. It names records only by their IDs, so the output can be shown to somebody who helps. With 100,000 entries it takes about ten seconds.
+reads the whole data and changes nothing: the file itself, the references between records, the balance of every entry, reversals, movements, budgets, members, and the triggers that protect all this. It names records only by their IDs, so the output can be shown to somebody who helps. With 100,000 entries it takes about ten seconds, with 300,000 about half a minute.
 
 ```sh
 moolah compare --data-dir FOLDER --other NEW_FOLDER

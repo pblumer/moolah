@@ -12,6 +12,7 @@ import { makeCertificate, password, startApp } from "./app.ts";
 import { Page } from "./browser.ts";
 import { axe, looks, problemsOf, useAxe } from "./checks.ts";
 import { type Client, dayOf, furnish, type Household, proposeSomething, setUp } from "./household.ts";
+import { chooseSpace, complete, countRequests, show, shown, signIn, state } from "./pages.ts";
 
 /** A new instance with its own data. */
 async function start(
@@ -24,50 +25,6 @@ async function start(
   const { address } = await startApp(t, root);
   return { address, root, owner: await setUp(address, join(root, "data"), locale) };
 }
-
-const state = (name: string) => `document.body.dataset.state === "${name}"`;
-const shown = (name: string) => `document.querySelector('[data-page="${name}"]:not([hidden])')`;
-
-/** Counts the running requests, so that a page is complete when none is left. */
-const countRequests = `(() => {
-  window.pending = 0;
-  const send = window.fetch;
-  window.fetch = async (...request) => {
-    window.pending++;
-    try { return await send(...request); } finally { setTimeout(() => window.pending--); }
-  };
-})()`;
-const complete = `new Promise((done) => {
-  let quiet = 0;
-  const look = () => {
-    quiet = window.pending ? 0 : quiet + 1;
-    if (quiet > 2) done(); else setTimeout(look, 5);
-  };
-  look();
-})`;
-
-async function signIn(page: Page, address: string): Promise<void> {
-  await page.open(address);
-  await page.type("anna");
-  await page.press("Tab");
-  await page.type(password);
-  await page.press("Enter");
-  await page.waitFor(state("signed_in"));
-  await page.idle();
-}
-
-async function show(page: Page, name: string, path: string): Promise<void> {
-  await page.evaluate(`location.hash = "#/${path}"`);
-  await page.waitFor(shown(name));
-  await page.evaluate(complete);
-}
-
-const chooseSpace = (page: Page, id: string) =>
-  page.evaluate(`(() => {
-    const select = document.querySelector("#space");
-    select.value = "${id}";
-    select.dispatchEvent(new Event("change"));
-  })()`);
 
 const widths = [320, 820, 1280] as const;
 

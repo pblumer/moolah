@@ -16,7 +16,7 @@ To build: Go (version in `go.mod`), Node.js 24 or later with npm, and make. The 
 | `./bin/moolah serve --port 0` | Start on a free port and print the address |
 | `./bin/moolah structure --input FILE` | Describe how a statement file is built, without its content |
 | `./bin/moolah version` | Show version, commit and platform |
-| `make measure` | Times of lists, search and reports with 100,000 entries; fails above 300 ms, or above the targets of the plans for imports, proposals, comparisons and exports |
+| `make measure` | Times of lists, search and reports with 100,000 entries, and of what grows with the instance with three such spaces; fails above 300 ms, or above the targets of the plans for imports, proposals, comparisons and exports |
 | `make check` | Formatting, static analysis, vulnerability scan, all tests and the smoke test |
 | `make history` | Store an invented household as the program writes it now, for testing later updates; see [Migrations](#migrations) |
 | `make browser` | Test the pages in Chrome or Chromium, also for [accessibility](accessibility.md); set `BROWSER` if it is not found |
@@ -317,5 +317,6 @@ Charts turn amounts into numbers only to place lines and bars. Texts beside them
 - Under the race detector (`raceDetector` in `internal/storage/sqlite/race_test.go`), random tests take a quarter of their rounds (`rounds`), and tests that measure quality or volume skip (`withoutRace`). The launch jobs on Linux, macOS and Windows run all tests in full without the race detector.
 - Tests of volume or quality (`newVolumeStore`, `newVolumePlanner`) use a database that does not wait for the disk after each commit (`synchronous=OFF`). On Windows that wait made the package take more than seven minutes. The app and every other test keep `synchronous=FULL`; `TestSynchronous` checks both.
 - The launch jobs list the 20 slowest tests on each system in the step «Slowest tests on this system»; look there first when a job gets close to its limit.
-- The browser tests have a job of their own, and run in two steps, because each needs several browsers at once. A new file has to be added to `test:browser` in `web/package.json`; `web/test/page.test.ts` checks this.
+- The browser tests have a job of their own, and run in three steps, because each needs several browsers at once. A new file has to be added to `test:browser` in `web/package.json`; `web/test/page.test.ts` checks this.
+- `trial.test.ts` takes the reports it asks for from `docs/api/openapi.json`, and what it tries with foreign records from what `furnish` in `web/test/browser/household.ts` does. So a new `GET` route is covered by itself; a new route that calculates with `POST` goes to `calculations`, and something new that people can record goes to `furnish`.
 - Do not raise a time limit in CI to make a slow test pass; make the test faster or say in the PR why it cannot be.
