@@ -1,6 +1,6 @@
 # Threat model
 
-Status: describes the program as of M6.10 (2026-12-24). Written by its developers, not an independent audit. Update it with every change to a boundary below.
+Status: describes the program as of the automatic part of M6.11 (2026-12-25). Written by its developers, not an independent audit. Update it with every change to a boundary below.
 
 ## What is protected
 
@@ -37,7 +37,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Installing on a phone tells others something | The manifest contains only the product name, colors and icons | `TestManifest` | Chrome on Android sends the address, the manifest and the icons to a server of Google to make an app. The documentation says so |
 | Website attacks the port (CSRF, DNS rebinding) | Exact `Origin` and `Host`, JSON only, `SameSite=Strict` cookie | API and server tests | Browser defects |
 | Injected script (XSS) | Strict content security policy, no inline code, texts set as text, cookie hidden from scripts | Server tests, browser test | Names, notes and tags are the only foreign text so far; texts of statements are covered by the browser test |
-| A signed-in person reaches a space of somebody else | One decision per request; storage accepts only its result. Unknown and foreign spaces give the same answer | A test runs every space route with every role and a stranger; new routes fail without a case | Routes outside of spaces need a manual review. Whoever knows the passphrase can reset passwords and so reach all spaces |
+| A signed-in person reaches a space of somebody else | One decision per request; storage accepts only its result. Unknown and foreign spaces give the same answer | A test runs every space route with every role and a stranger; new routes fail without a case. In `trial.test.ts` two people with a browser each ask every report, search and export for the other one, use the records of the other one in all they do themselves, and see no difference in their own reports, whatever the other one records alone | Routes outside of spaces need a manual review. Whoever knows the passphrase can reset passwords and so reach all spaces |
 | A movement between spaces reveals the other space | The other side is read only with access to its space; otherwise only its existence and reversal are shown | `TestOneSideOfAMovement` compares all fields; the route test covers links and suggestions | Amount and date can be guessed from the own side, and the person who recorded it is visible there |
 | The search or a note reveals something | The search runs only in the space of the request and looks up accounts there; labels stay on the own side of a movement; suggestions come from one space; search terms are not in the page address or the log | Route test, `TestLabels`, `TestLabelsOfMovements`, `TestSearch`, `TestOneSideOfAMovement` | Everybody with access to a space reads all its notes, also earlier ones in the history. A note cannot be removed from there |
 | A wrong or missing exchange rate distorts a report | Rates change only reports, never the ledger; nothing is converted without a rate; reports list the rates used and warn when they are missing or old; corrections keep the earlier rate | Property tests of the conversion, `TestConvertedMonth`, `TestRates` | Rates are entered by hand and not checked for plausibility; everybody who may post in a space can change its reports this way |
@@ -86,6 +86,7 @@ Financial data, the passphrase and recovery key, passwords and sessions, backups
 | Defect or retry records money wrongly or twice | Balance checked by application and database; entries cannot change, corrections keep every version; operation IDs; one transaction with the audit event | Property, concurrency and crash tests in `internal/storage/sqlite`, and totals calculated by a separate script | Somebody with the key can change the database directly |
 | Full account or card numbers leak | Never requested; at most four characters are accepted by application and database | `TestRefusedAccounts`, `TestCategories` | Somebody can type a number into a name |
 | Changed database or backup file | Encrypted backup detects changes; `moolah check` examines the file, all references, every entry and the triggers | Vault and spike tests, `TestExamine`, `TestExamineFile` | Someone with write access can restore an older state unnoticed |
+| A restored backup brings back what was ended since, such as the session of a lost phone | Restoring ends all sessions; everybody signs in again | `TestRestoredSignsOut`, `trial.test.ts` | Passwords, keys of agents, blocked people, members and open invitations are as they were in the backup. The instructions say what to do again |
 | Lost passphrase or device | Recovery key, regular backups, restore on another computer, `moolah compare` | Smoke tests, `TestCompare`, `TestBackupWhileBooking` | If both secrets are lost, so is the data. The administrator has to choose a folder first; nobody is urged to. A backup on the same disk is lost with it; the page says so where the system tells |
 | Backups stop unnoticed, or a failed one replaces a good one | The administrator sees a failed or overdue backup on the overview. Older files are deleted only after a new one was read back completely; a full disk, a missing folder, another disk in its place and a killed program leave the earlier ones | `TestFailuresKeepBackups`, `TestLostFolder`, `TestKillDuringBackup`, browser test; a full disk also by hand | Nothing is shown while nobody starts or unlocks the program. The backups are verified when written, not later |
 | Regular backups delete or overwrite other files, or write where they should not | Only the administrator, and only on the computer itself, chooses the folder; new files never replace one; only files in the own list are deleted, if they are still as they were written; a restored copy starts without the list | `TestForeignFiles`, `TestSave`, `TestBackups`, `TestKillDuringBackup` | The administrator learns whether a folder exists on that computer, and can fill its disk |
@@ -104,11 +105,11 @@ Each later area starts with tests for what must be refused, next to the feature:
 | M2 | Oversized, malformed and malicious files; texts in statements used as markup or instructions; repeated imports |
 | M3 | Formulas in exported spreadsheets; exports across spaces |
 | M5 | Expired, revoked, replayed and altered approvals; prompt injection; bulk reading by agents. Done in M5.8: `TestAttacks` plays payload substitution, replay, approval after a change, an agent of another person, and the key in a URL, a path, a cookie, with a browser origin or at the REST API, against the whole server |
-| M6 | Remote access without HTTPS or sign-in (done in M6.4); invitations used twice (done in M6.2) |
+| M6 | Remote access without HTTPS or sign-in (done in M6.4); invitations used twice (done in M6.2); one person reaching the space of another, with two browsers against the finished program (done in M6.11) |
 
 ## Required before real financial data
 
 - Space isolation and its tests (M1).
 - Verifiable downloads. The way exists since M6.10; nothing has been published yet.
-- A restore tried by a user (M6.11). Regular backups exist since M6.7.
+- A restore tried by a user, part H of the [trial by hand](../planning/m6-trial.md). Regular backups exist since M6.7, and an automatic test restores one and compares all reports.
 - An independent review of the encryption and sign-in code, or a clear notice that there was none.

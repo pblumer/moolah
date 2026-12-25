@@ -8,8 +8,14 @@ import { passphrase, password } from "./app.ts";
 
 type Id = { id: string };
 
+/** Somebody who can call the API; the address is that of the door on the computer itself. */
+export interface Person {
+  readonly address: string;
+  call<T>(method: string, path: string, body?: unknown): Promise<T>;
+}
+
 /** A person at the API. The server wants to know from where a change comes. */
-export class Client {
+export class Client implements Person {
   readonly address: string;
   #cookie = "";
 
@@ -64,6 +70,24 @@ export interface Household {
   pages: Record<string, string>;
 }
 
+export interface Wishes {
+  /** A word that is added to every text a person enters, so that a test finds it again. */
+  mark?: string;
+  /** A shared space that exists already, with an account to send money to. */
+  shared?: { space: string; purse: string };
+}
+
+/** What people write themselves. */
+const written = ["name", "institution", "counterparty", "set_counterparty", "note", "source", "why"];
+
+function withMark(value: unknown, mark: string, key = ""): unknown {
+  if (Array.isArray(value)) return value.map((one) => withMark(one, mark, key));
+  if (value !== null && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([name, one]) => [name, withMark(one, mark, name)]));
+  const adds = mark && typeof value === "string" && value && written.includes(key) && !value.includes(mark);
+  return adds ? `${value} ${mark}` : value;
+}
+
 /** Today, or a day of an earlier month. */
 export function dayOf(monthsBack: number, day: number): string {
   const now = new Date();
@@ -95,32 +119,36 @@ export async function setUp(address: string, data: string, locale: string): Prom
 
 /** Creates an agent that proposes an expense. */
 export async function proposeSomething(
-  owner: Client,
+  owner: Person,
   space_id: string,
   account_id: string,
   category_id: string,
+  mark = "",
 ): Promise<{ agent: Id }> {
-  const created = await owner.call<{ agent: Id; token: string }>("POST", "agents", {
-    name: "Helper",
-    grants: [{ space_id, level: "propose", accounts: [], categories: [], max: "", per_day: 0 }],
-  });
+  const grants = [{ space_id, level: "propose", accounts: [], categories: [], max: "", per_day: 0 }];
+  const agent = withMark({ name: "Helper", grants }, mark);
+  const created = await owner.call<{ agent: Id; token: string }>("POST", "agents", agent);
+  const texts = { counterparty: "Bike shop", why: "From a receipt" };
   const proposed = await callTool(owner.address, created.token, "propose_transaction", {
     ...{ space_id, operation: randomUUID(), kind: "expense", date: dayOf(1, 24), account_id },
-    ...{ parts: [{ category_id, amount: "42.50" }], counterparty: "Bike shop", why: "From a receipt" },
+    ...{ parts: [{ category_id, amount: "42.50" }], ...(withMark(texts, mark) as typeof texts) },
   });
   assert.equal(proposed["result"], "proposed");
   return created;
 }
 
-export async function furnish(owner: Client): Promise<Household> {
-  const [first] = await owner.call<Space[]>("GET", "spaces");
-  assert.ok(first);
-  const home = first.id;
+export async function furnish(owner: Person, { mark = "", shared: given }: Wishes = {}): Promise<Household> {
+  const spaces = await owner.call<Space[]>("GET", "spaces");
+  const home = spaces.find(({ kind }) => kind === "private")?.id ?? "";
+  assert.ok(home);
   const post = <T = Id>(path: string, body: object = {}) =>
-    owner.call<T>("POST", `spaces/${home}/${path}`, { operation: randomUUID(), ...body });
+    owner.call<T>("POST", `spaces/${home}/${path}`, withMark({ operation: randomUUID(), ...body }, mark));
   const details = { currency: "CHF", fiscal_year_start_month: 1, keep_originals: false, keep_months: 0 };
-  const shared = await owner.call<Space>("POST", "spaces", { kind: "shared", name: "Family", ...details });
-  const empty = await owner.call<Space>("POST", "spaces", { kind: "private", name: "Empty", ...details });
+  const shared = given
+    ? { id: given.space }
+    : await owner.call<Space>("POST", "spaces", { kind: "shared", name: "Family", ...details });
+  const unused = withMark({ kind: "private", name: "Empty", ...details }, mark);
+  const empty = await owner.call<Space>("POST", "spaces", unused);
 
   // Accounts and categories
   const account = (name: string, kind: string, opening_balance: string, currency = "CHF") =>
@@ -205,7 +233,7 @@ export async function furnish(owner: Client): Promise<Household> {
     "GET",
     `spaces/${home}/recurring?today=${today}`,
   );
-  const refused = candidates.find(({ counterparty }) => counterparty === "Employer Ltd");
+  const refused = candidates.find(({ counterparty }) => counterparty?.startsWith("Employer Ltd"));
   assert.ok(refused && candidates.length > 1);
   await post("recurring", {
     ...{ ...refused, state: "rejected" },
@@ -263,7 +291,10 @@ export async function furnish(owner: Client): Promise<Household> {
     ...{ account_id: main.id, category_id: fun.id, set_counterparty: "", tags: [] },
   });
   const statement = async (rows: string[]) => {
-    const file = Buffer.from(["Datum;Text;Empfänger;Betrag", ...rows].join("\n")).toString("base64");
+    const marked = rows.map((row) =>
+      mark ? row.replace(/;([^;]+);([^;]+);/, `;$1 ${mark};$2 ${mark};`) : row,
+    );
+    const file = Buffer.from(["Datum;Text;Empfänger;Betrag", ...marked].join("\n")).toString("base64");
     const columns = { booked: { title: "Datum" }, amount: { title: "Betrag" } };
     return post<ImportReview>("imports", {
       ...{ account_id: main.id, file, part: 0 },
@@ -295,17 +326,19 @@ export async function furnish(owner: Client): Promise<Household> {
   assert.equal(imports.length, 2);
 
   // Somebody who may join, and an agent
-  await owner.call("POST", `spaces/${shared.id}/invitations`, { role: "editor" });
-  const purse = await owner.call<Account>("POST", `spaces/${shared.id}/accounts`, {
-    ...{ operation: randomUUID(), name: "Joint purse", kind: "cash", currency: "CHF" },
-    ...{ institution: "", reference: "", opening_balance: "150.00", opening_date: dayOf(2, 1) },
-  });
+  if (!given) await owner.call("POST", `spaces/${shared.id}/invitations`, { role: "editor" });
+  const purse = given
+    ? { id: given.purse }
+    : await owner.call<Account>("POST", `spaces/${shared.id}/accounts`, {
+        ...{ operation: randomUUID(), name: "Joint purse", kind: "cash", currency: "CHF" },
+        ...{ institution: "", reference: "", opening_balance: "150.00", opening_date: dayOf(2, 1) },
+      });
   const sent = await post("transactions", {
     ...{ kind: "sent", date: dayOf(1, 27), account_id: main.id, to_account_id: "", amount: "200.00" },
     ...{ parts: [], refunds: "", other_space_id: shared.id, other_account_id: purse.id },
   });
   assert.ok(sent.id);
-  const { agent } = await proposeSomething(owner, home, main.id, food.id);
+  const { agent } = await proposeSomething(owner, home, main.id, food.id, mark);
 
   return {
     spaces: { home, shared: shared.id, empty: empty.id },

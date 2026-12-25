@@ -105,9 +105,11 @@ func (s *Store) ForgetBackup(ctx context.Context, f backup.File) error {
 // MarkRestored is the last step of restoring a backup. The files in the folder
 // for backups belong to the instance that wrote them, which may still run, so
 // the restored one forgets them and makes none until somebody chooses a folder.
+// Everybody signs in again: a session in the backup may have been ended since,
+// for example that of a lost device.
 func (s *Store) MarkRestored(ctx context.Context) error {
 	return s.change(ctx, "", "instance.restored", "success", func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, "DELETE FROM backup_file; DELETE FROM backup_plan")
+		_, err := tx.ExecContext(ctx, "DELETE FROM backup_file; DELETE FROM backup_plan; DELETE FROM session")
 		return err
 	})
 }

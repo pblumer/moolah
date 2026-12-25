@@ -33,12 +33,13 @@ export async function startApp(
   t: TestContext,
   root: string,
   port = "0",
+  { data = join(root, "data"), remotePort: wanted = "0" } = {},
 ): Promise<{ app: ChildProcess; address: string; remotePort: string }> {
   const binary = process.env["APP_BINARY"];
   assert.ok(binary, "APP_BINARY is not set");
-  const remote = ["--public-url", `https://${publicHost}`, "--listen", "127.0.0.1:0"];
+  const remote = ["--public-url", `https://${publicHost}`, "--listen", `127.0.0.1:${wanted}`];
   remote.push("--tls-cert", join(root, "cert.pem"), "--tls-key", join(root, "key.pem"));
-  const app = spawn(binary, ["serve", "--port", port, "--data-dir", join(root, "data"), ...remote], {
+  const app = spawn(binary, ["serve", "--port", port, "--data-dir", data, ...remote], {
     env: {},
   });
   t.after(() => app.kill());

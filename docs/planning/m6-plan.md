@@ -143,15 +143,40 @@ Done: `.github/workflows/release.yml`; `internal/release` completes `make releas
 - Measured with 100,000 entries in each of three spaces: the view over several spaces within 1 second, the activity page within 300 ms, a backup without noticeable delay for others (a booking within 1 second).
 - Updated threat model and user texts.
 
+Automatic part done (2026-12-25); the part by hand is open, with [a list to follow](m6-trial.md). `web/test/browser/trial.test.ts` starts the finished program: Anna on a wide screen and Bea on a phone, both through the door for other devices, except for the setup and their agents, furnish their private spaces with something of each kind, and use the shared one at the same time. Then:
+
+- Both get the same answer to every report of the shared space. What is read with `GET` comes from the description of the API, so a new report cannot be forgotten; the eight that calculate or export with `POST` are listed in the test.
+- No answer to one contains a text or an ID of the other, except the person and the shared space.
+- Every report, search and export of the other person's spaces gets the answer for a space that does not exist, and their records in a space of one's own the answer for a record that does not exist. The same holds when somebody repeats all they did with a record of the other person in each place, 90 attempts for each.
+- Whatever one of them records alone, from each kind of transaction to budgets and rates, changes no answer to the other, apart from the time when they last used the program. This finds a sum that counts too much without naming anything.
+- No page shows anything of the other person, also when somebody types in the addresses with their IDs. With the role to read there is no export.
+- A backup is restored into another folder; `moolah compare` finds no difference, `moolah check` no problem, and both people get the same reports from the restored instance. The activity is left out there, because the test itself adds exports to it; `compare` covers it. Afterwards no file of the two browsers contains what they saw.
+
+Tried against three programs with a flaw made on purpose (goals of all spaces listed, a budget found by its ID in every space, movements of all spaces added up): the test found each. The third one only after it recorded every kind of transaction and not just an expense.
+
+Found and corrected: a restored backup kept the sessions it contained, so a device that was signed out since, for example a lost phone, would have been signed in again. Now everybody signs in again after restoring (`TestRestoredSignsOut`). What else comes back with a backup is in the [instructions](../backups.md#restoring).
+
+Measured with 100,000 entries in each of three spaces (`TestMeasureSpaces`), on the computer of the product owner:
+
+| Task | Time | Limit |
+| --- | --- | --- |
+| Three spaces together | 366 ms | 1 s |
+| Activity of a space | 2 ms | 300 ms |
+| Recording by another person during a backup | at most 22 ms, 9 ms without | 1 s |
+| The backup itself, 580 MB | 23 s | none |
+| `check` | 34 s | none |
+
 ## Exit gate
+
+The gate is not passed before the trial by hand.
 
 | Gate requirement | Planned evidence |
 | --- | --- |
-| Two people share only the intended space using two reachable devices | M6.2, M6.4, automatic run and trial by hand in M6.11 |
-| Unauthorized access to accounts, reports and exports denied | Route test with the new roles and doors, M6.11 |
-| Smoke tests of the single executable for each supported system | M6.10 |
-| Clean backup restored elsewhere, ledger and budget compared | M6.7, M6.11 |
-| Accessibility and locale tests, documented limits | M6.6 |
+| Two people share only the intended space using two reachable devices | M6.2, M6.4, `trial.test.ts`; open: two real devices, parts B to D of the trial by hand |
+| Unauthorized access to accounts, reports and exports denied | `TestSpaceRoutes`, `TestRemoteHasLess`, `trial.test.ts` |
+| Smoke tests of the single executable for each supported system | M6.10, all six launched in the trial release |
+| Clean backup restored elsewhere, ledger and budget compared | `TestCompare`, `trial.test.ts`; open: once by a person, part H |
+| Accessibility and locale tests, documented limits | M6.6, [Accessibility and languages](../accessibility.md); open: one task with a screen reader, part E |
 
 ## Not in M6
 
